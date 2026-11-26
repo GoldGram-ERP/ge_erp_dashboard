@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@/components/ui";
+import { ActionBar, Button } from "@/components/hallmark";
 // الأصناف: buy/items (gold-accounts/categories, item-names, items + their -list screens). ONE page, two tabs now (the third, أسماء الأصناف / item names, is hidden, see `views`):
 // المجموعات الرئيسية (category) -> مجموعات الأصناف (item, one per name).
 // Ported from docs/nav-preview/app/things/gold-items.js. Codes come from the backend (the form shows the upcoming one, a preview).
@@ -331,13 +331,14 @@ function ItemForm({ row, close, reload, tr }: CustomFormProps) {
     }
   };
   return <>
-    <form id="form" className="card" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    {/* Kit form: the engine's .eng-form groups (white cards, group labels) and the floating ActionBar, as the plain page forms */}
+    <form id="form" className="eng-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <FormFields form={f} fields={fields} values={values} />
     </form>
-    <div className="formbar">
-      <Button variant="primary" id="save" disabled={saving} onClick={submit}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
-      <Button id="cancel" onClick={close}>{L("إلغاء", "Cancel")}</Button>
-    </div>
+    <ActionBar label={L("الحفظ", "Save")}>
+      <Button variant="soft" id="cancel" onClick={close}>{L("إلغاء", "Cancel")}</Button>
+      <Button variant="primary" id="save" pending={saving} disabled={saving} aria-busy={saving || undefined} onClick={submit}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
+    </ActionBar>
   </>;
 }
 

@@ -5,7 +5,7 @@ import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps } from "@/lib/engine-types";
 import type { Tr } from "@/lib/t";
 import { toast } from "@/components/engine";
-import { Button } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, Group, Icons, Row as ListRow } from "@/components/hallmark";
 import { FileInput } from "@/components/ui/FileInput";
 
 const forget = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: ["gold-accounts"] });
@@ -79,30 +79,29 @@ export function ItemsImport({ close, reload, tr }: CustomFormProps) {
     }
   };
 
-  return <>
-    <div className="card imp">
-      <p className="imp-lead">{L("استورد عدة أصناف دفعة واحدة من ملف Excel. تُراجع كل الصفوف أولًا: لو في صف فيه خطأ لا يُحفظ شيء. الأصناف المستوردة تُحفظ مُكوَّدة ونشطة.", "Add many items at once from an Excel file. Every row is checked first: if one row has an error, nothing is saved. Imported items are saved as coded and active.")}</p>
-      <section className="imp-step">
-        <h4>{L("١. نزّل القالب واملأه", "1. Download the template and fill it in")}</h4>
-        <div className="imp-row"><Button id="items-template" onClick={() => void downloadItemsTemplate(tr)}>{L("تنزيل قالب Excel", "Download Excel template")}</Button></div>
-      </section>
-      <section className="imp-step">
-        <h4>{L("٢. ارفع الملف بعد ما تملأه", "2. Upload the filled file")}</h4>
-        <div className="imp-row">
+  // Kit render (Hallmark): two numbered steps as inset groups, refusals in a warn banner, Import in the floating ActionBar.
+  return <div className="flex max-w-[44rem] flex-col gap-4">
+    <p className="m-0 px-3 text-[0.8125rem] leading-relaxed text-secondary">{L("استورد عدة أصناف دفعة واحدة من ملف Excel. تُراجع كل الصفوف أولًا: لو في صف فيه خطأ لا يُحفظ شيء. الأصناف المستوردة تُحفظ مُكوَّدة ونشطة.", "Add many items at once from an Excel file. Every row is checked first: if one row has an error, nothing is saved. Imported items are saved as coded and active.")}</p>
+    <Group title={L("١. نزّل القالب واملأه", "1. Download the template and fill it in")}>
+      <ListRow><Button id="items-template" size="sm" icon={<Icons.Download aria-hidden />} onClick={() => void downloadItemsTemplate(tr)}>{L("تنزيل قالب Excel", "Download Excel template")}</Button></ListRow>
+    </Group>
+    <Group title={L("٢. ارفع الملف بعد ما تملأه", "2. Upload the filled file")}>
+      <ListRow>
+        <span className="flex flex-wrap items-center gap-2">
           <FileInput ref={fileRef} accept=".xlsx" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setProblems([]); setGeneral(""); setSaveKey(newSaveKey()); }} />
-          <Button id="items-pick" onClick={() => fileRef.current?.click()}>{L("اختيار ملف", "Choose file")}</Button>
-          <span className="imp-file" dir="auto">{file ? file.name : L("لم يُختر ملف بعد", "No file chosen yet")}</span>
-        </div>
-      </section>
-      {general && <div className="note warn" role="alert"><b>{general}</b></div>}
-      {problems.length > 0 && <div className="note warn imp-errors" role="alert" id="items-import-errors">
-        <b>{L(`لم يُحفظ شيء. ${problems.length} خطأ في الملف:`, `Nothing was saved. ${problems.length} problems in the file:`)}</b>
-        <ul>{problems.map((p, i) => <li key={i}>{L(`صف ${p.row} · ${fieldName(p.field)}: ${reason(p)}`, `Row ${p.row} · ${fieldName(p.field)}: ${reason(p)}`)}</li>)}</ul>
-      </div>}
-    </div>
-    <div className="formbar">
-      <Button variant="primary" id="items-import" disabled={!file || busy} onClick={() => void send()}>{busy ? L("جارٍ الاستيراد…", "Importing…") : L("استيراد", "Import")}</Button>
-      <Button id="cancel" onClick={close}>{L("إلغاء", "Cancel")}</Button>
-    </div>
-  </>;
+          <Button id="items-pick" size="sm" onClick={() => fileRef.current?.click()}>{L("اختيار ملف", "Choose file")}</Button>
+          {file ? <Chip tone="lapis"><span dir="auto" className="max-w-64 truncate" title={file.name}>{file.name}</span></Chip> : <span className="meta">{L("لسه ما اخترتش ملف", "No file chosen yet")}</span>}
+        </span>
+      </ListRow>
+    </Group>
+    {general && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}><span role="alert"><b>{general}</b></span></Banner>}
+    {problems.length > 0 && <div role="alert" id="items-import-errors"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>
+      <b>{L(`لم يُحفظ شيء. ${problems.length} خطأ في الملف:`, `Nothing was saved. ${problems.length} problems in the file:`)}</b>
+      <ul className="mt-1.5 grid gap-1 ps-5 font-normal">{problems.map((p, i) => <li key={i}>{L(`صف ${p.row} · ${fieldName(p.field)}: ${reason(p)}`, `Row ${p.row} · ${fieldName(p.field)}: ${reason(p)}`)}</li>)}</ul>
+    </Banner></div>}
+    <ActionBar label={L("الاستيراد", "Import")}>
+      <Button variant="soft" id="cancel" onClick={close}>{L("إلغاء", "Cancel")}</Button>
+      <Button variant="primary" id="items-import" pending={busy} disabled={!file || busy} aria-busy={busy || undefined} onClick={() => void send()}>{busy ? L("جارٍ الاستيراد…", "Importing…") : L("استيراد", "Import")}</Button>
+    </ActionBar>
+  </div>;
 }
