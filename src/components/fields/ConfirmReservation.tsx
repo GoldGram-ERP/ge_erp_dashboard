@@ -12,6 +12,7 @@ import { backendFieldErrors } from "@/lib/fields";
 import { useMe } from "@/lib/session";
 import type { Tr } from "@/lib/t";
 import { canConfirmReservation } from "@/things/sales-desk-rules";
+import { completeRefusal } from "@/components/ui/HmPriceProtection";
 
 /** Asks, then confirms. `done` gets the draft as saved (reserved); `failed` the refusal's text. Render `dialog` once. */
 export function useConfirmReservation(tr: Tr, { done, failed }: { done: (draft: Row) => void; failed: (text: string, code?: string) => void }) {
@@ -19,19 +20,23 @@ export function useConfirmReservation(tr: Tr, { done, failed }: { done: (draft: 
   const [ask, dialog] = useConfirm();
   const [confirming, setConfirming] = useState(false);
   const saveKey = useRef(newSaveKey());
-  async function run(draft: Row) {
+  const qc = useQueryClient();
+  // `money`: the money the accountant recorded as received (a protected draft); without it the backend uses the draft's own plan.
+  async function run(draft: Row, money?: { cash?: number; bankPayments: unknown[] }) {
     if (confirming) return;
     if (!(await ask({ title: d("confirmTitle"), text: d("confirmAsk", { number: draft.draftNumber }), ok: d("confirm") }))) return;
     setConfirming(true);
     try {
-      const saved = await api(`/sales-drafts/${draft.id}/confirm-reservation`, { method: "POST", saveKey: saveKey.current });
+      const saved = await api(`/sales-drafts/${draft.id}/confirm-reservation`, { method: "POST", saveKey: saveKey.current, ...(money ? { body: money } : {}) });
       saveKey.current = newSaveKey();
       toast(d("confirmed", { code: code6(saved.reservationNumber) }));
       done(saved);
     } catch (err) {
       if (!keepsKey(err)) saveKey.current = newSaveKey();
       if (!(err instanceof ApiFailure)) { failed(tr.L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); return; }
-      failed(Object.values(backendFieldErrors(err.error, tr))[0] ?? tr.errorText(err.error), err.error.message);
+      const pp = completeRefusal(err.error.message, err.error.values, tr.L);
+      if (pp) void qc.invalidateQueries({ queryKey: ["price-protection", draft.id] });
+      failed(pp ?? Object.values(backendFieldErrors(err.error, tr))[0] ?? tr.errorText(err.error), err.error.message);
     } finally { setConfirming(false); }
   }
   return { run, confirming, dialog };

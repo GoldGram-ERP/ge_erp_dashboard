@@ -14,11 +14,14 @@ import { unitsBefore } from "@/lib/piece-code";
 import { revealFirstError } from "@/lib/submit-guard";
 import type { Tr } from "@/lib/t";
 import { openLabelPrint } from "@/things/customer-pieces-form";
+import { completeRefusal } from "@/components/ui/HmPriceProtection";
 import { bankPaid, cashPaid, paymentErrors, sentBanks, type Bank } from "@/things/sales-invoices-math";
 
-type Opts = { draft: Row | null; cash: string; banks: Bank[]; dirty: boolean; onPayErrors: (p: Record<string, string>) => void; done: (saved: Row) => void; stale: () => void };
+// `due`: what the payment must add up to; on a protected Buy the money the accountant recorded as paid out (null: nothing recorded yet, the
+// backend refuses), otherwise the draft's total.
+type Opts = { draft: Row | null; cash: string; banks: Bank[]; dirty: boolean; due?: number | null; onPayErrors: (p: Record<string, string>) => void; done: (saved: Row) => void; stale: () => void };
 
-export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, onPayErrors, done, stale }: Opts) {
+export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, due, onPayErrors, done, stale }: Opts) {
   const { L } = tr;
   const [ask, dialog] = useConfirm();
   const [message, setMessage] = useState("");
@@ -38,9 +41,10 @@ export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, onPayErrors,
     onPayErrors(invalid);
     if (Object.keys(invalid).length) { revealFirstError(); return; }
     const paid = cashPaid(cash) + bankPaid(banks);
-    if (paid !== total) { refuse(mismatch(total, paid)); return; }
+    const must = due === undefined ? total : due;
+    if (must !== null && paid !== must) { refuse(mismatch(must, paid)); return; }
     const count = Number(draft.totals?.quantity ?? 0);
-    if (!(await ask({ title: L("كمّل الشراء", "Complete the purchase"), text: L(`هتدفع ${piastresText(total)} لـ ${draft.customerName} وتدخّل ${count} قطعة المخزون؟`, `Pay ${piastresText(total)} to ${draft.customerName} and put ${count} pieces in stock?`), ok: L("كمّل", "Complete") }))) return;
+    if (!(await ask({ title: L("كمّل الشراء", "Complete the purchase"), text: L(`هتدفع ${piastresText(must ?? total)} لـ ${draft.customerName} وتدخّل ${count} قطعة المخزون؟`, `Pay ${piastresText(must ?? total)} to ${draft.customerName} and put ${count} pieces in stock?`), ok: L("كمّل", "Complete") }))) return;
     setCompleting(true);
     try {
       const saved = await api(`/sales-drafts/${draft.id}/complete-buy`, { method: "POST", saveKey: saveKey.current,
@@ -52,6 +56,8 @@ export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, onPayErrors,
     } catch (err) {
       if (!keepsKey(err)) saveKey.current = newSaveKey();
       if (!(err instanceof ApiFailure)) { refuse(L("حصل خطأ. حاول تاني.", "Something went wrong. Try again.")); return; }
+      const pp = completeRefusal(err.error.message, err.error.values, L, true);
+      if (pp) { refuse(pp); void qc.invalidateQueries({ queryKey: ["price-protection", draft.id] }); return; }
       const texts = backendFieldErrors(err.error, tr), byLine: Record<string, string> = {}, v = err.error.values ?? {};
       for (const [field, text] of Object.entries(texts)) { const m = /^lines\.(\d+)\.itemId$/.exec(field); if (m) byLine[m[1]] = text; }
       setLineErrors(byLine);

@@ -114,13 +114,15 @@ export function PriceHistory({ pp, locale, L, silver }: { pp: Protection | undef
   );
 }
 
-const outcomeChip = (s: PpSettlement, L: L) => s.outcome === "absorbed"
+// On a Buy the shop pays out: refund_due is the rest the shop still pays the customer, balance_due what the customer owes back.
+const outcomeChip = (s: PpSettlement, L: L, buy?: boolean) => s.outcome === "absorbed"
   ? <Chip tone="malachite">{L("اتشال عن العميل", "Absorbed")}</Chip>
   : s.outcome === "balance_due" ? <Chip tone="carnelian">{L(`باقي على العميل ${piastresText(s.amountDuePiastres)}`, `Customer owes ${piastresText(s.amountDuePiastres)}`)}</Chip>
+  : buy ? <Chip tone="amber">{L(`لسه هندفع للعميل ${piastresText(s.amountDuePiastres)}`, `Still to pay the customer ${piastresText(s.amountDuePiastres)}`)}</Chip>
   : <Chip tone="amber">{L(`نرجّع للعميل ${piastresText(s.amountDuePiastres)}`, `Refund ${piastresText(s.amountDuePiastres)}`)}</Chip>;
 
-/** The accountant's seat: the money that actually arrived per method, then the settlement (worked out by the server). */
-export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord }: { draftId: string; pp: Protection; L: L; methodLabel: (m: string) => string; mayRecord: boolean }) {
+/** The accountant's seat: the money that actually arrived per method (on a Buy, what the shop paid out), then the settlement (worked out by the server). */
+export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord, buy }: { draftId: string; pp: Protection; L: L; methodLabel: (m: string) => string; mayRecord: boolean; buy?: boolean }) {
   const qc = useQueryClient();
   const fromServer = () => Object.fromEntries(METHODS.map((m) => { const r = pp.received?.find((x) => x.method === m); return [m, r ? piastresText(r.amountPiastres).replace(/,/g, "") : ""]; }));
   const [typed, setTyped] = useState<Record<string, string>>(fromServer);
@@ -136,7 +138,7 @@ export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord }: { dra
       const out = await api<Protection>(`/sales-drafts/${draftId}/received`, { method: "PUT", body: { payments }, saveKey: key.current });
       key.current = newSaveKey();
       qc.setQueryData(["price-protection", draftId], out);
-      toast(L("اتسجّلت الفلوس اللي وصلت", "The money received is recorded"), { tone: "ok" });
+      toast(buy ? L("اتسجّل اللي اتدفع للعميل", "The money paid to the customer is recorded") : L("اتسجّلت الفلوس اللي وصلت", "The money received is recorded"), { tone: "ok" });
     } catch (err) {
       if (!keepsKey(err)) key.current = newSaveKey();
       setMsg(err instanceof ApiFailure && err.error.message === "notAllowed" ? L("محتاج صلاحية المحاسب عشان تسجّل الفلوس.", "Only the accountant records the money.") : L("ماتسجّلتش. حاول تاني.", "Not recorded. Try again."));
@@ -145,7 +147,7 @@ export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord }: { dra
   const s = pp.settlement;
   return (
     <>
-      <Group title={L("الفلوس اللي وصلت", "Money received")}>
+      <Group title={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("الفلوس اللي وصلت", "Money received")}>
         {mayRecord ? (
           <div className="grid gap-2 p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -153,19 +155,19 @@ export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord }: { dra
                 value={typed[m]} onChange={(v) => { setTyped({ ...typed, [m]: v }); setMsg(""); }} />)}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="soft" pending={busy} disabled={!payments.length || bad.length > 0} onClick={() => void record()} id="pp-record">{busy ? L("بنسجّل…", "Recording…") : L("سجّل اللي وصل", "Record what arrived")}</Button>
-              {!payments.length && <span className="meta">{L("اكتب المبلغ اللي وصل فعلًا.", "Type the amount that actually arrived.")}</span>}
+              <Button variant="soft" pending={busy} disabled={!payments.length || bad.length > 0} onClick={() => void record()} id="pp-record">{busy ? L("بنسجّل…", "Recording…") : buy ? L("سجّل اللي اتدفع", "Record what was paid") : L("سجّل اللي وصل", "Record what arrived")}</Button>
+              {!payments.length && <span className="meta">{buy ? L("اكتب المبلغ اللي اتدفع للعميل فعلًا.", "Type the amount actually paid to the customer.") : L("اكتب المبلغ اللي وصل فعلًا.", "Type the amount that actually arrived.")}</span>}
               {bad.length > 0 && <span className="meta text-danger">{L("المبلغ لازم يبقى رقم أكبر من صفر.", "The amount must be a number above zero.")}</span>}
             </div>
             {msg && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => void record()}>{L("حاول تاني", "Try again")}</Button>}>{msg}</Banner>}
           </div>
         ) : (pp.received?.length ? pp.received.map((r) => <Row key={r.method} label={methodLabel(r.method)}><span dir="ltr" className="block text-end tabular-nums">{egp(r.amountPiastres)}</span></Row>)
-          : <div className="meta px-3 py-3">{L("المحاسب لسه ماسجّلش الفلوس اللي وصلت.", "The accountant has not recorded the money yet.")}</div>)}
+          : <div className="meta px-3 py-3">{buy ? L("المحاسب لسه ماسجّلش اللي اتدفع للعميل.", "The accountant has not recorded the money paid yet.") : L("المحاسب لسه ماسجّلش الفلوس اللي وصلت.", "The accountant has not recorded the money yet.")}</div>)}
       </Group>
       {s && (
-        <Group title={L("التسوية", "Settlement")} action={outcomeChip(s, L)}>
+        <Group title={L("التسوية", "Settlement")} action={outcomeChip(s, L, buy)}>
           <Row label={L("الإجمالي بالسعر المثبّت", "Total at the held price")}><span dir="ltr" className="block text-end font-semibold tabular-nums">{egp(s.totalPiastres)}</span></Row>
-          <Row label={L("اللي وصل", "Received")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
+          <Row label={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("اللي وصل", "Received")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
           <Row label={L("الفرق", "Difference")}><span dir="ltr" className="block text-end tabular-nums">{s.differencePiastres > 0 ? "+" : s.differencePiastres < 0 ? "−" : ""}{egp(Math.abs(s.differencePiastres))}</span></Row>
           <Row label={L("المسموح", "Tolerance")}><span dir="ltr" className="block text-end text-secondary tabular-nums">{egp(s.tolerancePiastres)}</span></Row>
         </Group>
@@ -175,20 +177,21 @@ export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord }: { dra
 }
 
 /** Why Complete is refused (409 of the complete call, or the settlement shown now), in masri. */
-export function completeBlock(pp: Protection | undefined, L: L): string {
+export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): string {
   if (!pp || !pp.stage) return "";
   if (pp.stage === "sales") return L("لسه العميل مابعتش الفلوس: دوس «العميل بعت الفلوس» الأول.", "The customer has not sent the money yet: press “Customer sent the money” first.");
-  if (!pp.settlement) return L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
+  if (!pp.settlement) return buy ? L("سجّل اللي اتدفع للعميل الأول.", "Record the money paid to the customer first.") : L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
   if (pp.settlement.outcome === "balance_due") return L(`باقي على العميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه: حصّلهم الأول.`, `The customer still owes ${piastresText(pp.settlement.amountDuePiastres)}: collect it first.`);
-  if (pp.settlement.outcome === "refund_due") return L(`لازم نرجّع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه الأول.`, `Refund ${piastresText(pp.settlement.amountDuePiastres)} to the customer first.`);
+  if (pp.settlement.outcome === "refund_due") return buy ? L(`لسه هندفع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه.`, `The shop still pays the customer ${piastresText(pp.settlement.amountDuePiastres)}.`) : L(`لازم نرجّع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه الأول.`, `Refund ${piastresText(pp.settlement.amountDuePiastres)} to the customer first.`);
   return "";
 }
-export function completeRefusal(message: string, values: Record<string, unknown> | undefined, L: L): string | null {
+/** The 409 of Complete, Confirm reservation or Complete buy on a protected draft, in masri; null for any other refusal. */
+export function completeRefusal(message: string, values: Record<string, unknown> | undefined, L: L, buy?: boolean): string | null {
   const due = piastresText(Number(values?.amountDue ?? 0));
-  if (message === "customerNotSent") return L("لسه العميل مابعتش الفلوس.", "The customer has not sent the money yet.");
-  if (message === "nothingReceived") return L("المحاسب لسه ماسجّلش الفلوس اللي وصلت.", "No money received is recorded yet.");
+  if (message === "customerNotSent") return L("العميل لسه مابعتش الفلوس.", "The customer has not sent the money yet.");
+  if (message === "nothingReceived") return buy ? L("سجّل اللي اتدفع للعميل الأول.", "Record the money paid to the customer first.") : L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
   if (message === "balanceDue") return L(`باقي على العميل ${due} جنيه.`, `The customer still owes ${due}.`);
-  if (message === "refundDue") return L(`لازم نرجّع للعميل ${due} جنيه.`, `Refund ${due} to the customer first.`);
+  if (message === "refundDue") return buy ? L(`لسه هندفع للعميل ${due} جنيه.`, `The shop still pays the customer ${due}.`) : L(`نرجّع للعميل ${due} جنيه.`, `Refund ${due} to the customer first.`);
   return null;
 }
 

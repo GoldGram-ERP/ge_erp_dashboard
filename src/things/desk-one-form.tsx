@@ -344,11 +344,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const confirmation = useConfirmReservation(tr, {
     done: (saved) => { fill(saved); reload(); },
     failed: (text, code) => {
-      setGeneral(text); revealFirstError();
+      // a price-protection refusal sits with the payment it is about, as the sale's Complete does
+      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
+      revealFirstError();
       if (draft && ["draftLocked", "draftReserved"].includes(code ?? "")) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(text)).catch(() => {});
     },
   });
-  const buyDone = useCompleteBuy(tr, { draft, cash, banks, dirty, onPayErrors: (p) => setErrs(payErrorTexts(tr, p)),
+  // a protected Buy pays out what the accountant recorded as paid (null: nothing recorded yet, the backend says so); an older one its total
+  const buyDone = useCompleteBuy(tr, { draft, cash, banks, dirty, due: pp.data?.stage ? (pp.data.settlement?.receivedPiastres ?? null) : undefined, onPayErrors: (p) => setErrs(payErrorTexts(tr, p)),
     done: (saved) => { fill(saved); reload(); }, stale: () => { if (draft) api(`/sales-drafts/${draft.id}`).then(fill).catch(() => {}); } });
 
   async function remove() {
@@ -451,7 +454,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
   const heldUntil = pp.data?.stage === "sales" && pp.data.current ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
   const waShown = waText && heldUntil ? `${waText}\nالسعر ثابت لحد ${heldUntil}` : waText;
-  const ppBlock = completeBlock(pp.data, L);
+  const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
   // The account that received each Instapay or Visa line: asked where the money is really taken (Complete, and a reservation).
@@ -472,10 +475,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const canComplete = canCompleteDraft(me, draft?.status, buy, draft?.invoiceType) && (!foreign || accountantEdits);
   const canConfirm = canConfirmReservation(me, draft);
   const canCompleteBuy = canCompleteBuyDraft(me, draft) && (!foreign || accountantEdits);
-  // Whoever completes takes the payment here: typing it is not a change of the draft.
-  const takesPayment = canComplete || canCompleteBuy;
-  // Price protection is a sale's: the backend gives a reservation or a Buy draft no price stage.
-  const ppOn = !rsv && !buy && Boolean(pp.data?.stage);
+  // Price protection: a sale, a reservation and a Buy draft alike (price-protection.md §3.3); an older draft has no price stage.
+  const ppOn = Boolean(pp.data?.stage);
+  // Whoever completes takes the payment here: typing it is not a change of the draft. A protected reservation's Confirm sends it too.
+  const takesPayment = canComplete || canCompleteBuy || (canConfirm && ppOn);
   const mayOpenInvoice = Boolean(me?.screens.some((s: string) => s === INVOICES_KEY || s === "gold-sales/sales-invoices-list"));
   const allScanned = draft ? (draft.lines as Row[]).every((l) => need(l) === l.quantity) && scanned.length === draft.totals.quantity : false;
 
@@ -728,6 +731,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     accounts={accountOptions(accounts)} methods={bankMethodChoices(operation)} methodLabel={(m) => d(`desk.pay.${m}`)} blank={() => blankDeskBank(operation)}
                     total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked} />
                   {rsv && receivedInto}
+                  {rsv && errLine(completeMsg)}
                   {against.over && errLine(d("plannedOver"))}
                   {payRefusal && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`المدفوع ${piastresText(payRefusal.paid)} والإجمالي ${piastresText(payRefusal.total)}: لازم يبقوا قد بعض.`, `Paid ${piastresText(payRefusal.paid)} against a total of ${piastresText(payRefusal.total)}: they must match.`)}</Banner>}
                 </div>
@@ -754,7 +758,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
               </Group>
 
               {bar && <HmTotals tr={tr} bar={bar} />}
-              {draft && ppOn && pp.data?.stage === "accountant" && <AccountantSeat key={pp.data.customerSentAt ?? ""} draftId={draft.id} pp={pp.data} L={L} methodLabel={(m) => m === "cash" ? L("كاش", "Cash") : d(`desk.pay.${m}`)} mayRecord={Boolean(canComplete && !locked)} />}
+              {draft && ppOn && pp.data?.stage === "accountant" && <AccountantSeat key={pp.data.customerSentAt ?? ""} draftId={draft.id} pp={pp.data} L={L} methodLabel={(m) => m === "cash" ? L("كاش", "Cash") : d(`desk.pay.${m}`)} mayRecord={Boolean((canComplete || canConfirm || canCompleteBuy) && !locked)} buy={buy} />}
 
               {canComplete && draft && (
                 <Group title={<span id="one-done-h">{L("كمّل الفاتورة", "Complete the invoice")}</span>}>
@@ -888,7 +892,12 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
         {canConfirm && <Button variant={!dirty ? "primary" : "soft"} id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
           if (dirty) { setGeneral(L("احفظ التعديلات الأول وبعدين أكّد.", "Save the changes first, then confirm.")); revealFirstError(); return; }   // what is confirmed is what was saved
-          void confirmation.run(draft!);
+          setCompleteMsg("");
+          if (!ppOn) { void confirmation.run(draft!); return; }
+          // a protected reservation is confirmed with the money that arrived (it must add up to what the accountant recorded)
+          const money = paidInto(), p = paymentErrors(cash, money);
+          if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
+          void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) });
         }}>{L("تأكيد الحجز", "Confirm the reservation")}</Button>}
         {canCompleteBuy && <Button variant={!dirty ? "primary" : "soft"} id="sd-complete-buy" pending={buyDone.completing} icon={<Icons.Check aria-hidden />} onClick={() => void buyDone.run()}>
           {buyDone.completing ? L("بنكمّل…", "Completing…") : L("كمّل الشراء", "Complete the purchase")}</Button>}
