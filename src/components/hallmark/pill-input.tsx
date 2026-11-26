@@ -34,18 +34,24 @@ export function PillInput({ value, onChange, placeholder, ariaLabel, search, pre
   );
 }
 
+// A from–to pair in ONE pill (owner, 2026-11-26: "no one can know we enter here"): each number sits in its own small white
+// well with a hairline, so both read as fields; only the focused well gets the tint ring (never the browser's outline, never the
+// whole pill). Empty wells say «من» / «لحد».
 export function RangePill({ label, from, to, onFrom, onTo, fromLabel, toLabel, unit, invalid, className }: {
   label: string; from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void;
   fromLabel: string; toLabel: string; unit?: string; invalid?: boolean; className?: string;
 }) {
-  const num = 'w-[3.25rem] bg-transparent text-center tabular-nums outline-none placeholder:text-tertiary';
+  const w = useWords();
+  const well =
+    'h-6 w-14 rounded-full bg-[var(--field)] px-2 text-center tabular-nums text-label outline-none shadow-[inset_0_0_0_1px_var(--field-line)] transition-shadow duration-150 placeholder:text-tertiary focus-visible:outline-none focus:shadow-[inset_0_0_0_1.5px_var(--tint)] aria-[invalid=true]:shadow-[inset_0_0_0_1.5px_var(--danger)]';
   return (
-    <div role="group" aria-label={label} className={cn(shell, 'w-fit', className)}>
+    <div role="group" aria-label={label}
+      className={cn('relative inline-flex h-8 w-fit max-w-full items-center gap-1.5 rounded-full bg-fill ps-3 pe-1 text-body text-label', className)}>
       <span className="shrink-0 text-tertiary">{label}</span>
-      <input inputMode="decimal" dir="ltr" value={from} onChange={(e) => onFrom(e.target.value)} placeholder="0" aria-label={fromLabel} aria-invalid={invalid || undefined} className={num} />
+      <input inputMode="decimal" dir="ltr" value={from} onChange={(e) => onFrom(e.target.value)} placeholder={w.from} aria-label={fromLabel} aria-invalid={invalid || undefined} className={well} />
       <span aria-hidden className="text-tertiary">–</span>
-      <input inputMode="decimal" dir="ltr" value={to} onChange={(e) => onTo(e.target.value)} placeholder="∞" aria-label={toLabel} aria-invalid={invalid || undefined} className={num} />
-      {unit && <span className="shrink-0 text-tertiary">{unit}</span>}
+      <input inputMode="decimal" dir="ltr" value={to} onChange={(e) => onTo(e.target.value)} placeholder={w.to} aria-label={toLabel} aria-invalid={invalid || undefined} className={well} />
+      {unit && <span className="shrink-0 pe-2 text-tertiary">{unit}</span>}
     </div>
   );
 }
