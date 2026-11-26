@@ -808,7 +808,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         <div className="one-slip" role="complementary" aria-label={L("الحساب", "The quote")}>
           {/* the price-hold timer, its own card on top (owner, 2026-11-26): the server's window once saved, the local one before */}
           {draft ? ppOn && pp.data?.current && pp.data.stage
-            ? <HmHoldTimer stage={pp.data.stage} windowNumber={pp.data.current.windowNumber} startsAt={pp.data.current.startsAt} endsAt={pp.data.current.endsAt} left={pp.left} locale={tr.locale} L={L}
+            ? <HmHoldTimer stage={pp.data.stage} state={pp.data.state} windowNumber={pp.data.current.windowNumber} startsAt={pp.data.current.startsAt} endsAt={pp.data.current.endsAt} left={pp.left} locale={tr.locale} L={L}
                 silver={metal === "silver"} held={metal === "silver" ? pp.data.current.price.silverSell : pp.data.current.price.sell21}
                 note={pp.isError ? <Chip tone="amber">{L("مش قادر أحدّث", "Can't update")}</Chip> : pp.isFetching ? <Chip>{L("بيتحدّث…", "Updating…")}</Chip> : undefined} />
             : ppOn && pp.isError && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => void pp.refetch()}>{L("حاول تاني", "Try again")}</Button>}>{L("مش قادر أقرا السعر المثبّت", "Could not read the held price")}</Banner>

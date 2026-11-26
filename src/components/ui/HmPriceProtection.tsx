@@ -14,7 +14,7 @@ export type PpWindow = { windowNumber: number; role: "sales" | "accountant"; sta
 export type PpOutcome = "absorbed" | "balance_due" | "refund_due";
 export type PpSettlement = { totalPiastres: number; receivedPiastres: number; tolerancePiastres: number; differencePiastres: number; outcome: PpOutcome; amountDuePiastres: number };
 export type Protection = {
-  stage: "sales" | "accountant" | null; serverNow: string; current: PpWindow | null; history: PpWindow[];
+  stage: "sales" | "accountant" | null; state?: "running" | "expired" | "ended" | null; serverNow: string; current: PpWindow | null; history: PpWindow[];
   customerSentAt: string | null; received: { method: string; amountPiastres: number }[] | null; settlement: PpSettlement | null;
 };
 export type HeldFromBoard = { takenAt: string; sell21: number; buy21: number | null; silverSell: number | null; silverBuy: number | null };
@@ -30,13 +30,14 @@ export function useProtection(draftId: string | undefined) {
   const offset = useRef(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (query.data) offset.current = Date.parse(query.data.serverNow) - Date.now(); }, [query.dataUpdatedAt]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const live = Boolean(query.data?.current && query.data.stage);
+  // only a running window counts down; an expired sales loop or an ended accountant window stays still (no refetch loop)
+  const live = Boolean(query.data?.current && query.data.stage && (query.data.state ?? "running") === "running");
   useEffect(() => {
     if (!live) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [live]);
-  const left = query.data?.current && query.data.stage ? Date.parse(query.data.current.endsAt) - (now + offset.current) : null;
+  const left = live && query.data?.current ? Date.parse(query.data.current.endsAt) - (now + offset.current) : null;
   // the window ended: read the next one. If the server still answers with the same window (its clock had not reached the end, or the
   // read failed), ask again every 2 s instead of freezing at 0:00 (owner, 2026-11-26 bug).
   const asked = useRef<{ n: number | null; at: number }>({ n: null, at: 0 });

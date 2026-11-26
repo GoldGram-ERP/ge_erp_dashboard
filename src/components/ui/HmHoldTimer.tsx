@@ -9,8 +9,8 @@ type L = (ar: string, en: string) => string;
 const R = 26, C = 2 * Math.PI * R;
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
-export function HmHoldTimer({ stage, windowNumber, startsAt, endsAt, left, held, silver, locale, L, note }: {
-  stage: "sales" | "accountant"; windowNumber: number; startsAt: string; endsAt: string; left: number | null; held: number | null;
+export function HmHoldTimer({ stage, state, windowNumber, startsAt, endsAt, left, held, silver, locale, L, note }: {
+  stage: "sales" | "accountant"; state?: "running" | "expired" | "ended" | null; windowNumber: number; startsAt: string; endsAt: string; left: number | null; held: number | null;
   silver?: boolean; locale: string; L: L; note?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -18,6 +18,8 @@ export function HmHoldTimer({ stage, windowNumber, startsAt, endsAt, left, held,
   const part = left === null ? 1 : Math.min(1, Math.max(0, left / span));
   const ending = left !== null && left <= 30_000;
   const until = timeText(endsAt, locale);
+  // stopped (owner, 2026-11-26): the sales loop at midnight with nobody touching the draft, or the accountant's one window ran out
+  const stopped = state === "expired" || state === "ended";
   const tone = ending ? "var(--amber)" : stage === "accountant" ? "var(--lapis)" : "var(--tint)";
   return (
     <Group title={<span className="flex flex-wrap items-center gap-1.5">
@@ -33,7 +35,9 @@ export function HmHoldTimer({ stage, windowNumber, startsAt, endsAt, left, held,
         </svg>
         <span className="grid min-w-0 flex-1 gap-0.5">
           <b dir="ltr" role="timer" aria-label={L("الوقت الباقي", "Time left")} className={`justify-self-start text-[2rem] font-bold leading-none tracking-[-0.02em] tabular-nums ${ending ? "text-[var(--amber)]" : "text-label"}`}>{left === null ? "—" : mmss(left)}</b>
-          <span className="text-body font-semibold text-label">{L(`السعر ثابت لحد ${until}`, `Price held until ${until}`)}</span>
+          <span className="text-body font-semibold text-label">{stopped
+            ? (state === "ended" ? L(`خلصت مهلة المحاسب ${until}`, `Accountant time ended ${until}`) : L("السعر وقف آخر اليوم: عدّل المسودة عشان يبدأ من جديد", "The price stopped at day end: edit the draft to start again"))
+            : L(`السعر ثابت لحد ${until}`, `Price held until ${until}`)}</span>
           <span className="meta">{silver ? L("فضة · بيع", "Silver · sell") : L("عيار 21 · بيع", "Karat 21 · sell")} <span dir="ltr" className="tabular-nums">{held === null ? "—" : piastresText(held)}</span></span>
         </span>
       </div>

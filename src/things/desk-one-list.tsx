@@ -35,6 +35,12 @@ const R = 5, C = 2 * Math.PI * R;
 const windowEnd = (endsAt: number, lengthMs: number, now: number) => (endsAt > now ? endsAt : endsAt + (Math.floor((now - endsAt) / lengthMs) + 1) * lengthMs);
 function HoldChip({ row, now, lengths, L }: { row: Row; now: number; lengths: PpLengths | undefined; L: Tr["L"] }) {
   const accountant = row.priceStage === "accountant";
+  // The loop stopped (owner, 2026-11-26): the sales loop at midnight when nobody touched the draft; the accountant's one window ran out.
+  const stopped = row.priceState === "expired" || row.priceState === "ended" || !row.priceWindowEndsAt
+    || (accountant && Date.parse(String(row.priceWindowEndsAt)) <= now);
+  if (stopped) return accountant
+    ? <Chip tone="amber" title={L("خلصت الـ5 دقايق بتاعة المحاسب", "The accountant's 5 minutes are over")}>{L("انتهت مهلة المحاسب", "Accountant time over")}</Chip>
+    : <Chip tone="neutral" title={L("السعر وقف عند نص الليل لأن محدش عدّل المسودة", "The price stopped at midnight: nobody touched the draft")}>{L("انتهى السعر", "Price expired")}</Chip>;
   const lengthMs = 1000 * ((accountant ? lengths?.accountantWindowSeconds : lengths?.salesWindowSeconds) ?? (accountant ? 300 : 150));
   const end = windowEnd(Date.parse(String(row.priceWindowEndsAt)), lengthMs, now);
   const left = Math.max(0, Math.ceil((end - now) / 1000));
@@ -48,7 +54,7 @@ function HoldChip({ row, now, lengths, L }: { row: Row; now: number; lengths: Pp
     </Chip>
   );
 }
-const holding = (r: Row) => (r.priceStage === "sales" || r.priceStage === "accountant") && !!r.priceWindowEndsAt && r.status !== "completed" && r.status !== "reserved" && r.status !== "deleted";
+const holding = (r: Row) => (r.priceStage === "sales" || r.priceStage === "accountant") && r.status !== "completed" && r.status !== "reserved" && r.status !== "deleted";
 
 // The sort choices of the page (only when the whole list is on it, as the old table did): key, direction, how it reads, the value it sorts by.
 const SORTS: { id: string; key: string; dir: "asc" | "desc"; type?: string; get: (r: Row) => unknown }[] = [
