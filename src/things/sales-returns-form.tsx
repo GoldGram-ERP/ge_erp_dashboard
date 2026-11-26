@@ -12,12 +12,13 @@ import { milligramsText, piastresInput, piastresText, today, typedPiastres } fro
 import { useMe } from "@/lib/session";
 import { backendFieldErrors } from "@/lib/fields";
 import { DatePicker } from "@/components/fields/DatePicker";
-import { Icon, toast } from "@/components/engine";
-import { Button, Input } from "@/components/ui";
+import { toast } from "@/components/engine";
+import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as ListRow, Select } from "@/components/hallmark";
+import { HmPaymentBlock } from "@/components/ui/HmPaymentBlock";
 import { bankPaid, cashPaid, paymentErrors, paymentKeyOf, sentBanks, type Bank } from "./sales-invoices-math";
 import { revealFirstError } from "@/lib/submit-guard";
-import { Choice, ErrBox, allPages, code6, fe, readPieceCode, sg } from "./sales-form-parts";
-import { PaymentBlock, accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
+import { allPages, code6, fe, readPieceCode, sg } from "./sales-form-parts";
+import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { PieceScanner } from "./piece-scanner";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -159,80 +160,118 @@ export function ReturnForm({ close, reload, tr, row }: CustomFormProps) {
       setErrs(own); revealFirstError();
     }
   };
-  const field = (name: string, htmlFor: string, label: string, body: ReactNode, help?: string) => (
-    <div className="field" data-k={name} data-err={errs[name] ? "" : undefined}><label htmlFor={htmlFor}>{label}</label>{body}{help && <div className="help">{help}</div>}{errs[name] && <ErrBox>{errs[name]}</ErrBox>}</div>
-  );
+  // ── draw (Hallmark kit, the sales invoice's pattern: white cards with group labels, facts as rows, Save in the floating bar) ──
+  const errLine = (x: ReactNode) => <p role="alert" data-field-error className="text-meta font-medium text-danger">{x}</p>;
+  const warn = (body: ReactNode) => <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{body}</Banner></div>;
+  const fact = (k: ReactNode, v: ReactNode, id?: string) => <ListRow label={k}><span dir="ltr" id={id} className="block text-end tabular-nums text-label">{v === "" || v === null || v === undefined ? "—" : v}</span></ListRow>;
   const num = edit ? code6(edit.returnNumber) : next !== undefined ? code6(next) : chooseBranch ? t("common", "chooseBranchForNumber") : "";
+  const left = requiredTotal === null ? null : requiredTotal - paidNow;
 
   return (
-    <form id="ret" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <div id="banners">
-        {above && <div className="note warn" role="alert" data-field-error><b>{rt("refundAboveLinePrice")}</b></div>}
-        {general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}
+    <form id="ret" className="hallmark" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <div id="banners" className="mb-3 grid gap-2 empty:hidden">
+        {above && warn(<b>{rt("refundAboveLinePrice")}</b>)}
+        {general && warn(<b>{general}</b>)}
       </div>
-      <div className="card"><h3>{edit ? `${t("common", "edit")} · ${code6(edit.returnNumber)}` : rt("new")}</h3>
-        <div id="system"><div className="kv"><span>{rt("returnNumber")}</span><span dir="ltr">{num}</span></div></div>
-        {edit ? (
-          <div id="detailsFixed">
-            <div className="kv"><span>{sg(tr, "branch")}</span><span>{branches.find((x) => x.id === branchId)?.branchName ?? ""}</span></div>
-            <div className="kv"><span>{rt("date")}</span><span dir="ltr">{date}</span></div>
-          </div>
-        ) : (
-        <div className="formgrid" id="detailsGrid">
-          {field("branchId", "branchId", `${sg(tr, "branch")} *`, <Choice tr={tr} id="branchId" options={branches.map((x) => [x.id, x.branchName])} value={branchId} onChange={(v) => { edited(); setBranchId(v); }} />)}
-          {field("date", "f-date-btn", `${rt("date")} *`, <DatePicker id="f-date" name="date" value={date} onChange={(v) => { edited(); setDate(v || date); }} max={isUser ? today() : undefined} required />)}
-          {field("pieceCode", "pc", `${rt("pieceCode")} *`, <>
-            <div style={{ display: "flex", gap: 8 }}>
-              <Input id="pc" kind="code" dir="ltr" maxLength={20} autoComplete="off" value={piece} placeholder={L("اكتب الكود ثم Enter، أو امسحه", "Type the code then press Enter, or scan it")}
-                onChange={(e) => { setPiece(e.target.value); setErrs((o) => { if (!o.pieceCode) return o; const n = { ...o }; delete n.pieceCode; return n; }); }}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPiece(); } }} />
-              <Button id="add-piece" title={L("إضافة القطعة", "Add the piece")} aria-label={L("إضافة القطعة", "Add the piece")} disabled={adding} onClick={() => addPiece()}><Icon name="plus" size={18} /></Button>
-              <Button id="scan-piece" style={{ width: 42, padding: 0, flex: "none" }} title={t("gold-sales", "pieceLookUp.scanWithCamera")} aria-label={t("gold-sales", "pieceLookUp.scanWithCamera")} onClick={() => setScanning(true)}><Icon name="camera" size={18} /></Button>
+      <div className="grid max-w-[920px] gap-4 pb-4">
+        <Group title={edit ? <span className="flex items-center gap-2">{t("common", "edit")} <Chip><span dir="ltr">{code6(edit.returnNumber)}</span></Chip></span> : L("رقم المرتجع", "Return number")}>
+          <div id="system">{fact(rt("returnNumber"), num)}</div>
+          {edit && <div id="detailsFixed">
+            {fact(sg(tr, "branch"), <span dir="auto">{branches.find((x) => x.id === branchId)?.branchName ?? ""}</span>)}
+            {fact(rt("date"), date)}
+          </div>}
+        </Group>
+
+        {!edit && <div id="detailsGrid"><Group title={L("العملية", "Operation")}>
+          <div className="grid gap-4 p-3">
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="w-56 max-w-full" data-k="branchId" data-err={errs.branchId ? "" : undefined}>
+                <Field label={`${sg(tr, "branch")} *`} htmlFor="branchId" error={errs.branchId}>
+                  <Select id="branchId" options={branches.map((x) => ({ value: String(x.id), label: x.branchName }))} value={branchId} invalid={!!errs.branchId} placeholder={L("اختار الفرع", "Choose the branch")} onChange={(v) => { edited(); setBranchId(v); }} />
+                </Field></div>
+              <div className="w-44 max-w-full [&_input]:h-8 [&_input]:rounded-full [&_input]:bg-fill [&_input]:px-3.5" data-k="date" data-err={errs.date ? "" : undefined}>
+                <Field label={`${rt("date")} *`} htmlFor="f-date-btn" error={errs.date}>
+                  <DatePicker id="f-date" name="date" value={date} onChange={(v) => { edited(); setDate(v || date); }} max={isUser ? today() : undefined} required />
+                </Field></div>
             </div>
-            {scanning && <PieceScanner label={rt("pieceCode")} onClose={() => setScanning(false)} onCode={(c) => { setScanning(false); addPiece(c); }} />}
-</>, L("اكتب كود القطعة المباعة المرتجعة واضغط Enter، أو امسحه بالكاميرا. كل قطعة لها بطاقتها.", "Type the code of a sold piece coming back and press Enter, or scan it. Every piece gets its own card."))}
-        </div>
+            <div data-k="pieceCode" data-err={errs.pieceCode ? "" : undefined}>
+              <Field label={`${rt("pieceCode")} *`} htmlFor="pc" error={errs.pieceCode}
+                hint={L("اكتب كود القطعة المباعة المرتجعة ودوس Enter، أو امسحه بالكاميرا. كل قطعة ليها كارتها.", "Type the code of a sold piece coming back and press Enter, or scan it. Every piece gets its own card.")}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input id="pc" dir="ltr" maxLength={20} autoComplete="off" value={piece} aria-invalid={!!errs.pieceCode} className="!w-64 max-w-full font-mono" placeholder={L("اكتب الكود أو امسحه", "Type or scan the code")}
+                    onChange={(e) => { setPiece(e.target.value); setErrs((o) => { if (!o.pieceCode) return o; const n = { ...o }; delete n.pieceCode; return n; }); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPiece(); } }} />
+                  <Button id="add-piece" size="sm" variant="soft" pending={adding} icon={<Icons.Plus aria-hidden />} onClick={() => addPiece()}>{L("ضيف القطعة", "Add the piece")}</Button>
+                  <Button id="scan-piece" size="sm" variant="soft" icon={<Icons.Camera aria-hidden />} onClick={() => setScanning(true)}>{t("gold-sales", "pieceLookUp.scanWithCamera")}</Button>
+                </div>
+              </Field>
+              {scanning && <PieceScanner label={rt("pieceCode")} onClose={() => setScanning(false)} onCode={(c) => { setScanning(false); addPiece(c); }} />}
+            </div>
+          </div>
+        </Group></div>}
+
+        <Group title={<span>{L("القطع المرتجعة", "Pieces coming back")} <span className="meta">{infos.length}</span></span>}>
+          {infos.length === 0 && <div id="noPieces" className="meta px-3 py-3">{L("ضيف كود قطعة مباعة عشان تبدأ.", "Add a sold piece's code to start.")}</div>}
+          {infos.map((info, n) => (
+            <div id={n === 0 ? "sec-piece" : undefined} key={info.code} data-piece-card={info.code} className="grid gap-2 border-t border-line px-3 py-2 first:border-t-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="grid min-w-0 gap-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    {infos.length > 1 && <span className="meta tabular-nums">{n + 1}</span>}
+                    <b dir="ltr" className="font-mono font-semibold">{info.code}</b>
+                    {info.found && <span className="text-label">{info.found.itemName}</span>}
+                    {info.loading && <Chip>{t("common", "loading")}</Chip>}
+                    {info.unknown && <Chip tone="amber"><span id="piece-unknown">{L("مفيش قطعة بالكود ده", "No piece has this code")}</span></Chip>}
+                    {!edit && info.found && !info.sold && <Chip tone="amber">{L("مش مباعة", "Not sold")}</Chip>}
+                  </span>
+                  {info.found && <span className="flex flex-wrap items-center gap-1.5" id={n === 0 ? "pieceDetails" : undefined}>
+                    <Chip><span dir="ltr">{info.found.karat}</span></Chip>
+                    <Chip>{L("الوزن", "Weight")} <span dir="ltr">{milligramsText(info.found.weight)}</span></Chip>
+                    <Chip>{L("سعر الشراء للجرام", "Buy price per gram")} <span dir="ltr">{info.found.buyPricePerGram === null ? "—" : piastresText(info.found.buyPricePerGram)}</span></Chip>
+                    <Chip>{L("الكاش باك للجرام", "Cashback per gram")} <span dir="ltr">{info.found.cashbackPerGram === null ? "—" : piastresText(info.found.cashbackPerGram)}</span></Chip>
+                    {info.sale && <Chip>{L("فاتورة", "Invoice")} <span dir="ltr" id={n === 0 ? "piece-invoice" : undefined}>{code6(info.sale.documentNumber)}</span></Chip>}
+                    {info.sale && <Chip>{L("العميل", "Customer")} <span id={n === 0 ? "piece-customer" : undefined}>{info.sale.customerName || "—"}</span></Chip>}
+                  </span>}
+                </div>
+                <span className="flex items-center gap-2">
+                  <b dir="ltr" className="tabular-nums" id={n === 0 ? "piece-total" : undefined} aria-label={rt("refundTotal")}>{info.total === null ? "—" : piastresText(info.total)}</b>
+                  {!edit && <Button size="sm" variant="quiet" iconOnly data-rmpiece={info.code} label={L(`شيل القطعة ${info.code}`, `Remove piece ${info.code}`)} icon={<Icons.Trash2 aria-hidden />} onClick={() => removePiece(info.code)} />}
+                </span>
+              </div>
+              {info.found?.cashbackPerGram === null && <span className="meta">{L("مفيش كاش باك محفوظ للصنف ده، فالإجمالي من غيره.", "This item has no cashback saved, so the total is without it.")}</span>}
+              {info.found?.buyPricePerGram === null && <span className="meta">{L("مفيش سعر شراء للعيار ده في أسعار النهارده.", "There is no buy price for this karat in today's prices.")}</span>}
+              {/* a piece never sold (or already back in stock) cannot be returned; its price is NOT in the total. On a saved return the piece is back in stock by design. */}
+              {!edit && info.found && !info.sold && warn(L("القطعة دي متباعتش، فمينفعش ترجع. مش داخلة في الإجمالي؛ شيلها قبل الحفظ.", "This piece was not sold, so it cannot be returned. It is not in the total; remove it before saving."))}
+              {errs[`piece:${info.code}`] && errLine(errs[`piece:${info.code}`])}
+            </div>
+          ))}
+          {errs.pieces && <div className="px-3 pb-3">{errLine(errs.pieces)}</div>}
+        </Group>
+
+        {refundShown && (
+          <div id="sec-refund" className="grid gap-4">
+            <Group title={rt("refund")}>
+              <div className="p-3">
+                <HmPaymentBlock tr={tr} cashName="cashRefund" cashLabel={rt("cashRefund")} sumLabel={L("المدفوع", "Paid")} total={requiredTotal ?? undefined} cash={cash} onCash={(v) => { edited(); setCash(v); setErrs(withoutPayErrors); }}
+                  banks={banks} onBanks={(b) => { edited(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
+              </div>
+            </Group>
+            {requiredTotal !== null && <Group title={sg(tr, "amounts")}>
+              <div id="ret-total">{fact(rt("refundTotal"), <b data-summary className="font-semibold">{piastresText(requiredTotal)}</b>)}</div>
+              {fact(L("المدفوع", "Paid"), piastresText(paidNow))}
+              <div id="ret-left">{fact(left! < 0 ? L("زيادة", "Over") : L("المتبقي", "Remaining"), <b data-summary className={`font-semibold ${left !== 0 ? "text-amber" : ""}`}>{piastresText(Math.abs(left!))}</b>)}</div>
+            </Group>}
+          </div>
         )}
       </div>
-      {infos.map((info, n) => (
-        <div className="card" id={n === 0 ? "sec-piece" : undefined} key={info.code} data-piece-card={info.code}>
-          <div className="card-head">
-            <h3>{L("تفاصيل القطعة", "Piece details")} {infos.length > 1 ? n + 1 : ""} · <span dir="ltr">{info.code}</span></h3>
-            {!edit && <Button size="sm" danger data-rmpiece={info.code} aria-label={L(`إزالة القطعة ${info.code}`, `Remove piece ${info.code}`)} onClick={() => removePiece(info.code)}><Icon name="trash" size={15} />{sg(tr, "remove")}</Button>}
-          </div>
-          {info.loading && <p className="help" role="status">{t("common", "loading")}</p>}
-          {info.unknown && <p className="help" id="piece-unknown">{L("لا توجد قطعة بهذا الكود.", "No piece has this code.")}</p>}
-          {info.found && <div id={n === 0 ? "pieceDetails" : undefined}>
-            <div className="kv"><span>{L("الاسم", "Name")}</span><span dir="ltr">{info.found.itemName}</span></div>
-            {info.sale && <div className="kv"><span>{L("رقم فاتورة البيع", "Sales invoice number")}</span><span dir="ltr" id={n === 0 ? "piece-invoice" : undefined}>{code6(info.sale.documentNumber)}</span></div>}
-            {info.sale && <div className="kv"><span>{L("اسم العميل", "Customer name")}</span><span dir="ltr" id={n === 0 ? "piece-customer" : undefined}>{info.sale.customerName || "—"}</span></div>}
-            <div className="kv"><span>{L("العيار", "Karat")}</span><span dir="ltr">{info.found.karat}</span></div>
-            <div className="kv"><span>{L("الوزن (جم)", "Weight (g)")}</span><span dir="ltr">{milligramsText(info.found.weight)}</span></div>
-            <div className="kv"><span>{L("سعر الشراء للجرام", "Buy price per gram")}</span><span dir="ltr">{info.found.buyPricePerGram === null ? "—" : piastresText(info.found.buyPricePerGram)}</span></div>
-            <div className="kv"><span>{L("الكاش باك للجرام", "Cashback per gram")}</span><span dir="ltr">{info.found.cashbackPerGram === null ? "—" : piastresText(info.found.cashbackPerGram)}</span></div>
-            <div className="kv"><b>{rt("refundTotal")}</b><b dir="ltr" id={n === 0 ? "piece-total" : undefined}>{info.total === null ? "—" : piastresText(info.total)}</b></div>
-            {info.found.cashbackPerGram === null && <p className="help">{L("لا يوجد كاش باك محفوظ لهذا الصنف، فالإجمالي بدونه.", "This item has no cashback saved, so the total is without it.")}</p>}
-            {info.found.buyPricePerGram === null && <p className="help">{L("لا يوجد سعر شراء لهذا العيار في أسعار اليوم.", "There is no buy price for this karat in today's prices.")}</p>}
-            {/* a piece never sold (or already back in stock) cannot be returned; its price is NOT in the total. On a saved return the piece is back in stock by design. */}
-            {!edit && !info.sold && <div className="note warn" role="alert">{L("هذه القطعة لم تُبع، فلا يمكن إرجاعها. لا تدخل في الإجمالي؛ احذفها قبل الحفظ.", "This piece was not sold, so it cannot be returned. It is not in the total; remove it before saving.")}</div>}
-          </div>}
-          {errs[`piece:${info.code}`] && <ErrBox>{errs[`piece:${info.code}`]}</ErrBox>}
-        </div>
-      ))}
-      {errs.pieces && <ErrBox>{errs.pieces}</ErrBox>}
+
       {refundShown && (
-        <div className="card" id="sec-refund"><h3>{rt("refund")}</h3>
-          {requiredTotal !== null && <div className="pay-sum" id="ret-total"><span className="help">{rt("refundTotal")}</span><b dir="ltr" data-summary>{piastresText(requiredTotal)}</b></div>}
-          <PaymentBlock tr={tr} cashName="cashRefund" cashLabel={rt("cashRefund")} sumLabel={L("المدفوع", "Paid")} cash={cash} onCash={(v) => { edited(); setCash(v); setErrs(withoutPayErrors); }}
-            banks={banks} onBanks={(b) => { edited(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
-          {requiredTotal !== null && <div className="pay-sum" id="ret-left"><span className="help">{requiredTotal - paidNow < 0 ? L("زيادة", "Over") : L("المتبقي", "Remaining")}</span><b dir="ltr" data-summary>{piastresText(Math.abs(requiredTotal - paidNow))}</b></div>}
-        </div>
-      )}
-      {refundShown && (
-        <div className="formbar" id="sec-save">
-          <Button type="submit" variant="primary" aria-disabled={!may} style={may ? undefined : { opacity: 0.6 }}><Icon name="check" />{saving ? t("common", "saving") : t("common", "save")}</Button>
-          <Button id="cancelRet" onClick={close}>{t("common", "cancel")}</Button>
-        </div>
+        <ActionBar label={L("الإجمالي والحفظ", "Total and save")}
+          summary={<span className="flex items-baseline gap-1.5"><span className="meta">{rt("refundTotal")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{requiredTotal === null ? "—" : piastresText(requiredTotal)}<small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b></span>}>
+          {!may && <span className="meta max-w-56" role="status">{saving ? t("common", "savingNote") : blocked ? L("شيل القطع اللي مش مباعة واستنى التحميل.", "Remove the unsold pieces and wait for loading.") : L("المسترد لازم يساوي الإجمالي.", "The refund must equal the total.")}</span>}
+          <Button id="cancelRet" variant="soft" onClick={close}>{t("common", "cancel")}</Button>
+          <Button id="sec-save" variant="primary" type="submit" pending={saving} aria-disabled={!may} className={may ? undefined : "opacity-60"} icon={<Icons.Check aria-hidden />}>{saving ? t("common", "saving") : t("common", "save")}</Button>
+        </ActionBar>
       )}
     </form>
   );

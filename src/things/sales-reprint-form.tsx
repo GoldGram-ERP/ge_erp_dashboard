@@ -9,8 +9,9 @@ import type { CustomFormProps, Row } from "@/lib/engine-types";
 import { backendFieldErrors } from "@/lib/fields";
 import { latinNumber } from "@/lib/format";
 import { toast } from "@/components/engine";
-import { Button, Combobox, Input } from "@/components/ui";
-import { Choice, ErrBox, TextBox, fe, pieceChoices, readPieceCode } from "./sales-form-parts";
+import { Combobox } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Segmented, Select } from "@/components/hallmark";
+import { fe, pieceChoices, readPieceCode } from "./sales-form-parts";
 import { LAYOUT_KEY } from "@/components/ui/LabelSheet";
 import { LabelPreviewSheet, printLabels } from "@/components/ui/label-print";
 import { revealFirstError } from "@/lib/submit-guard";
@@ -76,39 +77,71 @@ export function ReprintForm({ tr }: CustomFormProps) {
   }
   const pickLayout = (v: string) => { touch(); const l = v === "a4" ? "a4" : "tag"; setLayout(l); localStorage.setItem(LAYOUT_KEY, l); };
   const print = () => { if (labels) printLabels(tr, labels, layout); };
-  const err = (k: string) => errs[k] && <ErrBox>{errs[k]}</ErrBox>;
+  // ── draw (Hallmark kit, the sales invoice's pattern: white cards with group labels, the finalizing action in the floating bar) ──
+  const hasCode = code.trim() !== "";
 
   return (
-    <>
-      <form id="rp" className="card" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
-        <div id="banners">{banner && <div className="note warn" role="alert" data-field-error><b>{banner}</b></div>}</div>
-        <div className="formgrid" id="grid">
-          <div className="field" data-k="pieceCode" data-err={errs.pieceCode ? "" : undefined}><label htmlFor="pc">{rl("pieceCode")}</label>
-            <Combobox id="pc" dir="ltr" mono maxLength={40} value={code} onChange={(v) => { touch(); setCode(v); }}
-              options={choices.map((p) => ({ text: p.pieceCode, hint: `${p.itemNickname ?? p.itemName ?? ""} · ${p.karat ?? ""}` }))} />{err("pieceCode")}</div>
-          <div className="field wide"><div className="help">{rl("orRange")}</div></div>
-          <TextBox name="fromCode" label={rl("fromCode")} value={fromCode} maxLength={12} ltr error={errs.fromCode} onChange={(v) => { touch(); setFromCode(v); }} />
-          <TextBox name="toCode" label={rl("toCode")} value={toCode} maxLength={12} ltr error={errs.toCode} onChange={(v) => { touch(); setToCode(v); }} />
-          <div className="field" data-k="labelTemplateId" data-err={errs.labelTemplateId ? "" : undefined}><label htmlFor="labelTemplateId">{rl("labelTemplate")} *</label>
-            <Choice tr={tr} id="labelTemplateId" searchable={false} options={templates.map((x) => [x.id, x.name])} value={templateId} onChange={(v) => { touch(); setTemplateId(v); }} />{err("labelTemplateId")}</div>
-          <div className="field" data-k="layout" data-err={errs.layout ? "" : undefined}><label htmlFor="layout">{rl("layout")} *</label>
-            <Choice tr={tr} id="layout" searchable={false} options={[["tag", pc("layoutTag")], ["a4", pc("layoutA4")]]} value={layout} onChange={pickLayout} />{err("layout")}</div>
+    <div className="hallmark">
+      <form id="rp" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
+        <div id="banners" className="mb-3 grid gap-2 empty:hidden">{banner && <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live><b>{banner}</b></Banner></div>}</div>
+        <div className="grid max-w-[920px] gap-4 pb-4" id="grid">
+          <Group title={L("القطع", "Pieces")}>
+            <div className="grid gap-3 p-3">
+              <div data-k="pieceCode" data-err={errs.pieceCode ? "" : undefined}>
+                <Field label={rl("pieceCode")} htmlFor="pc" error={errs.pieceCode}>
+                  <div className="w-64 max-w-full [&_input]:h-8 [&_input]:w-full [&_input]:rounded-full [&_input]:bg-fill [&_input]:px-3.5 [&_input]:text-body">{/* the shared piece-code Combobox (free typing + suggestions), drawn as a kit field */}
+                    <Combobox id="pc" dir="ltr" mono maxLength={40} value={code} onChange={(v) => { touch(); setCode(v); }}
+                      options={choices.map((p) => ({ text: p.pieceCode, hint: `${p.itemNickname ?? p.itemName ?? ""} · ${p.karat ?? ""}` }))} />
+                  </div>
+                </Field>
+              </div>
+              <span className="meta">{rl("orRange")}</span>
+              <div className={`flex flex-wrap items-start gap-3${hasCode ? " opacity-60" : ""}`}>
+                {(["fromCode", "toCode"] as const).map((name) => (
+                  <div key={name} className="w-40 max-w-full" data-k={name} data-err={errs[name] ? "" : undefined}>
+                    <Field label={rl(name)} htmlFor={`f-${name}`} error={errs[name]}>
+                      <Input id={`f-${name}`} name={name} dir="ltr" inputMode="numeric" maxLength={12} autoComplete="off" value={name === "fromCode" ? fromCode : toCode} aria-invalid={!!errs[name]} className="w-full text-end tabular-nums"
+                        onChange={(ev) => { touch(); (name === "fromCode" ? setFromCode : setToCode)(ev.target.value); }} />
+                    </Field>
+                  </div>
+                ))}
+              </div>
+              {hasCode && (fromCode.trim() || toCode.trim()) && <Chip>{L("الكود بيكسب لو الاتنين مكتوبين", "The piece code wins when both are filled")}</Chip>}
+            </div>
+          </Group>
+
+          <Group title={L("الطباعة", "Printing")}>
+            <div className="flex flex-wrap items-start gap-4 p-3">
+              <div className="w-56 max-w-full" data-k="labelTemplateId" data-err={errs.labelTemplateId ? "" : undefined}>
+                <Field label={`${rl("labelTemplate")} *`} htmlFor="labelTemplateId" error={errs.labelTemplateId}>
+                  <Select id="labelTemplateId" options={templates.map((x) => ({ value: String(x.id), label: String(x.name) }))} value={templateId} invalid={!!errs.labelTemplateId} placeholder={L("اختار القالب", "Choose the template")} onChange={(v) => { touch(); setTemplateId(v); }} />
+                </Field>
+              </div>
+              <div data-k="layout" data-err={errs.layout ? "" : undefined}>
+                <Field label={`${rl("layout")} *`} error={errs.layout}>
+                  <Segmented size="sm" label={rl("layout")} value={layout} onChange={pickLayout} options={[{ value: "tag", label: <span id="layout">{pc("layoutTag")}</span> }, { value: "a4", label: pc("layoutA4") }]} />
+                </Field>
+              </div>
+            </div>
+          </Group>
+
+          {labels && (
+            <div id="result">
+              <Group title={<span>{rl("print")} <span className="meta">{pc("labelCount", { count: String(labels.length) })}</span></span>}>
+                {labels.length === 0 ? <div className="meta px-3 py-3">{L("مفيش ليبلز للطباعة.", "No labels to print.")}</div>
+                  : <div data-labels data-print-labels className="m-3 flex max-h-[60vh] flex-wrap gap-2.5 overflow-auto rounded-xl bg-fill p-3">
+                    <LabelPreviewSheet labels={labels} layout={layout} tr={tr} />
+                  </div>}
+              </Group>
+            </div>
+          )}
         </div>
-        <div className="formbar"><Button type="submit" variant="primary" id="go" disabled={saving}>{rl("print")}</Button></div>
+
+        <ActionBar label={rl("print")}>
+          {labels && labels.length > 0 && <Button variant="soft" data-print icon={<Icons.Printer aria-hidden />} onClick={print}>{t("common", "print")}</Button>}
+          <Button type="submit" variant="primary" id="go" pending={saving} icon={<Icons.Check aria-hidden />}>{rl("print")}</Button>
+        </ActionBar>
       </form>
-      {labels && (
-        <div id="result" style={{ marginTop: 14 }}>
-          <div className="card">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>{rl("print")} <span className="sub">{pc("labelCount", { count: String(labels.length) })}</span></h3>
-              <Button variant="primary" data-print onClick={print}>{t("common", "print")}</Button>
-            </div>
-            <div data-labels data-print-labels style={{ display: "flex", flexWrap: "wrap", gap: 10, maxHeight: "60vh", overflow: "auto", background: "var(--bg)", padding: 12, borderRadius: 10 }}>
-              <LabelPreviewSheet labels={labels} layout={layout} tr={tr} />
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
