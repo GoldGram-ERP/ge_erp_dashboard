@@ -5,7 +5,7 @@
 /* GE ERP: design mockup. Operate surface: beige neutrals, gold only for the current item and the main action.
    Arabic: letter-spacing stays 0 (it breaks the joins); leading is taller than Latin. */
 :root{
-  --bg:#f7f4ef; --side:#12244b; --surface:#fff; --bubble:#f1ebdf;
+  --bg:#f7f4ef; --side:#f1ece3; --nav:#12244b; --surface:#fff; --bubble:#f1ebdf;
   --line:#e8e1d6; --line-soft:#f1ece3; --line-strong:#d9cfbe;
   --ink:#20242e; --ink-2:#3d4250; --mute:#5e6472;
   --gold:#8a6a2f; --gold-ink:#fff; --gold-tint:#f6eedc; --gold-wash:#faf5ea;
@@ -33,7 +33,7 @@ svg{flex-shrink:0}
 [hidden]{display:none!important}
 
 /* ───── Sidebar ───── */
-aside{width:268px;background:var(--side);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:width .24s var(--calm)}
+aside{width:268px;background:var(--nav);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:width .24s var(--calm)}
 .side-head{display:flex;align-items:center;gap:4px;padding:14px 12px 6px 12px;min-height:56px}
 .brand{flex:1;padding:0 6px;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden}
 .brand-mark{display:inline-block;width:2rem;height:auto;vertical-align:middle;margin-inline-end:.5rem}
@@ -579,8 +579,8 @@ html[dir=ltr] aside{direction:rtl}
 .side-inner{direction:rtl;display:flex;flex-direction:column;min-height:100%}
 html[dir=ltr] .side-inner{direction:ltr}
 aside nav{flex:1 0 auto;overflow:visible;-webkit-mask-image:none;mask-image:none;padding-bottom:12px}
-.side-head{position:sticky;top:0;z-index:2;background:var(--side)}
-.side-foot{position:sticky;bottom:0;z-index:2;background:var(--side);padding-top:6px}
+.side-head{position:sticky;top:0;z-index:2;background:var(--nav)}
+.side-foot{position:sticky;bottom:0;z-index:2;background:var(--nav);padding-top:6px}
 .side-foot .me{border-top:1px solid #e3dac4}
 aside::-webkit-scrollbar{width:10px}
 aside::-webkit-scrollbar-thumb{background:#cfc4a6;border-radius:10px;border:2px solid var(--side)}
@@ -1408,9 +1408,9 @@ aside .status{background:rgba(255,255,255,.06);color:#e6eaf3}
 aside .status.ok{background:rgba(47,125,79,.22);color:#b9e4c8}
 aside .status.bad{background:rgba(182,72,58,.24);color:#ffc9bf}
 aside .status small{color:#a9b4cc}
-aside .side-foot{background:var(--side)}
+aside .side-foot{background:var(--nav)}
 aside .side-foot .me{border-top-color:rgba(255,255,255,.1)}
-aside .notif-badge,aside .dot{box-shadow:0 0 0 2px var(--side)}
+aside .notif-badge,aside .dot{box-shadow:0 0 0 2px var(--nav)}
 /* One current-item look in the sidebar (owner, 2026-11-26: a top-level page and a sub-page were highlighted two different ways). */
 aside .sec-head[aria-current=page],aside .thing[aria-current=page]{background:rgb(231 210 160 / .14);color:#f0ddb0;font-weight:700}
 aside .sec-head[aria-current=page] .ico{color:#c6a362}
