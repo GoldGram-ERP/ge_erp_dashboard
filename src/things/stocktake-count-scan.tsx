@@ -160,7 +160,7 @@ export function ScanPage({ id, onClose }: { id: string; onClose: () => void }) {
   const heading = data ? `${m("recordNo")} ${code6(data.countNumber)}` : m("recordNo");
   return (
     <div className="thing-root" style={{ position: "relative" }}>
-      <TextButton className="back" id="back" onClick={onClose}><Icon name="back" />{m("title")}</TextButton>
+      <TextButton className="back" id="back" onClick={onClose}><Icon name="arrow-back" />{m("title")}</TextButton>
       <div className="head"><div><h1>{heading}</h1></div></div>
       <div className="card" id="sc">
         {!data && !loadErr && <p className="help" role="status">{t("common", "loading")}</p>}

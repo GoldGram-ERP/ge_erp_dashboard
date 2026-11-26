@@ -112,7 +112,8 @@ export function FormPage(props: Props) {
   const Custom = form.custom;
   return (
     <div>
-      <button type="button" className="back" id="back" onClick={onClose}><Icon name="back" />{thingTitle}</button>
+      {/* Back is a pill with an arrow toward the list (owner, 2026-11-26), never a breadcrumb link. */}
+      {!form.ownBack && <button type="button" className="back" id="back" onClick={onClose}><Icon name="arrow-back" />{thingTitle}</button>}
       <div className="head"><div><h1>{titleOf(form, row)}</h1></div></div>
       <div id="page">{Custom ? <Custom row={row} tr={tr} close={onClose} reload={() => { onClose(); onSaved(undefined); }} /> : <PlainPage {...props} />}</div>
     </div>

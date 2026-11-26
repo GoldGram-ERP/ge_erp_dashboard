@@ -17,8 +17,8 @@ export default function Page() {
   const make = useMemo<MakeConfig>(() => (tr) => {
     const c = buildConfig(tr, everyBranch);
     return { ...c, id: "desk-one", list: DeskOneList, forms: { ...c.forms,
-      draft: { ...c.forms!.draft, custom: DeskOneForm },
-      open: { ...c.forms!.open, custom: (p) => <OpenByNumber {...p} form={DeskOneForm} /> } } };
+      draft: { ...c.forms!.draft, custom: DeskOneForm, ownBack: true },
+      open: { ...c.forms!.open, custom: (p) => <OpenByNumber {...p} form={DeskOneForm} />, ownBack: true } } };
   }, [everyBranch]);
   return <ThingPage make={make} access={useAccess()} />;
 }

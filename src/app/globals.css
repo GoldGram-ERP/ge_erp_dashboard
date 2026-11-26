@@ -198,8 +198,11 @@ tr.flash td{animation:flash 1.6s ease-out}
 .totals .kv{border-bottom:0;padding:4px 0}
 .totals .kv.big{font-size:17px;font-weight:700;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .formbar{position:sticky;bottom:0;display:flex;gap:8px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%)}
-.back{display:inline-flex;align-items:center;gap:6px;color:var(--mute);margin-bottom:10px}
-.back:hover{color:var(--ink)}
+/* Back: a soft pill with an arrow toward the list, like the desk's «→ المسودات» (owner, 2026-11-26), on every page. */
+.back{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px 0 12px;border-radius:999px;background:rgba(25,46,93,.06);color:var(--ink);font-size:13px;font-weight:500;margin-bottom:12px;align-self:flex-start;transition:background .15s,transform .1s}
+.back:hover{background:rgba(25,46,93,.1)}
+.back:active{transform:scale(.97)}
+.back svg{width:16px;height:16px}
 .kv{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line-soft)}
 .kv span:first-child{color:var(--mute)}
 .kv span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:end}

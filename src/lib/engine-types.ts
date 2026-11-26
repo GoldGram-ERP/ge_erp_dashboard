@@ -134,6 +134,7 @@ export type FormConfig = {
   display?: "sheet" | "page";
   byId?: boolean;                                         // an edit of a row that custom fetches itself by row.id: the id goes in the address (?new=&open=) so a reload reopens it
   custom?: ComponentType<CustomFormProps>;                // own UI for a big flow (display "page")
+  ownBack?: boolean;                                       // the custom UI draws its own back pill (the engine's is skipped)
   note?: ReactNode;
   /** Runs after the form is on screen; `watch` follows live raw values, `setValue` writes a raw (typed-text) value. */
   onReady?: (api: { watch: (cb: (raw: Record<string, any>, changed?: string) => void) => () => void; setValue: (name: string, raw: unknown) => void; values: Row }, row: Row | null) => void | (() => void);
