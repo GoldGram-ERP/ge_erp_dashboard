@@ -1,4 +1,5 @@
 "use client";
+import { Banner, Icons } from "@/components/hallmark";
 // حركات النقدية: money/cash = cash-accounts/{cash-movements, cash-movements-history, safe-statement, safe-balances}. Ported from docs/nav-preview/app/things/cash.js.
 // Views: movement history EGP (dates, search, deleted-only for the Super admin), safe statement, safe balances. No gold movements screen.
 // A row of the history opens the movement. Add page: cash-movement-form.tsx (EGP). Delete: cash movements only.
@@ -104,7 +105,7 @@ export function buildConfig(tr: Tr): ThingConfig {
       endpoint: (r) => (r.karat ? `/gold-movements/${r.id}` : `/cash-movements/${r.id}`),
       render: (r) => (
         <>
-          {r.deletedAt && <div className="note warn">{m("deletedBadge")}</div>}
+          {r.deletedAt && <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{m("deletedBadge")}</Banner>}
           <Section title={L("التفاصيل", "Details")}>
             <Kv k={m("documentNumber")}><Ltr>{code6(r.documentNumber)}</Ltr></Kv>
             <Kv k={m("branchName")}>{r.branchName}</Kv>

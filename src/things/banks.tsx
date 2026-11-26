@@ -1,4 +1,5 @@
 "use client";
+import { Banner, Icons } from "@/components/hallmark";
 import { Status, Td } from "@/components/ui";
 // البنوك: bank-accounts/banks, banks-list, bank-accounts, bank-accounts-list, bank-balances. Ported from docs/nav-preview/app/things/banks.js.
 // Views: main banks, sub bank accounts, bank balances report (EGP). Writes: bank and account create/edit/delete.
@@ -110,7 +111,7 @@ export const makeConfig: MakeConfig = (tr: Tr): ThingConfig => {
       endpoint: (r) => (isBank(r) ? `/banks/${r.id}` : `/bank-accounts/${r.id}`),
       render: (r) => (
         <>
-          {r.deletedAt && <div className="note warn">{b("deletedBadge")}</div>}
+          {r.deletedAt && <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{b("deletedBadge")}</Banner>}
           <Section title={isBank(r) ? b("details") : a("details")}>
             {isBank(r)
               ? <><Kv k={b("bankCode")}><Ltr>{code6(r.bankCode)}</Ltr></Kv><Kv k={b("bankName")}>{r.bankName}</Kv></>

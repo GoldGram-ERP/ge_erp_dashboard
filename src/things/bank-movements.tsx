@@ -1,4 +1,5 @@
 "use client";
+import { Banner, Icons } from "@/components/hallmark";
 // الحركات البنكية: money/bank-movements = bank-movements/{bank-movements, bank-movements-history, bank-statement}. Ported from docs/nav-preview/app/things/bank-movements.js.
 // Views: movements history (search + dates + deleted only), bank statement report (account required, branch, dates, accounting type).
 // Writes: add movement, delete. A saved movement is never edited (no PATCH route). Skipped (queued jobs): statement print and Excel.
@@ -83,7 +84,7 @@ export function buildConfig(tr: Tr, me?: Me | null): ThingConfig {
       endpoint: (r) => `/bank-movements/${r.id}`,
       render: (r) => (
         <>
-          {r.deletedAt && <div className="note warn">{m("deletedBadge")}</div>}
+          {r.deletedAt && <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{m("deletedBadge")}</Banner>}
           <Section title={m("details")}>
             <Kv k={m("documentNumber")}><Ltr>{code6(r.documentNumber)}</Ltr></Kv><Kv k={m("branchName")}>{r.branchName}</Kv><Kv k={m("bankAccountName")}>{r.bankAccountName}</Kv>
             <Kv k={m("movementType")}>{m(r.movementType)}</Kv><Kv k={m("date")}><Ltr>{dateText(r.date)}</Ltr></Kv><Kv k={m("amount")}><Ltr>{piastresText(r.amount)}</Ltr></Kv><Kv k={m("note")}>{r.note}</Kv>
