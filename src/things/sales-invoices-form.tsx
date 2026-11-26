@@ -43,7 +43,8 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
   const edit = row?.id ? row : null;   // a saved invoice: the form starts with its values
   const reservationId: string = edit ? (edit.reservation?.id ?? "") : typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("reservation") ?? "";
 
-  const [type, setType] = useState<string>(edit?.invoiceType ?? "");
+  // From a reservation the type is حجز and cannot be changed (owner, 2026-11-26): the backend saves it so.
+  const [type, setType] = useState<string>(edit?.invoiceType ?? (reservationId ? "reservation" : ""));
   const [branchId, setBranchId] = useState<string>(edit?.branchId ?? me?.branchId ?? "");
   const [branchName, setBranchName] = useState("");
   const [branches, setBranches] = useState<Row[]>([]);
@@ -275,12 +276,14 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
   const typeCard = (
     <div data-k="invoiceType" data-err={errs.invoiceType ? "" : undefined}>
       <Field label={`${m("invoiceType")} *`} error={errs.invoiceType}>
-        <Segmented size="sm" label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
-          options={["sale", "delivery", "shipping", ...(reservationId ? [] : ["reservation"])].map((k) => ({ value: k, label: <span data-type={k}>{k === "reservation" ? L("حجز", "Reservation") : m(`invoiceTypes.${k}`)}</span> }))} />
+        {/* an invoice made from a reservation keeps the type «حجز», read-only (main, 2026-11-26) */}
+        {reservationId ? <Input id="invoiceType" data-type="reservation" disabled readOnly value={m("invoiceTypes.reservation")} />
+          : <Segmented size="sm" label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
+            options={["sale", "delivery", "shipping", "reservation"].map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
       </Field>
     </div>
   );
-  if (!edit && type === "reservation") {
+  if (!edit && !reservationId && type === "reservation") {
     return (
       <>
         <div className="hallmark mb-3" id="sec-head"><Group title={L("العملية", "Operation")}><div className="p-3">{typeCard}</div></Group></div>
