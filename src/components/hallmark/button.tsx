@@ -29,7 +29,7 @@ const variants: Record<ButtonVariant, string> = {
   quiet: 'bg-transparent text-secondary hover:bg-fill hover:text-label',
   soft: 'bg-fill text-label hover:bg-fill-strong',
   primary:
-    'bg-tint text-on-tint font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,.45),0_1px_2px_rgba(110,78,0,.25)] hover:bg-[var(--tint-hover)]',
+    'bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_1px_2px_rgba(14,27,50,.3)] hover:bg-[var(--primary-hover)]',
   danger: 'bg-carnelian-b text-carnelian font-semibold hover:brightness-95',
 };
 

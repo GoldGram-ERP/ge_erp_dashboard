@@ -5,11 +5,11 @@
 /* GE ERP: design mockup. Operate surface: beige neutrals, gold only for the current item and the main action.
    Arabic: letter-spacing stays 0 (it breaks the joins); leading is taller than Latin. */
 :root{
-  --bg:#faf8f3; --side:#f2ede1; --surface:#fff; --bubble:#eee8d6;
-  --line:#e8e1d0; --line-soft:#f0ebdd; --line-strong:#d9cfb4;
-  --ink:#2b2519; --ink-2:#4a4232; --mute:#6b6149;
-  --gold:#6f5110; --gold-ink:#fff; --gold-tint:#efe6cf; --gold-wash:#f6f0df;
-  --good:#2a6f45; --warn:#a63a25; --off:#9a917b; --info:#2c5d8a;
+  --bg:#f7f4ef; --side:#12244b; --surface:#fff; --bubble:#f1ebdf;
+  --line:#e8e1d6; --line-soft:#f1ece3; --line-strong:#d9cfbe;
+  --ink:#20242e; --ink-2:#3d4250; --mute:#5e6472;
+  --gold:#8a6a2f; --gold-ink:#fff; --gold-tint:#f6eedc; --gold-wash:#faf5ea;
+  --good:#2f7d4f; --warn:#b6483a; --off:#9a917b; --info:#19558b;
   --bad:rgb(192 38 45); --bad-wash:rgb(253 240 240);         /* a field that refused what was typed: a clear red, readable on white and on its wash */
   --ease:cubic-bezier(.32,.72,0,1);          /* sheets */
   --calm:cubic-bezier(.23,1,.32,1);          /* the dashboard's Animate UI easing: ease-out, no overshoot */
@@ -63,9 +63,23 @@ nav::-webkit-scrollbar{width:6px} nav::-webkit-scrollbar-thumb{background:transp
 .me small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
 .me .ic-btn{color:var(--mute)}
 
+/* Navy sidebar, gold current item (GoldGram store palette, owner 2026-11-26). */
+aside{color:#c9d1e4}
+aside .brand{color:#fff}
+aside .sec-head{color:#e6eaf3}
+aside .sec-head:hover,aside .thing:hover{background:rgba(255,255,255,.07);color:#fff}
+aside .sec-head .ico,aside .chev,aside .me small,aside .me .ic-btn{color:#8e9bb8}
+aside .sec.has-active .sec-head .ico{color:#c6a362}
+aside .things ul{border-inline-start-color:rgba(255,255,255,.14)}
+aside .thing{color:#c9d1e4}
+aside .thing[aria-current=page]{background:rgb(231 210 160 / .14);color:#f0ddb0}
+aside .divider{background:rgba(255,255,255,.12)}
+aside .me{border-top-color:rgba(255,255,255,.08)}
+aside nav:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18)}
+
 /* ───── Main ───── */
 .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
-.topbar{display:flex;align-items:center;gap:16px;padding:10px 28px;position:sticky;top:0;z-index:3;background:rgba(250,248,243,.78);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%)}
+.topbar{display:flex;align-items:center;gap:16px;padding:10px 28px;position:sticky;top:0;z-index:3;background:rgba(247,244,239,.78);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%)}
 .ws{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 28px 24px;overflow:auto}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}
 h1{font-size:24px;line-height:1.3;font-weight:700;text-wrap:balance}
@@ -73,7 +87,7 @@ h1{font-size:24px;line-height:1.3;font-weight:700;text-wrap:balance}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--h-btn);padding:0 16px;border-radius:10px;font-weight:600;transition:transform .1s ease-out,background .15s,box-shadow .15s;white-space:nowrap}
 .btn:active:not(:disabled){transform:scale(.97)}
-.btn.primary{background:var(--gold);color:var(--gold-ink)}
+.btn.primary{background:#192e5d;color:#fff}
 .btn.primary:hover:not(:disabled){background:#5d430c}
 .btn.quiet{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .btn.quiet:hover:not(:disabled){background:var(--gold-wash)}
