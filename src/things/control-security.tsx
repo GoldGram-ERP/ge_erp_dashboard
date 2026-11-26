@@ -1,5 +1,5 @@
 "use client";
-import { Button, Input } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as HRow, Skeleton } from "@/components/hallmark";
 // الأمان والبيانات (Super admin only): super-control/security-policy, data-reset, activity-log. Ported from docs/nav-preview/app/things/control-security.js.
 // Security policy: only inactivityMinutes (whole 1..1440, default 15) is edited (PUT /security-policy {inactivityMinutes}); the other three boxes are shown, not edited.
 // Data reset: GET /data-reset {enabled, username}; off => info card, no form. On => warning + the typed username + the password; the button stays disabled until
@@ -13,7 +13,6 @@ import type { CustomFormProps, MakeConfig, Row, ThingConfig } from "@/lib/engine
 import { FieldError } from "@/components/fields/FieldError";
 import { revealFirstError } from "@/lib/submit-guard";
 import { ThingPage, toast } from "@/components/engine";
-import { Skeleton } from "@/components/engine/ui";
 import { useAccess } from "./sales-access";
 import { useLeaveGuard } from "./leave-guard";
 import { activityLogView } from "./activity-log-view";
@@ -37,10 +36,10 @@ function PolicyPage({ row, tr, close }: CustomFormProps) {
   const key = useRef(newSaveKey());
   const { leave, dialog } = useLeaveGuard(tr, dirty, close);
   useEffect(() => { if (pol) { setText(String(pol.inactivityMinutes ?? DEFAULT_MINUTES)); setDirty(false); setNote(""); } }, [pol]);
-  if (failed) return <div className="note warn">{failed}</div>;
-  if (!pol) return <Skeleton rows={3} />;
+  if (failed) return <div className="hallmark"><Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => { setFailed(""); setPol(null); api("/security-policy").then(setPol).catch((e) => setFailed(e instanceof ApiFailure ? tr.errorText(e.error) : c("couldNotLoad"))); }}>{tr.L("حاول تاني", "Try again")}</Button>}>{failed}</Banner></div>;
+  if (!pol) return <div className="hallmark mx-auto w-full max-w-[40rem]" aria-busy="true"><Group><div className="p-3"><Skeleton lines={4} /></div></Group></div>;
 
-  const locked = (label: string, value: string, kind: "number" | "text" = "text") => <div className="field"><label>{label}</label><Input kind={kind} disabled value={value} style={{ borderStyle: "dashed" }} readOnly /></div>;
+  const locked = (label: string, value: string) => <HRow label={label}><span className="flex items-center justify-end gap-2"><span dir="auto" className="font-semibold tabular-nums text-label">{value}</span><Icons.Lock aria-label={m("fixedHint")} className="size-3.5 text-tertiary" /></span></HRow>;
   async function save() {
     if (!navigator.onLine) { toast(c("offline"), { error: true }); return; }
     const typed = text.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
@@ -60,33 +59,30 @@ function PolicyPage({ row, tr, close }: CustomFormProps) {
     }
   }
   return (
-    <>
-      <div className="card">
-        <h3 className="grp-title">{m("signIn")}</h3>
-        <div className="formgrid">
-          {locked(m("maxFailedSignIns"), String(pol.maxFailedSignIns ?? 5), "number")}
-          {locked(m("lockMode"), m("lockModeValue"))}
-          {locked(m("passwordLength"), m("passwordLengthValue", { min: pol.passwordMinLength ?? 8, max: pol.passwordMaxLength ?? 128 }))}
-        </div>
-        <p className="mute">{m("fixedHint")}</p>
-        <h3 className="grp-title">{m("session")}</h3>
-        <form id="sp" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <div className="field" data-k="inactivityMinutes" data-err={err ? "" : undefined}>
-            <label htmlFor="f-inactivityMinutes">{m("inactivityMinutes")} <span className="req" aria-hidden="true">*</span></label>
-            <Input id="f-inactivityMinutes" kind="number" inputMode="numeric" dir="ltr" maxLength={5} autoComplete="off" value={text} aria-invalid={!!err} style={{ textAlign: "end" }}
-              onChange={(e) => { setText(e.target.value); setErr(""); setDirty(true); key.current = newSaveKey(); setNote(c("unsavedChanges")); }} />
-            <div className="help">{m("inactivityHint")}</div>
-            {err && <FieldError>{err}</FieldError>}
+    <div className="hallmark mx-auto flex w-full max-w-[40rem] flex-col gap-4 pt-1" aria-busy={saving}>
+      {dirty && <div><Chip tone="amber">{c("unsavedChanges")}</Chip></div>}
+      <Group title={m("signIn")}>
+        {locked(m("maxFailedSignIns"), String(pol.maxFailedSignIns ?? 5))}
+        {locked(m("lockMode"), m("lockModeValue"))}
+        {locked(m("passwordLength"), m("passwordLengthValue", { min: pol.passwordMinLength ?? 8, max: pol.passwordMaxLength ?? 128 }))}
+      </Group>
+      <p className="meta -mt-2 px-3">{m("fixedHint")}</p>
+      <Group title={m("session")}>
+        <form id="sp" className="p-3" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div data-k="inactivityMinutes" data-err={err ? "" : undefined}>
+            <Field label={m("inactivityMinutes")} required htmlFor="f-inactivityMinutes" error={err || undefined} hint={m("inactivityHint")}>
+              <Input id="f-inactivityMinutes" inputMode="numeric" dir="ltr" maxLength={5} autoComplete="off" value={text} aria-invalid={!!err} className="w-[8rem] text-end tabular-nums"
+                onChange={(e) => { setText(e.target.value); setErr(""); setDirty(true); key.current = newSaveKey(); setNote(c("unsavedChanges")); }} />
+            </Field>
           </div>
         </form>
-      </div>
-      <div className="formbar">
-        <Button variant="primary" id="sp-save" disabled={saving} onClick={() => void save()}>{saving ? c("saving") : c("saveChanges")}</Button>
-        <Button id="sp-cancel" onClick={() => void leave()}>{c("cancel")}</Button>
-        <span className="mute" id="sp-note">{note}</span>
-      </div>
+      </Group>
+      <ActionBar label={c("saveChanges")} summary={note && !dirty ? <span className="meta" id="sp-note">{note}</span> : undefined}>
+        <Button id="sp-cancel" variant="soft" onClick={() => void leave()}>{c("cancel")}</Button>
+        <Button variant="primary" id="sp-save" pending={saving} disabled={saving} onClick={() => void save()}>{saving ? c("saving") : c("saveChanges")}</Button>
+      </ActionBar>
       {dialog}
-    </>
+    </div>
   );
 }
 
@@ -110,9 +106,9 @@ function ResetPage({ tr }: CustomFormProps) {
     window.addEventListener("online", on); window.addEventListener("offline", off);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
-  if (failed) return <div className="note warn">{failed}</div>;
-  if (!state) return <Skeleton rows={2} />;
-  if (!state.enabled) return <section className="card" role="status"><h2>{m("offTitle")}</h2><p className="mute">{m("offBody")}</p></section>;
+  if (failed) return <div className="hallmark"><Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live>{failed}</Banner></div>;
+  if (!state) return <div className="hallmark mx-auto w-full max-w-[40rem]" aria-busy="true"><Group><div className="p-3"><Skeleton lines={3} /></div></Group></div>;
+  if (!state.enabled) return <div className="hallmark mx-auto w-full max-w-[40rem] pt-1"><Banner tone="info" icon={<Icons.ShieldCheck aria-hidden />}><span role="status" className="flex flex-col"><b>{m("offTitle")}</b><span className="font-normal">{m("offBody")}</span></span></Banner></div>;
   const ready = user.trim().toLowerCase() === state.username && state.username !== "" && pass.length > 0 && online && !busy;
   async function go() {
     if (!ready) return;
@@ -126,23 +122,28 @@ function ResetPage({ tr }: CustomFormProps) {
     }
   }
   return (
-    <>
-      <div className="note warn" role="alert"><b>{m("warningTitle")}</b><br />{m("warningBody")}</div>
-      <form id="dr" className="card" noValidate autoComplete="off" onSubmit={(e) => e.preventDefault()}>
-        <div className="field" data-k="username">
-          <label htmlFor="f-username">{m("typeUsername", { username: state.username })}</label>
-          <Input id="f-username" dir="ltr" maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} value={user} onChange={(e) => setUser(e.target.value)} />
-        </div>
-        <div className="field" data-k="password" data-err={passErr ? "" : undefined}>
-          <label htmlFor="f-password">{m("password")}</label>
-          <Input id="f-password" type="password" maxLength={200} autoComplete="new-password" value={pass} aria-invalid={!!passErr} onChange={(e) => { setPass(e.target.value); setPassErr(""); }} />
-          {passErr && <FieldError>{passErr}</FieldError>}
-        </div>
-        {err && <FieldError id="dr-err">{err}</FieldError>}
-      </form>
-      <div className="formbar"><Button variant="plain" danger id="dr-go" disabled={!ready} onClick={() => void go()}>{busy ? m("resetting") : m("reset")}</Button></div>
-      {!ready && !busy && <div className="help" id="dr-why">{tr.L("اكتب اسم المستخدم الصحيح وكلمة المرور (وكن متصل بالإنترنت) عشان الزرار يشتغل.", "Type the exact username and the password (and be online) to enable the button.")}</div>}
-    </>
+    <div className="hallmark mx-auto flex w-full max-w-[40rem] flex-col gap-4 pt-1" aria-busy={busy}>
+      <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />}><span role="alert" className="flex flex-col"><b>{m("warningTitle")}</b><span className="font-normal">{m("warningBody")}</span></span></Banner>
+      {!online && <Banner tone="warn" icon={<Icons.WifiOff aria-hidden />}>{tr.L("مفيش إنترنت", "You are offline")}</Banner>}
+      <Group title={m("title")}>
+        <form id="dr" className="flex flex-col gap-3 p-3" noValidate autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+          <div data-k="username">
+            <Field label={m("typeUsername", { username: state.username })} htmlFor="f-username">
+              <Input id="f-username" dir="ltr" maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} value={user} onChange={(e) => setUser(e.target.value)} className="w-[16rem] max-w-full" />
+            </Field>
+          </div>
+          <div data-k="password" data-err={passErr ? "" : undefined}>
+            <Field label={m("password")} htmlFor="f-password" error={passErr || undefined}>
+              <Input id="f-password" type="password" maxLength={200} autoComplete="new-password" value={pass} aria-invalid={!!passErr} onChange={(e) => { setPass(e.target.value); setPassErr(""); }} className="w-[16rem] max-w-full" />
+            </Field>
+          </div>
+          {err && <FieldError id="dr-err">{err}</FieldError>}
+        </form>
+      </Group>
+      <ActionBar label={m("reset")} summary={!ready && !busy ? <span className="meta" id="dr-why">{tr.L("اكتب اسم المستخدم مظبوط وكلمة السر (وخليك متصل) عشان الزرار يشتغل", "Type the exact username and the password (and be online) to enable the button")}</span> : undefined}>
+        <Button variant="danger" id="dr-go" pending={busy} disabled={!ready} onClick={() => void go()}>{busy ? m("resetting") : m("reset")}</Button>
+      </ActionBar>
+    </div>
   );
 }
 

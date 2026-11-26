@@ -3,7 +3,8 @@
 // Ported from docs/nav-preview/app/things/settings.js. Admin and Super admin only. Limits: names 200, address 500, the phone the one phone rule (src/lib/phone.ts), footer 2000; the logo is kept
 // to 90,000 characters (dashboard) although the backend would take more. The logo is a data URL inside the row; null removes it.
 // shortcut: the shell's header brand is not refreshed after a save (a reload shows it), as in the HTML.
-import { FileInput, Button } from "@/components/ui";
+import { FileInput } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, EmptyState, Group, Icons, Skeleton } from "@/components/hallmark";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
@@ -12,7 +13,6 @@ import { FieldError } from "@/components/fields/FieldError";
 import { revealFirstError } from "@/lib/submit-guard";
 import { backendFieldErrors } from "@/lib/fields";
 import { ThingPage, toast } from "@/components/engine";
-import { Skeleton } from "@/components/engine/ui";
 import { FormFields, useFieldsForm } from "@/components/fields/useFieldsForm";
 import { useAccess } from "./sales-access";
 import { useT } from "@/lib/t";
@@ -101,46 +101,51 @@ function SettingsBody({ tr, saved, onSaved, close }: { tr: CustomFormProps["tr"]
   }
 
   return (
-    <>
-      <div className="mute"><span className="req">*</span> {c("required")}</div>
-      {empty && <div className="note">{m("emptyNote")}</div>}
-      <div className="st-grid">
-        <form id="st" className="st-main" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <div className="grp-block"><h3 className="grp-title">{m("logo")}</h3><div className="grp-panel"><div className="field" data-k="logo" data-err={logoErr ? "" : undefined}>
-            <div id="logo-box">
-              <div>{logo ? <img src={logo} alt={m("logoAlt")} style={{ maxHeight: 72, maxWidth: 160 }} /> : <span className="mute">{m("noLogo")}</span>}</div>
-              <div className="actions">
-                <Button size="sm" id="logo-pick" onClick={() => fileRef.current?.click()}>{logo ? m("changeLogo") : m("uploadLogo")}</Button>
-                {logo && <Button size="sm" danger id="logo-rm" onClick={() => { setLogo(null); setLogoName(""); setLogoDirty(true); key.current = newSaveKey(); }}>{m("removeLogo")}</Button>}
+    <div className="hallmark flex flex-col gap-4" aria-busy={saving}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip><span className="text-danger">*</span> {c("required")}</Chip>
+        {dirty && <Chip tone="amber">{c("unsavedChanges")}</Chip>}
+      </div>
+      {empty && <Banner tone="info" icon={<Icons.Info aria-hidden />}>{m("emptyNote")}</Banner>}
+      {alert && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live><span id="st-alert">{alert}</span></Banner>}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <form id="st" className="flex min-w-0 flex-col gap-4" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <Group title={m("logo")}>
+            <div className="flex flex-col gap-2 p-3" data-k="logo" data-err={logoErr ? "" : undefined}>
+              <div id="logo-box" className="flex flex-wrap items-center gap-3">
+                <div className="grid h-[4.5rem] w-40 place-items-center rounded-[10px] bg-fill">{logo ? <img src={logo} alt={m("logoAlt")} className="max-h-[4.5rem] max-w-40 object-contain" /> : <span className="meta">{m("noLogo")}</span>}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="soft" id="logo-pick" icon={<Icons.Upload aria-hidden />} onClick={() => fileRef.current?.click()}>{logo ? m("changeLogo") : m("uploadLogo")}</Button>
+                  {logo && <Button size="sm" variant="danger" id="logo-rm" icon={<Icons.Trash2 aria-hidden />} onClick={() => { setLogo(null); setLogoName(""); setLogoDirty(true); key.current = newSaveKey(); }}>{m("removeLogo")}</Button>}
+                </div>
+                <FileInput ref={fileRef} id="logo-file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
               </div>
-              <FileInput ref={fileRef} id="logo-file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-              <div className="mute">{logoName ? m("logoChosen", { name: logoName }) : logo ? m("logoKept") : ""}</div>
+              {(logoName || logo) && <span className="meta">{logoName ? m("logoChosen", { name: logoName }) : m("logoKept")}</span>}
+              <span className="meta">{m("logoHint")}</span>
+              {logoErr && <FieldError id="logo-err">{logoErr}</FieldError>}
             </div>
-            <div className="help">{m("logoHint")}</div>
-            {logoErr && <FieldError id="logo-err">{logoErr}</FieldError>}
-          </div></div></div>
+          </Group>
           <FormFields form={form} fields={fields} values={values} />
         </form>
-        <div className="st-prev grp-block" id="st-prev" role="complementary" aria-label={m("previewTitle")}>
-          <h3 className="grp-title">{m("previewTitle")}</h3>
-          <div className="grp-panel st-card">
-            {logo ? <img src={logo} alt={m("logoAlt")} style={{ maxHeight: 72, maxWidth: 160 }} /> : <div className="mute">{m("logoPlaceholder")}</div>}
-            <h2>{name}</h2>
-            <div>{shown.address?.trim() || m("addressPlaceholder")}</div>
-            {shown.phone?.trim() && <div dir="ltr">{m("previewPhone")} {shown.phone.trim()}</div>}
-            <div className="mute">{m("previewInvoiceNo")} 000001</div>
-            <p className="mute">{m("previewNote")}</p>
-          </div>
+        <div id="st-prev" role="complementary" aria-label={m("previewTitle")} className="lg:sticky lg:top-4">
+          <Group title={m("previewTitle")}>
+            <div className="flex flex-col items-center gap-1.5 p-4 text-center">
+              {logo ? <img src={logo} alt={m("logoAlt")} className="max-h-[4.5rem] max-w-40 object-contain" /> : <span className="meta">{m("logoPlaceholder")}</span>}
+              <h2 className="text-title font-semibold text-label">{name}</h2>
+              <span className="text-body text-secondary">{shown.address?.trim() || m("addressPlaceholder")}</span>
+              {shown.phone?.trim() && <span dir="ltr" className="text-body tabular-nums text-secondary">{m("previewPhone")} {shown.phone.trim()}</span>}
+              <span className="meta">{m("previewInvoiceNo")} <span dir="ltr">000001</span></span>
+              <p className="meta mt-1">{m("previewNote")}</p>
+            </div>
+          </Group>
         </div>
       </div>
-      {alert && <FieldError id="st-alert">{alert}</FieldError>}
-      <div className="formbar">
-        <Button variant="primary" id="st-save" disabled={saving} onClick={() => void submit()}>{saving ? c("saving") : c("saveChanges")}</Button>
-        <Button id="st-cancel" onClick={() => void leave()}>{c("cancel")}</Button>
-        <span className="mute" id="st-note">{note}</span>
-      </div>
+      <ActionBar label={c("saveChanges")} summary={note ? <span className="meta" id="st-note">{note}</span> : undefined}>
+        <Button id="st-cancel" variant="soft" onClick={() => void leave()}>{c("cancel")}</Button>
+        <Button variant="primary" id="st-save" pending={saving} disabled={saving} onClick={() => void submit()}>{saving ? c("saving") : c("saveChanges")}</Button>
+      </ActionBar>
       {dialog}
-    </>
+    </div>
   );
 }
 
@@ -148,9 +153,10 @@ function SettingsPage({ row, close, tr }: CustomFormProps) {
   const qc = useQueryClient();
   const [saved, setSaved] = useState<Row | null>(row && "shopNameAr" in row ? row : null);
   const [failed, setFailed] = useState("");
-  useEffect(() => { if (saved) return; api("/settings").then(setSaved).catch((e) => setFailed(e instanceof ApiFailure ? tr.errorText(e.error) : tr.t("common", "couldNotLoad"))); }, [saved, tr]);
-  if (failed) return <div className="note warn">{failed}</div>;
-  if (!saved) return <Skeleton rows={3} />;
+  const [n, setN] = useState(0);
+  useEffect(() => { if (saved) return; api("/settings").then(setSaved).catch((e) => setFailed(e instanceof ApiFailure ? tr.errorText(e.error) : tr.t("common", "couldNotLoad"))); }, [saved, tr, n]);
+  if (failed) return <div className="hallmark"><Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => { setFailed(""); setN((x) => x + 1); }}>{tr.L("حاول تاني", "Try again")}</Button>}>{failed}</Banner></div>;
+  if (!saved) return <div className="hallmark grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-busy="true"><Group><div className="p-3"><Skeleton lines={6} /></div></Group><Group><div className="p-3"><Skeleton lines={4} /></div></Group></div>;
   // a saved row is shown again in place (as the HTML did); the list behind refreshes
   return <SettingsBody key={String(saved.updatedAt ?? "")} tr={tr} saved={saved} close={close} onSaved={(r) => { setSaved(r); void qc.invalidateQueries({ queryKey: ["thing", "settings"] }); }} />;
 }
@@ -184,10 +190,10 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
 export default function Page() {
   const tr = useT(), access = useAccess(), router = useRouter();
   const { t, L } = tr;
-  if (access.canOpen && !access.canOpen(["administration/settings"])) return <div className="empty"><strong>{L("غير مسموح لك بفتح هذه الصفحة.", "You are not allowed to open this page.")}</strong></div>;
+  if (access.canOpen && !access.canOpen(["administration/settings"])) return <div className="hallmark pt-1"><EmptyState icon={<Icons.Lock aria-hidden />} title={L("محتاج صلاحية أدمن عشان تفتح الصفحة دي", "You need Admin access to open this page")} /></div>;
   return (
-    <div className="st-page">
-      <div className="head"><div><h1>{t("administration", "settings.title")}</h1><div className="sub">{L("هوية المتجر وما يُطبع على الفاتورة", "The shop's identity and what prints on the invoice")}</div></div></div>
+    <div className="hallmark mx-auto flex w-full max-w-[64rem] flex-col gap-4 pt-1">
+      <div><h1 className="text-title font-semibold text-label">{t("administration", "settings.title")}</h1><p className="meta">{L("هوية المحل واللي بيتطبع على الفاتورة", "The shop's identity and what prints on the invoice")}</p></div>
       <SettingsPage row={null} reload={() => {}} close={() => router.push("/")} tr={tr} />
     </div>
   );

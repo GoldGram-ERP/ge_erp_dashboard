@@ -5,7 +5,8 @@
 // (the form has no control for them; a locked account shows the locked badge and the Unlock action).
 // shortcut: the page's "back" button leaves without the unsaved-changes question (Cancel asks); upgrade when the engine exposes a leave guard.
 import { FieldError } from "@/components/fields/FieldError";
-import { Button, Checkbox, CheckInput, Input, Select, Status } from "@/components/ui";
+import { HmTick } from "@/components/ui/HmTick";
+import { ActionBar, Banner, Button, Chip, EmptyState, Group, Icons, Row as HRow, SearchPill, Skeleton } from "@/components/hallmark";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
@@ -14,7 +15,7 @@ import { rowsOf } from "@/lib/fields";
 import { ACTIONS, BUSINESS_ROLES } from "@/lib/actions";
 import { useMe } from "@/lib/session";
 import type { Tr } from "@/lib/t";
-import { Kv, Ltr, Section, toast, useConfirm } from "@/components/engine";
+import { toast, useConfirm } from "@/components/engine";
 import { FormFields, useFieldsForm } from "@/components/fields/useFieldsForm";
 import { NAV } from "@/nav/tree";
 import { NAV_LABELS } from "@/nav/labels.generated";
@@ -65,37 +66,28 @@ export function UserRecord({ r, tr }: { r: Row; tr: Tr }) {
   const u = (k: string) => tr.t("administration", `users.${k}`);
   const chans = useQuery({ enabled: r.userType === "user", queryKey: ["sales-channels", "all"], staleTime: 60_000, queryFn: () => api("/sales-channels").then(rowsOf) });
   const chanNames = ((r.salesChannelIds ?? []) as string[]).map((id) => ((chans.data ?? []) as Row[]).find((c) => c.id === id)?.channelName).filter(Boolean) as string[];
+  const chips = (list: string[], none: string) => list.length ? <div className="flex flex-wrap gap-1.5 p-3">{list.map((n) => <Chip key={n}>{n}</Chip>)}</div> : <p className="meta p-3">{none}</p>;
   return (
-    <>
-      {r.deletedAt ? <div className="note warn">{u("deletedBadge")}</div> : r.locked ? <div className="note warn"><b>{u("lockedBadge")}</b> · {u("lockedNote")}</div> : null}
-      <Section title={u("details")}>
-        <Kv k={u("userCode")}><Ltr>{code6(r.userCode)}</Ltr></Kv>
-        <Kv k={u("branchId")}>{r.branchName ?? ""}</Kv>
-        {r.userType === "user" && <Kv k={u("role")}>{r.businessRole ? u(`roles.${r.businessRole}`) : "—"}</Kv>}
-        <Kv k={u("username")}><bdi dir="ltr">{r.username}</bdi></Kv>
-        <Kv k={u("email")}>{r.needsEmail ? "" : <bdi dir="ltr">{r.email}</bdi>}</Kv>
-        <Kv k={u("userType")}>{typeName(tr, r.userType)}</Kv>
-      </Section>
-      <Section title={u("screens.heading")}>
-        {r.userType === "user"
-          ? (r.screens?.length ? <div className="chips">{r.screens.map((k: string) => <Status key={k} tone="off">{keyName(tr, k)}</Status>)}</div> : <p className="mute">{u("screens.none")}</p>)
-          : <p className="mute">{u(`screens.fixed.${r.userType}`)}</p>}
-      </Section>
+    <div className="hallmark flex flex-col gap-4">
+      {r.deletedAt ? <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{u("deletedBadge")}</Banner> : r.locked ? <Banner tone="warn" icon={<Icons.Lock aria-hidden />}><b>{u("lockedBadge")}</b> · {u("lockedNote")}</Banner> : null}
+      <Group title={u("details")}>
+        <HRow label={u("userCode")}><span dir="ltr" className="tabular-nums">{code6(r.userCode)}</span></HRow>
+        <HRow label={u("branchId")}>{r.branchName || "—"}</HRow>
+        {r.userType === "user" && <HRow label={u("role")}>{r.businessRole ? u(`roles.${r.businessRole}`) : "—"}</HRow>}
+        <HRow label={u("username")}><bdi dir="ltr">{r.username}</bdi></HRow>
+        <HRow label={u("email")}>{r.needsEmail || !r.email ? "—" : <bdi dir="ltr">{r.email}</bdi>}</HRow>
+        <HRow label={u("userType")}><Chip tone={r.userType === "user" ? "neutral" : "gold"}>{typeName(tr, r.userType)}</Chip></HRow>
+      </Group>
+      <Group title={u("screens.heading")}>
+        {r.userType === "user" ? chips((r.screens ?? []).map((k: string) => keyName(tr, k)), u("screens.none")) : <p className="meta p-3">{u(`screens.fixed.${r.userType}`)}</p>}
+      </Group>
       {r.userType === "user" && <>
-        <Section title={u("actionsHeading")}>
-          {(r.actions?.length ? <div className="chips">{(r.actions as string[]).map((k) => <Status key={k} tone="off">{u(`actionLabel.${k}`)}</Status>)}</div> : <p className="mute">{u("actionsNone")}</p>)}
-        </Section>
-        <Section title={u("channelsHeading")}>
-          {(chanNames.length ? <div className="chips">{chanNames.map((n) => <Status key={n} tone="off">{n}</Status>)}</div> : <p className="mute">{u("channelsNone")}</p>)}
-        </Section>
+        <Group title={u("actionsHeading")}>{chips(((r.actions ?? []) as string[]).map((k) => u(`actionLabel.${k}`)), u("actionsNone"))}</Group>
+        <Group title={u("channelsHeading")}>{chans.isPending ? <div className="p-3"><Skeleton lines={1} /></div> : chips(chanNames, u("channelsNone"))}</Group>
       </>}
-    </>
+    </div>
   );
 }
-
-const Check = ({ checked, disabled, onChange, label, ind, ...rest }: { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; label: ReactNode; ind?: boolean; [k: string]: any }) => (
-  <Checkbox checked={checked} disabled={disabled} onChange={onChange} indeterminate={ind} {...rest}>{label}</Checkbox>
-);
 
 type Props = CustomFormProps & { onlyTypes?: readonly string[]; path: string; staysAfterAdd?: boolean };
 
@@ -104,7 +96,7 @@ export function UserForm(props: Props) {
   const [n, setN] = useState(0);
   const [full, setFull] = useState<Row | null | undefined>(props.row ? undefined : null);
   useEffect(() => { if (props.row) api(`/users/${props.row.id}`).then(setFull).catch(() => setFull(props.row)); }, [props.row]);
-  if (full === undefined) return <div className="skeleton" aria-busy="true"><i /><i /><i /></div>;
+  if (full === undefined) return <div className="hallmark mx-auto w-full max-w-[60rem] pt-1" aria-busy="true"><Group><div className="p-3"><Skeleton lines={6} /></div></Group></div>;
   return <UserFormBody key={n} {...props} row={full} again={() => setN((x) => x + 1)} />;
 }
 
@@ -137,6 +129,7 @@ function UserFormBody({ row, close, reload, tr, onlyTypes, path, staysAfterAdd =
   const fields = useMemo(() => all.filter((f) => !f.only || (f.only === "user" ? ty === "user" : ty !== "super_admin")), [ty]);   // eslint-disable-line react-hooks/exhaustive-deps
   const values = useMemo(() => ({ userCode: row?.userCode, branchId: row?.branchId ?? "", username: row?.username ?? "", email: row && !row.needsEmail ? row.email : "", userType: row?.userType === "user" && row?.businessRole ? `user:${row.businessRole}` : row?.userType ?? onlyType, password: "", confirmPassword: "" }), [row, onlyType]);
   const f = useFieldsForm(fields, values);
+  const plainFields = useMemo(() => fields.map(({ section: _s, ...x }) => x), [fields]);   // the Group carries the section title
   const saveKey = useRef(newSaveKey());
   const [dirty, setDirty] = useState(false);
   const mark = () => { saveKey.current = newSaveKey(); setDirty(true); };
@@ -232,67 +225,79 @@ function UserFormBody({ row, close, reload, tr, onlyTypes, path, staysAfterAdd =
   const ql = q.trim().toLowerCase();
   const loaded = !!permQ.data, shownTab: "job" | "screen" = "screen";
   const summary = L(`${screens.size} شاشة`, `${screens.size} screens`);
-  const box = (on: boolean, off = false): React.CSSProperties => ({ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", borderRadius: 14, border: `1px solid ${on ? "var(--gold)" : "var(--line)"}`, background: on ? "var(--gold-wash)" : "var(--surface)", cursor: off ? "default" : "pointer", opacity: off ? 0.6 : 1 });
-  const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(250px,1fr))", gap: 8 };
-  const small: React.CSSProperties = { display: "block", fontSize: 12, color: "var(--mute)", marginTop: 2, lineHeight: 1.45 };
+  const tiles = "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-1.5";
   const jobCards = (preview: boolean) => {
     const list = JOBS.filter((j) => permQ.data?.jobScreens[j[0]]);
     return GROUPS.map((g) => { const inG = list.filter((j) => j[1] === g); if (!inG.length) return null;
       const ids = inG.map((j) => j[0]).filter(givable), on = ids.filter((id) => jobs.has(id)).length, gname = t("jobs", `groups.${g}`);
-      return <div key={g} style={{ marginTop: 12 }}>
-        <div className="actions"><b>{gname}</b> <span dir="ltr" className="mute">{on}/{ids.length}</span>
-          {!preview && <><Button size="sm" disabled={on === ids.length} onClick={() => toggleJobs(ids, true)}>{u("jobs.selectAll")}</Button>
-          <Button size="sm" disabled={on === 0} onClick={() => toggleJobs(ids, false)}>{u("jobs.unselectAll")}</Button></>}</div>
-        <div style={grid}>{inG.map((j) => { const id = j[0], can = givable(id), keys = jobScreens(id), has = can && jobs.has(id), missing = keys.filter((k) => !screens.has(k));
-          return <label key={id} style={box(has, preview || !can)}>
-            <CheckInput data-job={id} checked={has} disabled={preview || !can} onChange={(v) => toggleJobs([id], v, false)} style={{ marginTop: 3 }} />
-            <span><b style={{ fontWeight: 600 }}>{L(j[2], j[3])}</b>{!can && <> <span className="mute">{u("jobs.adminOnly")}</span></>}
-              <span style={small}>{keys.map((k) => keyName(tr, k)).join(tr.isAr ? "، " : ", ")}</span>
-              {has && missing.length > 0 && !preview && <span className="note warn" style={{ display: "block", marginTop: 4 }}>{u("jobs.partMissing", { names: missing.map((k) => keyName(tr, k)).join(tr.isAr ? "، " : ", ") })} <Button size="sm" onClick={(e) => { e.preventDefault(); keys.forEach((k) => screens.add(k)); setScreens(new Set(screens)); mark(); }}>{u("jobs.giveMissing")}</Button></span>}</span>
-          </label>; })}</div></div>; });
+      return <div key={g} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2"><b className="text-body">{gname}</b> <Chip><span dir="ltr">{on}/{ids.length}</span></Chip>
+          {!preview && <><Button size="sm" variant="soft" disabled={on === ids.length} onClick={() => toggleJobs(ids, true)}>{u("jobs.selectAll")}</Button>
+          <Button size="sm" variant="soft" disabled={on === 0} onClick={() => toggleJobs(ids, false)}>{u("jobs.unselectAll")}</Button></>}</div>
+        <div className={tiles}>{inG.map((j) => { const id = j[0], can = givable(id), keys = jobScreens(id), has = can && jobs.has(id), missing = keys.filter((k) => !screens.has(k));
+          return <div key={id} className="flex flex-col gap-1">
+            <HmTick data-job={id} checked={has} disabled={preview || !can} onChange={(v) => toggleJobs([id], v, false)}
+              label={<>{L(j[2], j[3])}{!can && <> <span className="meta">{u("jobs.adminOnly")}</span></>}</>} hint={keys.map((k) => keyName(tr, k)).join(tr.isAr ? "، " : ", ")} />
+            {has && missing.length > 0 && !preview && <Banner tone="warn" action={<Button size="sm" variant="soft" onClick={() => { keys.forEach((k) => screens.add(k)); setScreens(new Set(screens)); mark(); }}>{u("jobs.giveMissing")}</Button>}>{u("jobs.partMissing", { names: missing.map((k) => keyName(tr, k)).join(tr.isAr ? "، " : ", ") })}</Banner>}
+          </div>; })}</div></div>; });
   };
   const perm = ty !== "user" && ty
-    ? <p className="mute">{u(`screens.fixed.${ty}`)}</p>
-    : permQ.isError ? <><div className="note warn">{c("couldNotLoad")}</div><Button onClick={() => permQ.refetch()}>{c("retry")}</Button></>
-    : !loaded ? <div className="skeleton" aria-busy="true"><i /><i /><i /></div>
-    : !ty ? <><p className="mute">{L("اختر نوع المستخدم لتحديد شاشاته.", "Choose a user type to give it screens.")}</p></>
-    : <>
-      <div className="actions" style={{ justifyContent: "flex-end" }}><b dir="auto" aria-live="polite">{summary}</b></div>
-      {shownTab === "screen" ? (() => { const open = offered.filter((k) => screens.has(k)).length; return <>
-        <div className="actions"><span dir="ltr" aria-live="polite">{u("screens.count", { open, all: offered.length })}</span>
-          <Button size="sm" disabled={open === offered.length} onClick={() => toggleScreens(offered, true)}>{u("screens.selectAll")}</Button>
-          <Button size="sm" disabled={open === 0} onClick={() => toggleScreens(offered, false)}>{u("screens.unselectAll")}</Button></div>
-        <Input id="screen-q" placeholder={L("ابحث عن شاشة", "Search screens")} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" aria-label={L("ابحث عن شاشة", "Search screens")} />
-        {navGroups.map((g0) => { const allKeys = [...new Set(g0.items.flatMap((x) => x.keys))], g = { ...g0, keys: allKeys.filter((k) => !ql || `${keyName(tr, k)} ${g0.name}`.toLowerCase().includes(ql)) }; if (!g.keys.length) return null; const on = g.keys.filter((k) => screens.has(k)).length;
-          return <div key={g.id} style={{ marginTop: 12 }}>
-            <Check checked={on === g.keys.length} ind={on > 0 && on < g.keys.length} onChange={(v) => toggleScreens(g.keys, v)} aria-label={u("screens.module", { name: g.name })} label={<><b>{g.name}</b> <span dir="ltr" className="mute">{on}/{g.keys.length}</span> <span className="mute">· {u("screens.selectAll")}</span></>} />
+    ? <p className="meta p-3">{u(`screens.fixed.${ty}`)}</p>
+    : permQ.isError ? <div className="p-3"><Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} action={<Button size="sm" variant="soft" onClick={() => permQ.refetch()}>{c("retry")}</Button>}>{c("couldNotLoad")}</Banner></div>
+    : !loaded ? <div className="p-3" aria-busy="true"><Skeleton lines={4} /></div>
+    : !ty ? <p className="meta p-3">{L("اختار نوع المستخدم عشان تحدد شاشاته", "Choose a user type to give it screens")}</p>
+    : shownTab === "screen" ? (() => { const open = offered.filter((k) => screens.has(k)).length; const shown = navGroups.map((g0) => ({ ...g0, keys: [...new Set(g0.items.flatMap((x) => x.keys))].filter((k) => !ql || `${keyName(tr, k)} ${g0.name}`.toLowerCase().includes(ql)) })).filter((g) => g.keys.length);
+      return <div className="flex flex-col gap-4 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchPill id="screen-q" value={q} onChange={setQ} placeholder={L("دوّر على شاشة", "Search screens")} label={L("دوّر على شاشة", "Search screens")} />
+          <Chip tone={open ? "gold" : "neutral"}><span dir="ltr" aria-live="polite">{u("screens.count", { open, all: offered.length })}</span></Chip>
+          <span className="ms-auto flex gap-1.5">
+            <Button size="sm" variant="soft" disabled={open === offered.length} onClick={() => toggleScreens(offered, true)}>{u("screens.selectAll")}</Button>
+            <Button size="sm" variant="soft" disabled={open === 0} onClick={() => toggleScreens(offered, false)}>{u("screens.unselectAll")}</Button>
+          </span>
+        </div>
+        {!shown.length && <EmptyState title={L("مفيش شاشة بالاسم ده", "No screen matches")} action={<Button size="sm" variant="soft" onClick={() => setQ("")}>{L("امسح البحث", "Clear search")}</Button>} />}
+        {shown.map((g) => { const on = g.keys.filter((k) => screens.has(k)).length;
+          return <div key={g.id} className="flex flex-col gap-2">
+            <HmTick className="w-fit !bg-transparent !shadow-none" checked={on === g.keys.length} indeterminate={on > 0 && on < g.keys.length} onChange={(v) => toggleScreens(g.keys, v)} aria-label={u("screens.module", { name: g.name })}
+              label={<span className="flex items-center gap-2"><b>{g.name}</b> <Chip><span dir="ltr">{on}/{g.keys.length}</span></Chip></span>} />
             {/* One checkbox per backend screen (not per sidebar tab): a tab can bundle several reports and lists, each with its own access. */}
-            <div style={grid}>{g.keys.map((k) => { const checked = screens.has(k);
-              return <label key={k} style={box(checked)}><CheckInput data-screen={k} checked={checked} onChange={(v) => toggleScreens([k], v)} style={{ marginTop: 3 }} /><span>{keyName(tr, k)}</span></label>; })}</div></div>; })}
-      </>; })() : jobCards(false)}
-    </>;
+            <div className={tiles}>{g.keys.map((k) => <HmTick key={k} data-screen={k} checked={screens.has(k)} onChange={(v) => toggleScreens([k], v)} label={keyName(tr, k)} />)}</div>
+          </div>; })}
+      </div>; })() : <div className="flex flex-col gap-4 p-3">{jobCards(false)}</div>;
 
   return (
-    <>
+    <div className="hallmark mx-auto flex w-full max-w-[60rem] flex-col gap-4 pt-1" aria-busy={saving}>
       {dialog}
-      <div className="card"><FormFields form={f} fields={fields} values={values} /></div>
-      <Section title={u("screens.heading")} wide>{perm}{permErr && <FieldError>{permErr}</FieldError>}</Section>
-      {ty === "user" && <Section title={u("actionsHeading")} wide>
-        <div className="help">{u("actionsHint")}</div>
-        {ACTIONS.map((k) => <Checkbox key={k} data-action={k} checked={actions.has(k)} onChange={(v) => flip(actions, setActions)(k, v)}><b>{u(`actionLabel.${k}`)}</b> <span className="help">{u(`actionHint.${k}`)}</span></Checkbox>)}
-      </Section>}
-      {ty === "user" && <Section title={u("channelsHeading")} wide>
-        <div className="help">{u("channelsHint")}</div>
-        {channelsQ.data?.length === 0 && <p className="mute">{u("channelsNone")}</p>}
-        {(channelsQ.data ?? []).map((c: Row) => <Checkbox key={c.id} data-channel={c.id} checked={channels.has(c.id)} onChange={(v) => { flip(channels, setChannels)(c.id, v); setChanErr(""); }}>{c.channelName ?? c.name}</Checkbox>)}
-        {chanErr && <FieldError>{chanErr}</FieldError>}
-      </Section>}
-      {alert && <FieldError>{alert}</FieldError>}
-      <div className="formbar">
-        <Button variant="primary" id="save" disabled={saving} onClick={save}>{saving ? c("saving") : adding ? c("save") : c("saveChanges")}</Button>
-        <Button id="cancel" onClick={leave}>{c("cancel")}</Button>
-        <span className="mute">{note || (dirty ? c("unsavedChanges") : "")}</span>
-      </div>
-    </>
+      {(!adding || dirty) && <div className="flex flex-wrap items-center gap-2">
+        {!adding && <Chip><span dir="ltr">{code6(row.userCode)}</span></Chip>}
+        {!adding && row.locked && <Chip tone="amber" icon={<Icons.Lock aria-hidden />}>{u("lockedBadge")}</Chip>}
+        {dirty && <Chip tone="amber">{c("unsavedChanges")}</Chip>}
+      </div>}
+      {alert && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live>{alert}</Banner>}
+      <Group title={u("details")}><div className="grid gap-3 p-3"><FormFields form={f} fields={plainFields} values={values} /></div></Group>
+      <Group title={<span className="flex items-center gap-2">{u("screens.heading")}{ty === "user" && loaded && <Chip tone="gold"><span dir="auto" aria-live="polite">{summary}</span></Chip>}</span>}>
+        {perm}{permErr && <div className="px-3 pb-3"><FieldError>{permErr}</FieldError></div>}
+      </Group>
+      {ty === "user" && <Group title={u("actionsHeading")}>
+        <div className="flex flex-col gap-1.5 p-3">
+          <p className="meta">{u("actionsHint")}</p>
+          {ACTIONS.map((k) => <HmTick key={k} data-action={k} checked={actions.has(k)} onChange={(v) => flip(actions, setActions)(k, v)} label={u(`actionLabel.${k}`)} hint={u(`actionHint.${k}`)} />)}
+        </div>
+      </Group>}
+      {ty === "user" && <Group title={u("channelsHeading")}>
+        <div className="flex flex-col gap-1.5 p-3">
+          <p className="meta">{u("channelsHint")}</p>
+          {channelsQ.isPending ? <Skeleton lines={2} /> : channelsQ.isError ? <Banner tone="error" action={<Button size="sm" variant="soft" onClick={() => channelsQ.refetch()}>{c("retry")}</Button>}>{c("couldNotLoad")}</Banner>
+            : channelsQ.data?.length === 0 ? <p className="meta">{u("channelsNone")}</p>
+            : <div className={tiles}>{(channelsQ.data ?? []).map((ch: Row) => <HmTick key={ch.id} data-channel={ch.id} checked={channels.has(ch.id)} onChange={(v) => { flip(channels, setChannels)(ch.id, v); setChanErr(""); }} label={ch.channelName ?? ch.name} />)}</div>}
+          {chanErr && <FieldError>{chanErr}</FieldError>}
+        </div>
+      </Group>}
+      <ActionBar label={c("save")} summary={note ? <span className="meta">{note}</span> : undefined}>
+        <Button id="cancel" variant="soft" onClick={leave}>{c("cancel")}</Button>
+        <Button variant="primary" id="save" pending={saving} disabled={saving} onClick={save}>{saving ? c("saving") : adding ? c("save") : c("saveChanges")}</Button>
+      </ActionBar>
+    </div>
   );
 }

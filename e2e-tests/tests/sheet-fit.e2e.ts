@@ -88,11 +88,11 @@ for (const lang of LANGS) {
       if (route === REPORTS[0]) await shot(`report-empty-${lang}`);
     }
     await go('superadmin', '/', lang);
-    await browser.locator('.home').first().waitFor({ timeout: 20_000 }).catch(() => {});
+    await browser.locator('[data-home]').first().waitFor({ timeout: 20_000 }).catch(() => {});
     await settle(browser, 600);
     const home = await browser.evaluate(() => {
-      const c = ['.b-pins', '.b-recent'].map((s) => document.querySelector(s)).filter(Boolean) as HTMLElement[];
-      const empty = c.filter((e) => e.querySelector('.quiet-note'));   // a card with rows is as tall as its rows; only an empty one is held to a height
+      const c = ['[data-home-card=pins]', '[data-home-card=recent]'].map((s) => document.querySelector(s)?.closest('section')).filter(Boolean) as HTMLElement[];
+      const empty = c.filter((e) => e.querySelector('[data-empty]'));   // a card with rows is as tall as its rows; only an empty one is held to a height
       const R = c.map((e) => e.getBoundingClientRect()), cs = c.map((e) => getComputedStyle(e));
       return { n: c.length, empty: empty.map((e) => Math.round(e.getBoundingClientRect().height)), hs: R.map((r) => Math.round(r.height)), pad: cs.map((s) => parseFloat(s.paddingTop)), sameRow: R.length === 2 && Math.abs(R[0].top - R[1].top) < 4 };
     });
