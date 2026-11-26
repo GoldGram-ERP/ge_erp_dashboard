@@ -55,6 +55,7 @@
   "overrides": {
     "@opennextjs/aws": {
       "cookie": "0.7.2"
-    }
+    },
+    "@swc/core": "1.16.2"
   }
 }
