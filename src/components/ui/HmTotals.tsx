@@ -24,6 +24,7 @@ export function HmTotals({ tr, bar }: { tr: Tr; bar: Bar }) {
         {cell("making", sg(tr, "makingTotal"), bar.making)}
         {cell("gross", sg(tr, "grossTotal"), bar.gross)}
         {cell("discount", sg(tr, "cashDiscount"), bar.discount, bar.discount > 0 ? <span className="meta" data-cell="makingLeft">{sg(tr, "makingLeft", { amount: piastresText(bar.makingLeft) })}</span> : null)}
+        {bar.delivery !== undefined && cell("delivery", tr.L("التوصيل", "Delivery"), bar.delivery)}
         {cell("paid", sg(tr, "paid"), bar.paid)}
         {cell("left", bar.left < 0 ? sg(tr, "overPaid") : sg(tr, "leftToPay"), Math.abs(bar.left), bar.left > 0 ? <CopyButton className="one-copy" text={piastresInput(bar.left)} label={tr.L("انسخ المتبقي للدفع", "Copy the remaining")} /> : null, bar.left !== 0)}
       </Group>

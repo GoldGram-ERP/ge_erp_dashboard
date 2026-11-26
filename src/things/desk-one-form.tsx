@@ -27,6 +27,8 @@ import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canComp
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmBoughtPieces, HmCompleteBuy, useCompleteBuy } from "@/components/ui/HmCompleteBuy";
 import { PHONE_LENGTH } from "@/lib/phone";
+import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
+import { governorateName } from "@/lib/governorates";
 import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
@@ -58,6 +60,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [branches, setBranches] = useState<Row[]>([]);
   const [price, setPrice] = useState<Row | null | undefined>(undefined);
   const [type, setType] = useState("sale");
+  const [governorate, setGovernorate] = useState("");
   const [operation, setOperation] = useState<Operation>("sell");
   const [metal, setMetal] = useState<Metal>("gold");
   const [wrapping, setWrapping] = useState<Wrapping>("wrapped");
@@ -112,7 +115,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const completeKey = useRef(newSaveKey());
 
   const fill = (x: Row) => {
-    setDraft(x); setType(x.invoiceType ?? "sale"); setBranchId(x.branchId ?? ""); setChannelId(x.salesChannelId ?? "");
+    setDraft(x); setType(x.invoiceType ?? "sale"); setGovernorate(x.deliveryGovernorate ?? ""); setBranchId(x.branchId ?? ""); setChannelId(x.salesChannelId ?? "");
     setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "" });
     setLines(x.lines?.length ? x.lines.map((l: Row) => ({ itemId: l.itemId, count: String(l.quantity) })) : []);
     const r = restoreChoices(x);   // the desk's choices come back exactly as saved
@@ -208,7 +211,15 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // the live quote wins over the saved totals, so adding or removing a piece re-prices the totals and the remaining amount. A saved Buy draft with
   // nothing changed shows its saved prices instead (`kept`, owner 2026-11-26): Complete pays exactly those.
   const kept = Boolean(draft && draft.operation === "buy" && !dirty);
-  const total = (kept ? draft?.totals?.total : quote?.q.totalPiastres) ?? draft?.totals?.total ?? 0;
+  // A shipping sale (owner, 2026-11-26) adds its governorate's price. A saved draft with nothing changed keeps the price saved on it (what
+  // Complete charges); a new or changed one shows the list's, which the save takes.
+  const shipping = !buy && type === "shipping";
+  const delivery = useDeliveryPrices(shipping);
+  const keptFee = Boolean(draft && !dirty && draft.deliveryGovernorate && draft.deliveryGovernorate === governorate);
+  const listFee = delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres;
+  const fee = !shipping ? 0 : keptFee ? Number(draft!.totals?.deliveryFee ?? 0) : (listFee ?? 0);
+  const noGovernorate = shipping && !keptFee && listFee === undefined;
+  const total = (kept ? draft?.totals?.total : quote ? quote.q.totalPiastres + fee : undefined) ?? draft?.totals?.total ?? 0;
   const against = plannedAgainst(total, cash, banks);
 
   async function save() {
@@ -225,6 +236,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (isNew && !sellerId) e.sellerId = fieldErr("required");   // a new draft always names its seller (backend #223)
     const ce = channelError(channelId, channels);
     if (ce) e.salesChannelId = fieldErr(ce);
+    if (shipping && (!governorate || (delivery.loaded && listFee === undefined))) e.deliveryGovernorate = fieldErr(governorate ? "invalid" : "required");
     const money = paidInto();
     Object.assign(e, payErrorTexts(tr, paymentErrors(cash, rsv ? money : forMath(banks))));
     if (dsc.invalid && !buy) e.cashDiscount = sg(tr, "cashDiscountInvalid");
@@ -239,7 +251,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     }
     setSaving(true);
     const body = {
-      ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
+      ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, ...(shipping ? { deliveryGovernorate: governorate } : {}), salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
       ...(isNew && held ? { heldFromBoard: held } : {}),
     };
@@ -269,7 +281,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       else if (f.field === "manualSellPrice" || f.field === "manualBuyPrice") gen = d("desk.manualInvalid");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Count"}`] = texts[f.field];
-      else if (["customerName", "customerPhone", "nationalId", "cashDiscount", "branchId", "salesChannelId", "sellerId"].includes(f.field)) e[f.field] = texts[f.field];
+      else if (["customerName", "customerPhone", "nationalId", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
@@ -383,12 +395,12 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The seller (اسم البائع) and the creator (اسم المستخدم), kept apart since backend #223. A saved draft: its own (an older one's seller is its creator).
   const sellerName = (draft ? draft.sellerName || draft.employeeName : sellers.find((x) => x.id === sellerId)?.name as string | undefined) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
-  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks) })) : "";
+  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
   const heldUntil = pp.data?.stage === "sales" && pp.data.current ? timeText(pp.data.current.endsAt, "ar") : "";
   const waShown = waText && heldUntil ? `${waText}\nالسعر ثابت لحد ${heldUntil}` : waText;
   const ppBlock = completeBlock(pp.data, L);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
-  const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: d("typeDelivery"), handover: L("تسليم", "Hand over"), reservation: L("حجز", "Reservation") };
+  const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
   // The account that received each Instapay or Visa line: asked where the money is really taken (Complete, and a reservation).
   const receivedInto = banks.map((b, i) => (!lineTakesAccount(b.method) && !b.bankAccountId && String(b.amount ?? "").trim() !== "")
     ? <div className="w-64 max-w-full" key={`pt${i}`} data-k={`bank${i}Account`} data-err={errs[`bank${i}Account`] ? "" : undefined}>
@@ -397,9 +409,12 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         </Field>
       </div> : null);
   const pick = (patch: () => void) => { touch(); patch(); };
-  const bar = draft ? (() => { const tt = draft.totals; const paid = against.planned;
-    if (quote && !kept) { const q = quote.q, c = quote.cash ?? q, disc = Math.max(0, c.beforeDiscountPiastres - c.totalPiastres); return { gold: q.beforeDiscountPiastres - q.feeTotalPiastres, making: q.feeTotalPiastres, gross: q.beforeDiscountPiastres, discount: disc, makingLeft: q.feeTotalPiastres - disc, paid, left: q.totalPiastres - paid }; }
-    return { gold: tt.goldTotal, making: tt.makingTotal, gross: tt.grossTotal, discount: tt.discount, makingLeft: tt.makingTotal - tt.discount, paid, left: tt.total - paid }; })() : null;
+  // The totals: of a saved draft, and of a new shipping one, so its delivery shows before the first save.
+  const bar = draft || (shipping && quote) ? (() => { const paid = against.planned, ship = shipping ? { delivery: fee } : {};
+    if (quote && !kept) { const q = quote.q, c = quote.cash ?? q, disc = Math.max(0, c.beforeDiscountPiastres - c.totalPiastres); return { gold: q.beforeDiscountPiastres - q.feeTotalPiastres, making: q.feeTotalPiastres, gross: q.beforeDiscountPiastres, discount: disc, makingLeft: q.feeTotalPiastres - disc, paid, left: total - paid, ...ship }; }
+    if (!draft) return null;
+    const tt = draft.totals;
+    return { gold: tt.goldTotal, making: tt.makingTotal, gross: tt.grossTotal, discount: tt.discount, makingLeft: tt.makingTotal - tt.discount, paid, left: tt.total - paid, ...(draft.invoiceType === "shipping" ? { delivery: tt.deliveryFee } : {}) }; })() : null;
   // Admin / Super admin, a desk-wide role (even on another user's draft), or the action complete-sales-draft (own draft only); hidden until the person is known; a Buy draft is a quote only
   const canComplete = canCompleteDraft(me, draft?.status, buy, draft?.invoiceType) && (!foreign || accountantEdits);
   const canConfirm = canConfirmReservation(me, draft);
@@ -426,9 +441,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const shownPrice = (s: "sell" | "buy") => (price ? piastresText(metal === "silver" ? (s === "sell" ? price.silverSellPrice : price.silverBuyPrice) : s === "sell" ? price.sellPrice : price.buyPrice) : "—");
   // Karat 24 beside karat 21 (owner, 2026-11-18): the 21 price x 24 / 21, half up, the same rule every price uses (pricePerGram).
   const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
-  const totalText = kept ? piastresText(total) : quote ? piastresText(quote.q.totalPiastres) : "—";
+  const totalText = kept || quote ? piastresText(total) : "—";
   const statusText = price ? d("desk.priceOk") : price === null ? d("goldNone") : d("desk.priceReading");
-  const custErr = Boolean(errs.customerName || errs.nationalId || errs.customerPhone);
+  const custErr = Boolean(errs.customerName || errs.nationalId || errs.customerPhone || errs.deliveryGovernorate);
   // Progressive steps (owner, 2026-11-08): the branch first, then the pieces, then the customer and saving. A saved draft, and any error, shows everything.
   const payErr = Object.keys(errs).some((k) => k === "cash" || k === "sum" || k === "cashDiscount" || k.startsWith("bank"));
   const stepBranch = !(isNew && !isUser) || Boolean(branchId);
@@ -442,6 +457,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const opItems = [{ id: "sell" as Operation, label: L("بيع", "Sell") }, { id: "buy" as Operation, label: L("شراء", "Buy") }];
   const metalItems = [{ id: "gold" as Metal, label: L("دهب", "Gold") }, { id: "silver" as Metal, label: L("فضة", "Silver") }];
   const typeItems = deskTypes(type, isNew).map((k) => ({ id: k, label: typeLabels[k] ?? k }));
+  // The priced governorates; a saved draft's own governorate and price stay offered even when the list no longer prices it, or prices it differently.
+  const savedGov = draft?.deliveryGovernorate && (keptFee || listFee === undefined) ? [{ governorate: String(draft.deliveryGovernorate), pricePiastres: Number(draft.totals?.deliveryFee ?? 0) }] : [];
+  const govOptions = [...savedGov, ...delivery.prices.filter((p) => p.governorate !== savedGov[0]?.governorate)].map((p) => ({ value: p.governorate, label: `${governorateName(p.governorate, tr.isAr)} · ${piastresText(p.pricePiastres)}` }));
   const sellerOptions = sellers.map((u) => ({ value: String(u.id), label: String(u.name ?? "") }));
   const title = draft ? L(`مسودة رقم ${draft.draftNumber}`, `Draft ${draft.draftNumber}`) : rsv ? L("حجز جديد", "New reservation") : L("مسودة جديدة", "New draft");
   const saveText = saving ? L("بنحفظ…", "Saving…") : rsv ? L("احفظ الحجز", "Save reservation") : isNew ? L("احفظ المسودة", "Save the draft") : L("احفظ التعديلات", "Save changes");
@@ -461,6 +479,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     [buy ? L("الكاش باك", "Cashback") : L("المصنعية", "Workmanship"), piastresText(q.feeTotalPiastres)],
     ...(!buy ? [[L("الخصم", "Discount"), discountShown ? `− ${piastresText(discountShown)}` : piastresText(0)] as [string, string]] : []),
     ...(payment === "visa" ? [[L(`فيزا +${VISA_PERCENT}٪`, `Visa +${VISA_PERCENT}%`), piastresText(visaUplift)] as [string, string]] : []),
+    ...(shipping ? [[L("التوصيل", "Delivery"), piastresText(fee)] as [string, string]] : []),
     [L("الوزن", "Weight"), `${milligramsText(q.weightMg)} ${L("جم", "g")}`],
     [L("عدد القطع", "Units"), String(q.units)],
   ] : [];
@@ -636,6 +655,17 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     onChange={(v) => { touch(); setCust({ ...cust, customerName: v }); setErrs({ ...errs, customerName: "" }); }} />
                   <TextBox name="nationalId" label={`${L("الرقم القومي", "National ID")} *`} value={cust.nationalId} ltr maxLength={14} disabled={locked} error={errs.nationalId}
                     help={L("14 رقم بالظبط", "Exactly 14 digits")} onChange={(v) => { touch(); setCust({ ...cust, nationalId: v }); setErrs({ ...errs, nationalId: "" }); }} />
+                  {shipping && (
+                    <div className="w-56 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
+                      <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}
+                        hint={delivery.failed ? L("مقدرناش نقرا أسعار التوصيل.", "Could not read the delivery prices.")
+                          : delivery.loaded && !govOptions.length ? L("مفيش محافظة ليها سعر. ضيفها من صفحة أسعار التوصيل.", "No governorate has a price yet. Add it on the Delivery charges page.")
+                          : L("سعر التوصيل بيتضاف على الإجمالي.", "The delivery price is added to the total.")}>
+                        <Select id="deliveryGovernorate-btn" options={govOptions} value={governorate} invalid={!!errs.deliveryGovernorate} disabled={locked || saving} placeholder={sg(tr, "choose")}
+                          onChange={(v) => { touch(); setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); }} />
+                      </Field>
+                    </div>
+                  )}
                 </div>
               </Group>
 
@@ -670,7 +700,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 )}
               </Group>
 
-              {draft && bar && <HmTotals tr={tr} bar={bar} />}
+              {bar && <HmTotals tr={tr} bar={bar} />}
               {draft && ppOn && pp.data?.stage === "accountant" && <AccountantSeat key={pp.data.customerSentAt ?? ""} draftId={draft.id} pp={pp.data} L={L} methodLabel={(m) => m === "cash" ? L("كاش", "Cash") : d(`desk.pay.${m}`)} mayRecord={Boolean(canComplete && !locked)} />}
 
               {canComplete && draft && (

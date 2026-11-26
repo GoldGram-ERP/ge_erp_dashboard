@@ -128,6 +128,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
                   <Chip><Ltr>{r.draftNumber}</Ltr></Chip>
                   {r.operation === "buy" && <Chip tone="amber">{L("شراء", "Buy")}</Chip>}
                   {r.invoiceType === "reservation" && <Chip tone="gold">{L("حجز", "Reservation")}</Chip>}
+                  {r.invoiceType === "shipping" && <Chip tone="lapis" data-type="shipping">{L("توصيل", "Shipping")}</Chip>}
                 </span>
                 <span className="flex min-w-0 flex-col gap-1 [grid-area:c]">
                   <span className="truncate font-semibold" title={r.customerName ?? ""}>{r.customerName || "—"}</span>
