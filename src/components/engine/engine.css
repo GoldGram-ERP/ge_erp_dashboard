@@ -93,3 +93,10 @@
 .hallmark .back { background: var(--fill); color: var(--label); }
 .hallmark .back:hover { background: var(--fill-strong); }
 [dir=rtl] .hallmark .back svg, .hallmark[dir=rtl] .back svg { transform: scaleX(-1); }
+
+/* The sheet is sized to its content (owner, 2026-11-26: a short form sat in a full-width sheet with empty space): at most 40rem,
+   anchored to the edge it slides in from; phones keep the full width. */
+.hallmark .sheet.eng-sheet { inset-inline-start: auto; inset-inline-end: var(--gap, 16px); width: min(40rem, calc(100% - 2 * var(--gap, 16px))); }
+.hallmark .sheet.eng-sheet .body { max-width: none; }
+.hallmark .sheet.eng-sheet .grp-panel.formgrid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.hallmark .sheet.eng-sheet :is(.sections, .sections > *, .grp, .grp-panel, form) { width: 100%; max-width: none; }
