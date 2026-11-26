@@ -11,7 +11,7 @@ const I: Record<string, ReactNode> = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></>,
   trash: <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />, edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   refresh: <><path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 21v-5h5" /></>,
-  back: <path d="m9 18 6-6-6-6" />, inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z" /></>,
+  back: <path d="m9 18 6-6-6-6" />, "arrow-back": <path d="M19 12H5m6-6-6 6 6 6" />, inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z" /></>,
   alert: <><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></>,
   "chev-down": <path d="m6 9 6 6 6-6" />, dot: <circle cx="12" cy="12" r="4" />,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></>,
@@ -84,7 +84,7 @@ export function Sheet({ title, footer, children, onRequestClose }: { title: stri
     return () => { cancelAnimationFrame(raf); clearTimeout(t); document.removeEventListener("keydown", key); if (last && document.body.contains(last)) last.focus({ preventScroll: true }); };
   }, []);
   return (
-    <div ref={ref} className={`sheet${show ? " show" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div ref={ref} className={`sheet eng-sheet${show ? " show" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <header>
         <h2 id="sheet-title">{title}</h2>
         <button type="button" className="ic-btn" data-close aria-label={L("إغلاق", "Close")} onClick={() => close.current()}><Icon name="x" /></button>

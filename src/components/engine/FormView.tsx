@@ -8,7 +8,7 @@ import type { FormConfig, Row } from "@/lib/engine-types";
 import { backendFieldErrors } from "@/lib/fields";
 import { useT } from "@/lib/t";
 import { FormFields, useFieldsForm } from "../fields/useFieldsForm";
-import { Button } from "@/components/ui";
+import { ActionBar, Button } from "@/components/hallmark";
 import { Icon, Sheet, toast, useConfirm } from "./ui";
 
 type Props = { thingTitle: string; form: FormConfig; row: Row | null; onClose: () => void; onSaved: (answer: any) => void; onOpen?: (row: Row) => void };
@@ -72,15 +72,16 @@ export function FormSheet(props: Props) {
   };
   return (
     <>
-      <Sheet title={titleOf(form, row)} onRequestClose={request}
-        footer={<>
-          <Button variant="primary" id="save" disabled={saving} onClick={submit}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
-          <Button onClick={request}>{L("إلغاء", "Cancel")}</Button>
-        </>}>
+      <Sheet title={titleOf(form, row)} onRequestClose={request}>
         {form.note && <div className="note">{form.note}</div>}
         <form id="form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <FormFields form={f} fields={form.fields} values={values} />
         </form>
+        {/* Save is a finalizing action: the floating ActionBar at the sheet's bottom (owner, 2026-11-26) */}
+        <ActionBar label={L("الحفظ", "Save")}>
+          <Button variant="soft" id="cancel" onClick={request}>{L("إلغاء", "Cancel")}</Button>
+          <Button variant="primary" id="save" pending={saving} disabled={saving} aria-busy={saving || undefined} onClick={submit}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
+        </ActionBar>
       </Sheet>
       {dialog}
     </>
@@ -93,14 +94,14 @@ function PlainPage(props: Props) {
   const { f, values, saving, submit } = useSave(props);
   return (
     <>
-      <form id="form" className="card" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <form id="form" className="eng-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {form.note && <div className="note">{form.note}</div>}
         <FormFields form={f} fields={form.fields} values={values} />
       </form>
-      <div className="formbar">
-        <Button variant="primary" id="save" disabled={saving} onClick={submit}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
-        <Button id="cancel" onClick={onClose}>{L("إلغاء", "Cancel")}</Button>
-      </div>
+      <ActionBar label={L("الحفظ", "Save")}>
+        <Button variant="soft" id="cancel" onClick={onClose}>{L("إلغاء", "Cancel")}</Button>
+        <Button variant="primary" id="save" pending={saving} disabled={saving} aria-busy={saving || undefined} onClick={submit}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
+      </ActionBar>
     </>
   );
 }
@@ -111,10 +112,10 @@ export function FormPage(props: Props) {
   const { form, row, onClose, thingTitle, onSaved } = props;
   const Custom = form.custom;
   return (
-    <div>
+    <div className="flex flex-col gap-3">
       {/* Back is a pill with an arrow toward the list (owner, 2026-11-26), never a breadcrumb link. */}
       {!form.ownBack && <button type="button" className="back" id="back" onClick={onClose}><Icon name="arrow-back" />{thingTitle}</button>}
-      <div className="head"><div><h1>{titleOf(form, row)}</h1></div></div>
+      <div className="eng-head"><h1 className="eng-title">{titleOf(form, row)}</h1></div>
       <div id="page">{Custom ? <Custom row={row} tr={tr} close={onClose} reload={() => { onClose(); onSaved(undefined); }} /> : <PlainPage {...props} />}</div>
     </div>
   );
