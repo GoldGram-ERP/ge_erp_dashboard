@@ -122,7 +122,7 @@ export function Picker({ id, value, onChange, options, placeholder, invalid, dis
                   {withSearch && (
                     <div className="relative">
                       <Search aria-hidden className="pointer-events-none absolute inset-y-0 start-2.5 my-auto size-3.5 text-tertiary" />
-                      <input autoFocus type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={w.choose + '…'} aria-label={w.choose}
+                      <input autoFocus type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={w.choose} aria-label={w.choose}
                         className="h-8 w-full rounded-full bg-fill ps-8 pe-3 text-body outline-none placeholder:text-tertiary focus-visible:shadow-[inset_0_0_0_1.5px_var(--tint)]" />
                     </div>
                   )}
