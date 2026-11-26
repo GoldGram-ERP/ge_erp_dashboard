@@ -17,27 +17,6 @@ export const NAV: NavGroup[] = [
     ]
    },
    {
-    "id": "desk-one",
-    "route": "/redesignedsales/one",
-    "screens": [
-     "gold-sales/sales-desk"
-    ]
-   },
-   {
-    "id": "desk-two",
-    "route": "/redesignedsales/two",
-    "screens": [
-     "gold-sales/sales-desk"
-    ]
-   },
-   {
-    "id": "board-new",
-    "route": "/redesignedsales/price-board",
-    "screens": [
-     "gold-sales/price-board"
-    ]
-   },
-   {
     "id": "price-board",
     "route": "/sales/price-board",
     "screens": [
