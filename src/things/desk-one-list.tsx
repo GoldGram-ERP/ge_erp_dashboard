@@ -2,7 +2,8 @@
 // The redesigned Sales desk's drafts list on the Hallmark kit: the engine's `list` slot. The data, the address (?q, ?chip, ?branchId, ?sort) and the row opener are
 // the engine's (useViewRows, the same query the old table read); this file only draws it: actions, one filter row, one inset group of rows, paging, every state.
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import type { ListSlotProps, Row } from "@/lib/engine-types";
 import { initialViewState } from "@/lib/fields";
 import { dateText, intText, piastresText } from "@/lib/format";
@@ -25,6 +26,29 @@ function RowConfirm({ row, tr, cfgId }: { row: Row; tr: Tr; cfgId: string }) {
   const { run, confirming, dialog } = useConfirmReservation(tr, { done: reload, failed: (text) => { toast(text, { error: true }); reload(); } });
   return <>{dialog}<Button size="sm" variant="primary" data-confirm-reservation={row.draftNumber} pending={confirming} icon={<Icons.Check aria-hidden />} onClick={() => void run(row)}>{tr.L("تأكيد الحجز", "Confirm")}</Button></>;
 }
+
+// The price-hold chip of a row (docs/price-protection): grey ring + «2:14 مبيعات» while the agent works the draft, blue ring + «4:31 محاسب»
+// once the customer sent the money. The server gives the end of the window running at the read; when it passes, the chip rolls to the
+// next window locally (the length in force, GET /price-protection/settings) until the list reads again (on focus, as before).
+type PpLengths = { salesWindowSeconds: number; accountantWindowSeconds: number };
+const R = 5, C = 2 * Math.PI * R;
+const windowEnd = (endsAt: number, lengthMs: number, now: number) => (endsAt > now ? endsAt : endsAt + (Math.floor((now - endsAt) / lengthMs) + 1) * lengthMs);
+function HoldChip({ row, now, lengths, L }: { row: Row; now: number; lengths: PpLengths | undefined; L: Tr["L"] }) {
+  const accountant = row.priceStage === "accountant";
+  const lengthMs = 1000 * ((accountant ? lengths?.accountantWindowSeconds : lengths?.salesWindowSeconds) ?? (accountant ? 300 : 150));
+  const end = windowEnd(Date.parse(String(row.priceWindowEndsAt)), lengthMs, now);
+  const left = Math.max(0, Math.ceil((end - now) / 1000));
+  const part = Math.min(1, (end - now) / lengthMs);
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <Chip tone={accountant ? "lapis" : "neutral"} title={accountant ? L("السعر ثابت عند المحاسب", "Price held with the accountant") : L("السعر ثابت مع المبيعات", "Price held in sales")}
+      icon={<svg viewBox="0 0 14 14" aria-hidden className="-rotate-90"><circle cx="7" cy="7" r={R} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
+        <circle cx="7" cy="7" r={R} fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray={C} strokeDashoffset={C * (1 - part)} /></svg>}>
+      <span dir="ltr" role="timer" className="tabular-nums" data-pp-left={left}>{clock}</span>{accountant ? L("محاسب", "Accountant") : L("مبيعات", "Sales")}
+    </Chip>
+  );
+}
+const holding = (r: Row) => (r.priceStage === "sales" || r.priceStage === "accountant") && !!r.priceWindowEndsAt && r.status !== "completed" && r.status !== "reserved" && r.status !== "deleted";
 
 // The sort choices of the page (only when the whole list is on it, as the old table did): key, direction, how it reads, the value it sorts by.
 const SORTS: { id: string; key: string; dir: "asc" | "desc"; type?: string; get: (r: Row) => unknown }[] = [
@@ -58,11 +82,18 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
   const count = Number.isFinite(total) ? total : rows.length;
   const hasCreate = (id: string) => creates.some((c) => c.form === id);
 
+  // One clock for every chip on the page, ticking only while a row holds a price.
+  const timed = rows.some(holding);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!timed) return; setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [timed]);
+  const ppLengths = useQuery<PpLengths>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, enabled: timed, queryFn: () => api("/price-protection/settings") }).data;
+
   const clear = () => { const s = initialViewState(view); setQText(""); set({ q: "", chip: s.chip, filters: s.filters, page: 1 }); };
   const status = (r: Row) => (r.status === "deleted" ? <Chip tone="carnelian">{L("محذوفة", "Deleted")}</Chip>
     : r.status === "completed" ? <Chip tone="malachite">{L("مكتملة", "Completed")}{r.customerPiecePurchaseNumber && <span dir="ltr">{code6(r.customerPiecePurchaseNumber)}</span>}</Chip>
     : r.status === "reserved" ? <Chip tone="malachite">{L("محجوزة", "Reserved")}{r.reservationNumber && <span dir="ltr">{code6(r.reservationNumber)}</span>}</Chip>
     : r.locked ? <Chip tone="amber">{L("مقفولة", "Locked")}</Chip>
+    : r.priceStage === "accountant" ? <Chip tone="lapis">{L("عند المحاسب", "With the accountant")}</Chip>
     : <Chip tone="lapis">{L("مفتوحة", "Open")}</Chip>);
   const newDraft = hasCreate("draft") && <Button variant="primary" id="new-draft" icon={<Icons.Plus aria-hidden />} onClick={() => onCreate("draft")}>{L("مسودة جديدة", "New draft")}</Button>;
 
@@ -148,7 +179,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
                   <span className="hidden whitespace-nowrap @min-[44rem]:inline @min-[44rem]:[grid-area:d] @min-[44rem]:text-end"><Ltr>{dateText(r.createdDay)}</Ltr></span>
                 </span>
                 <span className="whitespace-nowrap text-end font-semibold tabular-nums [grid-area:t]"><Ltr>{piastresText(r.totals?.total ?? 0)}</Ltr> <span className="meta">{L("ج.م", "EGP")}</span></span>
-                <span className="justify-self-end @min-[44rem]:justify-self-start [grid-area:s]">{status(r)}</span>
+                <span className="flex flex-wrap items-center justify-end gap-1 justify-self-end @min-[44rem]:justify-start @min-[44rem]:justify-self-start [grid-area:s]">{status(r)}{holding(r) && <HoldChip row={r} now={now} lengths={ppLengths} L={L} />}</span>
               </TapRow>
               {canConfirmReservation(me, r) && <span className="shrink-0 pe-3"><RowConfirm row={r} tr={tr} cfgId={cfgId} /></span>}
             </div>

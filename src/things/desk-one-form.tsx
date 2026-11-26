@@ -33,9 +33,19 @@ import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
-import { AccountantSeat, HeldStrip, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, useProtection, type Protection } from "@/components/ui/HmPriceProtection";
+import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
+import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
+/** The Price board's picked items (?items=id:n,id:n, counts 1..999) and its branch (?branch=) for a new draft. */
+export function readCarried(search = typeof window === "undefined" ? "" : window.location.search): { lines: DeskLine[]; branchId: string } {
+  const q = new URLSearchParams(search);
+  const lines = (q.get("items") ?? "").split(",").flatMap((part) => {
+    const [itemId, n] = part.split(":"), count = Number(n);
+    return itemId && Number.isInteger(count) && count >= 1 && count <= 999 ? [{ itemId, count: String(count) }] : [];
+  });
+  return { lines, branchId: q.get("branch") ?? "" };
+}
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
 type Scanned = { code: string; itemName: string; karat: string };
@@ -49,8 +59,12 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [confirm, dialog] = useConfirm();
   const router = useRouter();
   const qc = useQueryClient();
-  // A new draft from the Price board holds exactly the board's snapshot (?held=), sent with the first save.
-  const [held] = useState(readHeld);
+  // A new draft holds a price from the second it opens (owner, 2026-11-26): the Price board's snapshot (?held=), else the live price read at
+  // the open. Its sales window runs here until the first save; when it ends unsaved, the next snapshot starts the next window. The first save
+  // sends the current snapshot (heldFromBoard) so the server's window goes on exactly; after the save the server's windows drive it.
+  const [local, setLocal] = useState<{ held: HeldFromBoard; n: number } | null>(() => { const h = readHeld(); return h ? { held: h, n: 1 } : null; });
+  // The Price board's picked items and counts (?items=id:n,id:n) and its branch (?branch=), carried into the new draft.
+  const [carried] = useState(readCarried);
 
   const [draft, setDraft] = useState<Row | null>(null);
   const [loaded, setLoaded] = useState(!row?.id);
@@ -97,6 +111,24 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const saveKey = useRef(newSaveKey());
   // Price protection: the held price, its windows and the settle (server); re-read when a window ends.
   const pp = useProtection(draft?.id);
+  const ppSettings = useQuery<{ salesWindowSeconds: number }>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, queryFn: () => api("/price-protection/settings") });
+  const salesWindow = (ppSettings.data?.salesWindowSeconds ?? 150) * 1000;
+  const [clock, setClock] = useState(() => Date.now());
+  const snapping = useRef(false);
+  useEffect(() => {
+    if (row?.id || draft) return;
+    const id = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [row?.id, draft]);
+  useEffect(() => {
+    if (row?.id || draft || snapping.current || !ppSettings.isFetched) return;
+    if (local && clock < Date.parse(local.held.takenAt) + salesWindow) return;
+    snapping.current = true;
+    const n = (local?.n ?? 0) + 1;
+    latestPrice(today()).then((p) => {
+      if (p) setLocal({ n, held: { takenAt: new Date().toISOString(), sell21: Number(p.sellPrice), buy21: p.buyPrice == null ? null : Number(p.buyPrice), silverSell: p.silverSellPrice == null ? null : Number(p.silverSellPrice), silverBuy: p.silverBuyPrice == null ? null : Number(p.silverBuyPrice) } });
+    }).catch(() => {}).finally(() => { snapping.current = false; });
+  }, [clock, local, draft, row?.id, salesWindow, ppSettings.isFetched]);
   const [sending, setSending] = useState<number | null>(null);
   const [sendBusy, setSendBusy] = useState(false);
   const sendKey = useRef(newSaveKey());
@@ -131,12 +163,21 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         allPages("/items", { active: true }).catch(() => []), allPages("/bank-accounts").catch(() => []), isUser ? [] : allPages("/branches").catch(() => []),
       ]);
       // only active, complete items (the backend refuses the others)
-      setItems(i.filter((x) => x.isCoded !== false && x.isActive !== false && !x.deletedAt && Number(x.weight ?? 0) > 0 && x.workmanshipMode === "per_gram" && x.workmanshipValue != null));
+      const usable = i.filter((x) => x.isCoded !== false && x.isActive !== false && !x.deletedAt && Number(x.weight ?? 0) > 0 && x.workmanshipMode === "per_gram" && x.workmanshipValue != null);
+      setItems(usable);
       setAccounts(a); setBranches(b);
       if (row?.id) {
         try { fill(await api(`/sales-drafts/${row.id}`)); } catch { setGone(true); }
         setLoaded(true);
-      } else { if (me?.branchId) setBranchId(me.branchId); setChannelId(defaultChannel(me?.salesChannels)); }
+      } else {
+        // the branch is there on opening (owner, 2026-11-26): a User's own; an Admin the board's, else their session branch (the backend's default too), else the only one
+        const own = isUser ? me?.branchId : carried.branchId || me?.branchId || (b.length === 1 ? String(b[0].id) : "");
+        if (own) setBranchId(own);
+        setChannelId(defaultChannel(me?.salesChannels));
+        const ok = new Set(usable.map((x) => x.id));
+        const got = carried.lines.filter((l) => ok.has(l.itemId)).slice(0, LINES_MAX);
+        if (got.length) { setLines(got); if (got.every((l) => usable.find((x) => x.id === l.itemId)?.karat === "999")) setMetal("silver"); }
+      }
     })();
     if (me?.branchId) api(`/branches/${me.branchId}`).then((b: Row) => setOwnBranch(b.branchName)).catch(() => {});
     readPrice();
@@ -203,6 +244,15 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       .catch(() => { if (live) setSellers([]); });
     return () => { live = false; };
   }, [me?.id, branchId, draft?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // From the Price board: land on the first thing the save still needs (the branch, else the seller), unsaved.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current || draft || !carried.lines.length || !lines.length) return;
+    const id = !isUser && !branchId ? "branchId-btn" : sellers.length && !sellerId ? "sellerId-btn" : "";
+    if (!id) return;
+    landed.current = true;
+    requestAnimationFrame(() => { const el = document.getElementById(id); el?.focus(); el?.scrollIntoView({ block: "center" }); });
+  }, [lines.length, sellers.length, branchId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pickable = items.filter((x) => karatFits(metal, String(x.karat)));
   // an item already on the draft stays visible even if it was switched off since
   const onDraft: Option[] = (draft?.lines ?? []).map((l: Row) => [l.itemId, `${l.itemName} · ${l.karat}`]);
@@ -253,14 +303,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     const body = {
       ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, ...(shipping ? { deliveryGovernorate: governorate } : {}), salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
-      ...(isNew && held ? { heldFromBoard: held } : {}),
+      ...(isNew && local && !rsv && !buy ? { heldFromBoard: local.held } : {}),
     };
     try {
       const saved = await api(isNew ? "/sales-drafts" : `/sales-drafts/${draft!.id}`, { method: isNew ? "POST" : "PUT", body, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
       fill(saved);
       // the address names the draft, so a reload reopens it instead of an empty form
-      if (isNew) { const u = new URL(window.location.href); u.searchParams.set("new", "draft"); u.searchParams.set("open", String(saved.id)); u.searchParams.delete("held"); window.history.replaceState(null, "", u); }
+      if (isNew) { const u = new URL(window.location.href); u.searchParams.set("new", "draft"); u.searchParams.set("open", String(saved.id)); u.searchParams.delete("held"); u.searchParams.delete("items"); u.searchParams.delete("branch"); window.history.replaceState(null, "", u); }
       else void pp.refetch();
       toast(d("saved", { number: saved.draftNumber }));
       requestAnimationFrame(() => document.getElementById("sd-head")?.scrollIntoView({ block: "start", behavior: "auto" }));
@@ -396,7 +446,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const sellerName = (draft ? draft.sellerName || draft.employeeName : sellers.find((x) => x.id === sellerId)?.name as string | undefined) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
   const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
-  const heldUntil = pp.data?.stage === "sales" && pp.data.current ? timeText(pp.data.current.endsAt, "ar") : "";
+  // the local window of a new draft (before its first save): it ends one sales window after its snapshot
+  const localOn = isNew && !row?.id && !rsv && !buy && local;
+  const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
+  const heldUntil = pp.data?.stage === "sales" && pp.data.current ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
   const waShown = waText && heldUntil ? `${waText}\nالسعر ثابت لحد ${heldUntil}` : waText;
   const ppBlock = completeBlock(pp.data, L);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
@@ -749,11 +802,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         </div>
 
         <div className="one-slip" role="complementary" aria-label={L("الحساب", "The quote")}>
-          {draft ? ppOn && <HeldStrip pp={pp.data} left={pp.left} locale={tr.locale} L={L} silver={metal === "silver"} error={pp.isError} refreshing={pp.isFetching && Boolean(pp.data)} onRetry={() => void pp.refetch()} />
-            : held && <Group title={<Chip tone="gold">{L("سعر لوحة الأسعار", "Price board price")}</Chip>}>
-                <ListRow label={L(`اتاخد الساعة ${timeText(held.takenAt, tr.locale)}`, `Taken at ${timeText(held.takenAt, tr.locale)}`)}>{value(piastresText(held.sell21), true)}</ListRow>
-                <div className="meta px-3 py-2">{L("السعر ده هيتثبت على المسودة أول ما تحفظها.", "This price is held on the draft once you save it.")}</div>
-              </Group>}
+          {/* the price-hold timer, its own card on top (owner, 2026-11-26): the server's window once saved, the local one before */}
+          {draft ? ppOn && pp.data?.current && pp.data.stage
+            ? <HmHoldTimer stage={pp.data.stage} windowNumber={pp.data.current.windowNumber} startsAt={pp.data.current.startsAt} endsAt={pp.data.current.endsAt} left={pp.left} locale={tr.locale} L={L}
+                silver={metal === "silver"} held={metal === "silver" ? pp.data.current.price.silverSell : pp.data.current.price.sell21}
+                note={pp.isError ? <Chip tone="amber">{L("مش قادر أحدّث", "Can't update")}</Chip> : pp.isFetching ? <Chip>{L("بيتحدّث…", "Updating…")}</Chip> : undefined} />
+            : ppOn && pp.isError && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => void pp.refetch()}>{L("حاول تاني", "Try again")}</Button>}>{L("مش قادر أقرا السعر المثبّت", "Could not read the held price")}</Banner>
+            : localOn && <HmHoldTimer stage="sales" windowNumber={local.n} startsAt={local.held.takenAt} endsAt={localEnds} left={Date.parse(localEnds) - clock} locale={tr.locale} L={L}
+                silver={metal === "silver"} held={metal === "silver" ? local.held.silverSell : local.held.sell21} />}
           <div id="sec-prices" aria-live="polite">
             <Group
               title={<span className="flex flex-wrap items-center gap-1.5"><Chip tone={priceState === "live" ? "malachite" : priceState === "none" ? "amber" : "neutral"}>{statusText}</Chip>{readAt && <Chip><span dir="ltr">{readAt}</span></Chip>}</span>}

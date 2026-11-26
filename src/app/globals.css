@@ -26,6 +26,8 @@ html,body{height:100%}
 body{font:var(--fs-base)/1.7 var(--font);background:var(--bg);color:var(--ink);display:flex;overflow:hidden;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--gold-tint);color:var(--ink)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+/* One focus ring, never two (owner, 2026-11-26: "prohibit double border"): a Hallmark field draws its own tint ring, so the outlines above and in the kit stay off it. Unlayered on purpose: it must beat the unlayered rule above. */
+.hallmark :is(input,textarea,select):focus-visible,.hallmark :is(input,textarea,select):focus{outline:none}
 svg{flex-shrink:0}
 *{scrollbar-width:thin;scrollbar-color:#d9d0b8 transparent}
 [hidden]{display:none!important}

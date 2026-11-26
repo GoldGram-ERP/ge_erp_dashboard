@@ -88,7 +88,9 @@ export default function Page() {
   const openDraft = () => {
     if (!price) return;
     const held = { takenAt: new Date(board.dataUpdatedAt || Date.now()).toISOString(), sell21: price.sell21, buy21: price.buy21, silverSell: price.silverSell, silverBuy: price.silverBuy };
-    router.push(`/sales/desk?new=draft&held=${encodeURIComponent(JSON.stringify(held))}`);
+    // the picked items and their counts, and the board's branch, go with it (desk-one-form readCarried); the desk lands on the first missing field
+    const items = chosen.map((e) => `${e.id}:${pickOf(e.id)}`).join(",");
+    router.push(`/sales/desk?new=draft&held=${encodeURIComponent(JSON.stringify(held))}${items ? `&items=${encodeURIComponent(items)}` : ""}${!isUser && branchId ? `&branch=${encodeURIComponent(branchId)}` : ""}`);
   };
   const shared = filters.all ?? noFilter;   // one filter bar narrows every brand (the copied per-brand state, under one key)
   const setShared = (patch: Partial<BrandFilter>) => setFilter("all", patch);
