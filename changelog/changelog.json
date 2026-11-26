@@ -187,6 +187,30 @@
     "en": "Reservations: invoiced reservations now wait under Ready for delivery. Press Deliver when the customer takes the pieces, and find them under Delivered.",
     "ar": "الحجوزات اللي صدرت لها فاتورة بقت في «جاهزة للتسليم». دوس تسليم لما العميل يستلم القطع، وهتلاقيها في «تم التسليم».",
     "route": "/sales/reservations"
+   },
+   {
+    "kind": "new",
+    "en": "New page Delivery charges: keep the delivery price of each governorate, under Sales.",
+    "ar": "صفحة جديدة «أسعار التوصيل» في المبيعات: بتسجّل فيها سعر التوصيل لكل محافظة.",
+    "route": "/sales/delivery-charges"
+   },
+   {
+    "kind": "new",
+    "en": "New sales invoice: choose Reservation to reserve items for a customer. It is saved on the Reservations page.",
+    "ar": "فاتورة المبيعات الجديدة بقى فيها اختيار «حجز»: تحجز أصناف للعميل، والحجز بيتحفظ في صفحة الحجوزات.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "New type Shipping on sales invoices and the sales desk: pick the governorate and its delivery price is added to the total and printed.",
+    "ar": "نوع جديد «توصيل» في فاتورة المبيعات ومكتب البيع: تختار المحافظة وسعر التوصيل يتضاف على الإجمالي ويتطبع.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "Sales invoices: filter the list and the gold sales report by type (Sale, Delivery, Reservation, Shipping) and by delivery status.",
+    "ar": "فواتير المبيعات: بقى تقدر تفلتر السجل وتقرير مبيعات الذهب بنوع الفاتورة (بيع وتسليم وحجز وتوصيل) وبحالة التسليم.",
+    "route": "/sales/invoices"
    }
   ]
  },
