@@ -4,7 +4,7 @@
 // No BarcodeDetector or no camera API -> onUnavailable("unsupported"); camera refused or failed -> onUnavailable("denied"). No library is used.
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/t";
-import { Button } from "@/components/ui";
+import { Button, Icons } from "@/components/hallmark";
 
 export const cameraSupported = () => typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
 
@@ -46,15 +46,15 @@ export function CameraBox({ onCode, onUnavailable }: { onCode: (code: string) =>
     track?.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }).then(() => setTorch((x) => !x)).catch(() => {});   // a device without a torch stays off
   };
   return (
-    <>
-      <div style={{ position: "relative", maxWidth: 480 }}>
-        <video ref={video} playsInline muted aria-label={m("useCamera")} style={{ width: "100%", borderRadius: 6, background: "#000" }} />
-        <div style={{ position: "absolute", inset: 0, margin: "auto", width: "66%", height: "33%", border: "2px solid #fff", borderRadius: 4, pointerEvents: "none" }} />
+    <div className="flex flex-col items-start gap-2">
+      <div className="relative w-full max-w-[30rem] overflow-hidden rounded-[12px] bg-black">
+        <video ref={video} playsInline muted aria-label={m("useCamera")} className="block aspect-[4/3] w-full object-cover" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 m-auto h-1/3 w-2/3 rounded-[10px] shadow-[0_0_0_2px_rgb(255_255_255/.9),0_0_0_9999px_rgb(0_0_0/.35)]" />
       </div>
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-        <Button size="sm" onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}>{m("switchCamera")}</Button>
-        <Button size="sm" aria-pressed={torch} onClick={toggleTorch}>{m("torch")}</Button>
+      <div className="flex gap-1.5">
+        <Button size="sm" variant="soft" icon={<Icons.SwitchCamera aria-hidden />} onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}>{m("switchCamera")}</Button>
+        <Button size="sm" variant="soft" icon={<Icons.Flashlight aria-hidden />} aria-pressed={torch} onClick={toggleTorch}>{m("torch")}</Button>
       </div>
-    </>
+    </div>
   );
 }

@@ -8,8 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { Row } from "@/lib/engine-types";
-import { Disclosure, Button, Input, TextButton } from "@/components/ui";
-import { Icon, Kv, Ltr, Section, ToastHost, toast, useConfirm } from "@/components/engine";
+import { ActionBar, Banner, Button, Chip, ErrorState, Group, Icons, Input, Row as ListRow, Skeleton } from "@/components/hallmark";
+import { Icon, Ltr, ToastHost, toast, useConfirm } from "@/components/engine";
 import { FieldError } from "@/components/fields/FieldError";
 import { revealFirstError } from "@/lib/submit-guard";
 import { useT } from "@/lib/t";
@@ -147,72 +147,82 @@ export function ScanPage({ id, onClose }: { id: string; onClose: () => void }) {
 
   // While scanning (often on a phone) the scan box, the last scan and the summary come first; the details follow.
   const details = data && (
-      <Section title={m("details")}>
-        <Kv k={m("branch")}>{names.branch || "…"}</Kv>
-        <Kv k={m("countDate")}><Ltr>{String(data.countDate).slice(0, 10)}</Ltr></Kv>
-        <Kv k={m("category")}>{data.categoryId ? names.category || "…" : m("allCategories")}</Kv>
-        <Kv k={m("item")}>{data.itemId ? names.item || "…" : m("anyItem")}</Kv>
-        <Kv k={m("karat")}>{data.karat ? <Ltr>{data.karat}</Ltr> : m("anyKarat")}</Kv>
-        <Kv k={m("scanned")}><Ltr>{m("scannedCount", { count: data.scannedCount })}</Ltr></Kv>
-        {!open && <Kv k={m("missing")}><Ltr>{m("missingCount", { count: data.missingCount })}</Ltr></Kv>}
-      </Section>
+    <Group title={m("details")}>
+      <ListRow label={m("branch")}>{names.branch || "—"}</ListRow>
+      <ListRow label={m("countDate")}><Ltr>{String(data.countDate).slice(0, 10)}</Ltr></ListRow>
+      <ListRow label={m("category")}>{data.categoryId ? names.category || "—" : m("allCategories")}</ListRow>
+      <ListRow label={m("item")}>{data.itemId ? names.item || "—" : m("anyItem")}</ListRow>
+      <ListRow label={m("karat")}>{data.karat ? <Ltr>{data.karat}</Ltr> : m("anyKarat")}</ListRow>
+      <ListRow label={m("scanned")}><span className="tabular-nums"><Ltr>{m("scannedCount", { count: data.scannedCount })}</Ltr></span></ListRow>
+      {!open && <ListRow label={m("missing")}><span className="tabular-nums"><Ltr>{m("missingCount", { count: data.missingCount })}</Ltr></span></ListRow>}
+    </Group>
   );
   const heading = data ? `${m("recordNo")} ${code6(data.countNumber)}` : m("recordNo");
+  const canDelete = !!data && !data.deletedAt && hasAction(useSession.getState().me, "delete-records");
+  const stateChip = data && (data.deletedAt ? <Chip tone="carnelian">{t("gold-sales", "salesInvoices.deletedBadge")}</Chip> : open ? <Chip tone="malachite">{m("statusOpen")}</Chip> : <Chip tone="neutral" icon={<Icons.Lock aria-hidden />}>{m("statusClosed")}</Chip>);
+  const t3 = board?.totals;
   return (
-    <div className="thing-root" style={{ position: "relative" }}>
-      <TextButton className="back" id="back" onClick={onClose}><Icon name="arrow-back" />{m("title")}</TextButton>
-      <div className="head"><div><h1>{heading}</h1></div></div>
-      <div className="card" id="sc">
-        {!data && !loadErr && <p className="help" role="status">{t("common", "loading")}</p>}
-        {loadErr && <><FieldError>{loadErr}</FieldError><Button id="sc-retry" onClick={() => load(true)}>{t("common", "retry")}</Button></>}
+    <div className="hallmark thing-root relative">
+      <Button variant="quiet" size="sm" id="back" className="mb-2 -ms-2" icon={<Icon name="arrow-back" />} onClick={onClose}>{m("title")}</Button>
+      <header className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 tabIndex={-1} data-page-heading className="text-large font-bold leading-tight outline-none"><span dir="auto">{heading}</span></h1>
+        {data && <CopyButton text={code6(data.countNumber)} />}
+        {stateChip}
+      </header>
+      <div id="sc" className="flex flex-col gap-4">
+        {!data && !loadErr && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"><Skeleton lines={3} /><Skeleton lines={5} /></div>}
+        {loadErr && <div id="sc-retry-box"><ErrorState message={loadErr} onRetry={() => load(true)} /></div>}
         {data && <>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <p style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600 }}>
-              {m("recordNo")} <span dir="ltr" style={{ fontFamily: "monospace" }}>{code6(data.countNumber)}</span>
-              <CopyButton text={code6(data.countNumber)} />
-              <span className={`st ${open ? "good" : "off"}`}><i />{data.deletedAt ? t("gold-sales", "salesInvoices.deletedBadge") : open ? m("statusOpen") : m("statusClosed")}</span>
-            </p>
-            {!data.deletedAt && hasAction(useSession.getState().me, "delete-records") && <Button danger id="sc-del" onClick={remove}><Icon name="trash" />{m("delete")}</Button>}
-          </div>
-          {!open && details}
-          {open && (
-            <div id="sc-scan">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <h3 className="grp-title">{m("scanTitle")}</h3>
-                <Button id="sc-camtoggle" onClick={() => { setCamNote(""); setCamera((c) => !c); }}>{camera ? m("stopCamera") : m("useCamera")}</Button>
+          {open && !online && <Banner tone="warn" live icon={<Icons.WifiOff aria-hidden />}>{t("common", "offline")}</Banner>}
+          <div className={open ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]" : "flex flex-col gap-4"}>
+            {open && (
+              <div className="flex min-w-0 flex-col gap-3">
+                <Group title={m("scanTitle")} action={
+                  <Button size="sm" variant="soft" id="sc-camtoggle" icon={camera ? <Icons.CameraOff aria-hidden /> : <Icons.Camera aria-hidden />} onClick={() => { setCamNote(""); setCamera((c) => !c); }}>{camera ? m("stopCamera") : m("useCamera")}</Button>
+                }>
+                  <div id="sc-scan">
+                    {camera && <div id="sc-cam" className="border-b border-line p-3"><CameraBox onCode={scanCode} onUnavailable={(why) => { setCamera(false); setCamNote(why === "denied" ? m("cameraDenied") : m("cameraUnsupported")); }} /></div>}
+                    <form id="sc-form" noValidate className="flex flex-col gap-1.5 p-3" data-k="pieceCode" data-err={problem ? "" : undefined}
+                      onSubmit={(e) => { e.preventDefault(); scanCode(code); }}>
+                      <label htmlFor="sc-code" className="text-meta font-semibold text-secondary">{m("pieceCode")}</label>
+                      <div className="flex items-center gap-2">
+                        <Input id="sc-code" ref={input} dir="ltr" autoComplete="off" maxLength={20} className="min-w-0 flex-1 font-mono tabular-nums" value={code} aria-invalid={!!problem}
+                          onChange={(e) => { setCode(e.target.value); setProblem(""); }} />
+                        <Button variant="primary" type="submit" id="sc-go" pending={scanning} disabled={scanning} icon={<Icons.ScanLine aria-hidden />}>{m("scan")}</Button>
+                      </div>
+                      {problem && <FieldError id="sc-err">{problem === "empty" ? m("required") : problem === "offline" ? t("common", "offline") : t("gold-sales", "pieceLookUp.notOurCode")}{problem === "arabicLayout" && <span style={{ display: "block" }}>{t("gold-sales", "pieceLookUp.switchKeyboard")}</span>}</FieldError>}
+                    </form>
+                  </div>
+                </Group>
+                {camNote && <div id="sc-note"><Banner tone="info" live icon={<Icons.CameraOff aria-hidden />}>{camNote}</Banner></div>}
+                {last && <ScanFeedback last={last} />}
+                {refused.length > 0 && (
+                  <Group title={<>{m("refusedList")} <span className="tabular-nums">({refused.length})</span></>}>
+                    <ul id="sc-refused" className="max-h-56 overflow-y-auto">{refused.map((x) => <li key={x.at} className="flex min-h-9 items-center gap-2 px-3 py-1.5 text-meta [&+li]:border-t [&+li]:border-line"><span dir="ltr" className="font-mono font-semibold text-label">{x.code}</span><span className="text-secondary">{x.reason}</span></li>)}</ul>
+                  </Group>
+                )}
+                {details}
               </div>
-              {camera && <div id="sc-cam"><CameraBox onCode={scanCode} onUnavailable={(why) => { setCamera(false); setCamNote(why === "denied" ? m("cameraDenied") : m("cameraUnsupported")); }} /></div>}
-              {camNote && <p id="sc-note" role="status" className="help">{camNote}</p>}
-              <form id="sc-form" noValidate className="field scanrow" data-k="pieceCode" data-err={problem ? "" : undefined}
-                onSubmit={(e) => { e.preventDefault(); scanCode(code); }}>
-                <div>
-                  <label htmlFor="sc-code">{m("pieceCode")}</label>
-                  <Input id="sc-code" kind="code" ref={input} dir="ltr" autoComplete="off" maxLength={20} style={{ fontFamily: "monospace" }} value={code} aria-invalid={!!problem}
-                    onChange={(e) => { setCode(e.target.value); setProblem(""); }} />
-                  {problem && <FieldError id="sc-err">{problem === "empty" ? m("required") : problem === "offline" ? t("common", "offline") : t("gold-sales", "pieceLookUp.notOurCode")}{problem === "arabicLayout" && <span style={{ display: "block" }}>{t("gold-sales", "pieceLookUp.switchKeyboard")}</span>}</FieldError>}
-                </div>
-                <Button variant="primary" type="submit" id="sc-go" disabled={scanning}>{m("scan")}</Button>
-              </form>
+            )}
+            <div className="flex min-w-0 flex-col gap-4">
+              {board && <Summary live={board} updatedAt={live.dataUpdatedAt} paused={!online && !!open} />}
+              {!board && live.isFetching && <Skeleton lines={4} />}
+              {!open && details}
             </div>
-          )}
-          {last && open && <ScanFeedback last={last} />}
-          {open && refused.length > 0 && (
-            <Disclosure className="sc-refused" id="sc-refused" summary={<>{m("refusedList")} ({refused.length})</>}>
-              <ul>{refused.map((x) => <li key={x.at}><span dir="ltr">{x.code}</span> · {x.reason}</li>)}</ul>
-            </Disclosure>
-          )}
+          </div>
           {board && <>
-            <Summary live={board} updatedAt={live.dataUpdatedAt} paused={!online && !!open} />
-            {open && details}
             <Breakdown id={id} live={board} />
             <PieceLists id={id} live={board} />
           </>}
-          {!board && live.isError && <FieldError>{t("common", "couldNotLoad")}</FieldError>}
-          {open && (
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--line,#ddd)", marginTop: 16, paddingTop: 12 }}>
-              <Button variant="primary" id="sc-savebtn" disabled={saving} onClick={save}>{m("save")}</Button>
-              <span className="help">{m("savingHint")}</span>
-            </div>
+          {!board && live.isError && <ErrorState onRetry={() => live.refetch()} message={t("common", "couldNotLoad")} />}
+          {open && <p className="meta text-center">{m("savingHint")}</p>}
+          {(open || canDelete) && (
+            <ActionBar label={m("save")} summary={open && t3 ? (
+              <span className="flex items-baseline gap-1.5 whitespace-nowrap text-meta text-secondary"><span>{m("counted")}</span><b dir="ltr" className="text-[0.9375rem] font-bold text-label tabular-nums">{t3.counted.pieces.toLocaleString("en-US")} / {t3.expected.pieces.toLocaleString("en-US")}</b></span>
+            ) : undefined}>
+              {canDelete && <Button variant="danger" id="sc-del" icon={<Icons.Trash2 aria-hidden />} disabled={!online} onClick={remove}>{m("delete")}</Button>}
+              {open && <Button variant="primary" id="sc-savebtn" pending={saving} disabled={saving || !online} title={m("savingHint")} onClick={save}>{m("save")}</Button>}
+            </ActionBar>
           )}
         </>}
       </div>

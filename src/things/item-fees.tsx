@@ -3,7 +3,7 @@
 // in place), a search and category/karat filters, a bulk "set this value for the filtered rows", one Save for all changes: PATCH /items/fees
 // { changes: [{ id, workmanshipValue, cashbackValue }] } in one transaction (a refused row saves nothing). Admin and Super admin only (the backend refuses anyone else).
 // The rules (diff, bulk, validation, payload, refusals) are in item-fees-rules.ts and tested there.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ToastHost, toast, useConfirm, useTableSort } from "@/components/ui";
 import { ActionBar, Banner, Button, Chip, EmptyState, Group, Icons, Input, PageHeader, PillInput, Select, Segmented, Skeleton, Table, Td } from "@/components/hallmark";
@@ -18,6 +18,10 @@ import { typedHundredths } from "./item-math";
 import { applyBulk, changesOf, CONFIRM_ABOVE, filterRows, invalidCount, MAX_CHANGES, refusals, rowState, setEdit, shown, toRows, cellState, type Edits, type Field, type FeeItem, type Filters, type Refusal } from "./item-fees-rules";
 
 // Every active item of the paged list (the backend gives 20 at a time).
+// Phones get one card per item (the six-column table would hide the fee inputs off-screen); one layout is rendered so the input ids stay unique.
+const PHONE = "(max-width: 47.99rem)";
+const usePhone = () => useSyncExternalStore((cb) => { const q = window.matchMedia(PHONE); q.addEventListener("change", cb); return () => q.removeEventListener("change", cb); }, () => window.matchMedia(PHONE).matches, () => false);
+
 async function loadItems(): Promise<FeeItem[]> {
   const out: FeeItem[] = [];
   for (let page = 1; page <= 200; page++) {
@@ -125,6 +129,7 @@ export default function Page() {
     ) : label;
   };
   const opts = (o: Option[]) => o.map(([value, label]) => ({ value: String(value), label: String(label) }));
+  const phone = usePhone();
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
 
   return (
@@ -169,34 +174,62 @@ export default function Page() {
                   action={<Button size="sm" variant="soft" onClick={() => setFilters({ q: "", categoryId: "", karat: "" })}>{L("امسح الفلتر", "Clear filters")}</Button>} />
               : (
                 <div id="fees-table">
-                <Table head={[head("item", m("cols.itemName")), head("category", m("cols.categoryName")), head("karat", m("cols.karat")), head("weight", m("weightG"), true), head("workmanship", m("workmanshipValue"), true), head("cashback", m("cashbackValue"), true)]}>
-                  {sorted.rows.map((r) => {
-                    const rs = rowState(r, edits);
-                    const cell = (f: Field) => {
-                      const st = cellState(r, edits, f), bad = st === "invalid" || cellProblem(r.id, f);
-                      return (
-                        <Td className="text-end">
-                          <div className="inline-flex flex-col items-end gap-1" data-state={st} data-f={f} data-k={`${r.id}.${f}`} data-err={bad ? "" : undefined}>
-                            <Input id={`fee-${f === "workmanship" ? "w" : "c"}-${r.id}`} dir="ltr" inputMode="decimal" autoComplete="off" aria-label={`${word(f)}: ${r.itemName}`} aria-invalid={bad}
-                              className="!h-8 !w-24 text-end tabular-nums" value={shown(r, edits, f)} onChange={(e) => setEdits(setEdit(edits, r, f, e.target.value))} />
-                            {st === "changed" && <Chip tone="amber">{L("كانت", "was")} <span dir="ltr" className="tabular-nums">{r[f]}</span></Chip>}
-                            {st === "invalid" && <span className="meta font-medium text-danger" role="alert">{L("٠ أو أكتر، برقمين عشريين", "0 or more, 2 decimals")}</span>}
-                          </div>
-                        </Td>
-                      );
-                    };
+                {(() => {
+                  // one fee box: the input, the old value once changed, the error once wrong (the same for the table and the phone card)
+                  const box = (r: (typeof sorted.rows)[number], f: Field, wide?: boolean) => {
+                    const st = cellState(r, edits, f), bad = st === "invalid" || cellProblem(r.id, f);
                     return (
-                      <tr key={r.id} aria-selected={rs === "changed"} data-row={r.id} data-state={rs} className={rs === "same" ? "" : "bg-fill"}>
-                        <Td><bdi dir="auto" className="font-medium">{r.itemName}</bdi></Td>
-                        <Td><bdi dir="auto" className="text-secondary">{r.categoryName}</bdi></Td>
-                        <Td><Chip><span dir="ltr">{r.karat}</span></Chip></Td>
-                        <Td className="text-end"><span dir="ltr" className="tabular-nums">{milligramsText(r.weight)}</span></Td>
-                        {cell("workmanship")}
-                        {cell("cashback")}
-                      </tr>
+                      <div className={`inline-flex flex-col gap-1 ${wide ? "items-stretch" : "items-end"}`} data-state={st} data-f={f} data-k={`${r.id}.${f}`} data-err={bad ? "" : undefined}>
+                        <Input id={`fee-${f === "workmanship" ? "w" : "c"}-${r.id}`} dir="ltr" inputMode="decimal" autoComplete="off" aria-label={`${word(f)}: ${r.itemName}`} aria-invalid={bad}
+                          className={`!h-8 text-end tabular-nums ${wide ? "!w-full" : "!w-24"}`} value={shown(r, edits, f)} onChange={(e) => setEdits(setEdit(edits, r, f, e.target.value))} />
+                        {st === "changed" && <Chip tone="amber" className="self-end">{L("كانت", "was")} <span dir="ltr" className="tabular-nums">{r[f]}</span></Chip>}
+                        {st === "invalid" && <span className="meta font-medium text-danger" role="alert">{L("٠ أو أكتر، برقمين عشريين", "0 or more, 2 decimals")}</span>}
+                      </div>
                     );
-                  })}
-                </Table>
+                  };
+                  if (phone) return (
+                    <div className="hm-grp" role="list">
+                      {sorted.rows.map((r) => {
+                        const rs = rowState(r, edits);
+                        return (
+                          <div key={r.id} role="listitem" data-row={r.id} data-state={rs} className={`flex flex-col gap-2 px-3 py-3 [&+&]:border-t [&+&]:border-line ${rs === "same" ? "" : "bg-fill"}`}>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <bdi dir="auto" className="me-auto font-semibold">{r.itemName}</bdi>
+                              <Chip><span dir="ltr">{r.karat}</span></Chip>
+                              <span dir="ltr" className="meta tabular-nums">{milligramsText(r.weight)} g</span>
+                            </div>
+                            <bdi dir="auto" className="meta -mt-1.5">{r.categoryName}</bdi>
+                            <div className="grid grid-cols-2 gap-3">
+                              {(["workmanship", "cashback"] as Field[]).map((f) => (
+                                <label key={f} className="flex min-w-0 flex-col gap-1">
+                                  <span className="text-meta font-semibold text-tertiary">{m(f === "workmanship" ? "workmanshipValue" : "cashbackValue")}</span>
+                                  {box(r, f, true)}
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                  return (
+                    <Table head={[head("item", m("cols.itemName")), head("category", m("cols.categoryName")), head("karat", m("cols.karat")), head("weight", m("weightG"), true), head("workmanship", m("workmanshipValue"), true), head("cashback", m("cashbackValue"), true)]}>
+                      {sorted.rows.map((r) => {
+                        const rs = rowState(r, edits);
+                        return (
+                          <tr key={r.id} aria-selected={rs === "changed"} data-row={r.id} data-state={rs} className={rs === "same" ? "" : "bg-fill"}>
+                            <Td><bdi dir="auto" className="font-medium">{r.itemName}</bdi></Td>
+                            <Td><bdi dir="auto" className="text-secondary">{r.categoryName}</bdi></Td>
+                            <Td><Chip><span dir="ltr">{r.karat}</span></Chip></Td>
+                            <Td className="text-end"><span dir="ltr" className="tabular-nums">{milligramsText(r.weight)}</span></Td>
+                            <Td className="text-end">{box(r, "workmanship")}</Td>
+                            <Td className="text-end">{box(r, "cashback")}</Td>
+                          </tr>
+                        );
+                      })}
+                    </Table>
+                  );
+                })()}
                 </div>
               )}
           {saveErr && <div id="fee-save-err" role="alert" data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{saveErr}</Banner></div>}
