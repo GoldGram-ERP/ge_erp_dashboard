@@ -100,3 +100,7 @@
 .hallmark .sheet.eng-sheet .body { max-width: none; }
 .hallmark .sheet.eng-sheet .grp-panel.formgrid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .hallmark .sheet.eng-sheet :is(.sections, .sections > *, .grp, .grp-panel, form) { width: 100%; max-width: none; }
+/* Forms fill their column (owner eyes pass, 2026-11-26: a narrow card beside a big empty gap); fields flow two-up when there is room. */
+.hallmark .eng-form { width: 100%; }
+.hallmark .eng-form :is(.sections, .sections > *, .grp, .grp-panel) { width: 100%; max-width: none; }
+.hallmark .eng-form .grp-panel.formgrid { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
