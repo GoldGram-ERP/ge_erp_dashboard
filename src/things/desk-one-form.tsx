@@ -23,7 +23,7 @@ import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
 import { PieceScanner } from "./piece-scanner";
-import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
+import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmBoughtPieces, HmCompleteBuy, useCompleteBuy } from "@/components/ui/HmCompleteBuy";
 import { PHONE_LENGTH } from "@/lib/phone";
@@ -138,6 +138,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [scanned, setScanned] = useState<Scanned[]>([]);
   const [pc, setPc] = useState("");
   const [pcErr, setPcErr] = useState("");
+  const [seeking, setSeeking] = useState("");   // the item whose first available piece is being asked for
   const [scanning, setScanning] = useState(false);
   const [adding, setAdding] = useState(false);
   const [codeErr, setCodeErr] = useState<Record<string, string>>({});
@@ -405,6 +406,23 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     } catch (err) { setPcErr(err instanceof ApiFailure ? tr.errorText(err.error) : d("codeNotFound")); }
     finally { setAdding(false); document.getElementById("sd-code")?.focus(); }
   };
+  // "First available" (owner, 2026-11-26): the code of a piece of this item in stock in the draft's branch, not scanned yet, into the box; the
+  // person still presses Add. The pages are read until one is found: the first ones may all be scanned already.
+  async function firstAvailable(line: Row) {
+    if (!draft || seeking) return;
+    setSeeking(line.itemId); setPcErr("");
+    try {
+      for (let page = 1; ; page++) {
+        const r = await api("/piece-choices", { query: { itemId: line.itemId, branchId: draft.branchId, state: "available", page } });
+        const items = (r.items ?? []) as Row[];
+        const free = items.find((p) => !scanned.some((s) => s.code.toLowerCase() === String(p.pieceCode).toLowerCase()));
+        if (free) { setPc(String(free.pieceCode)); document.getElementById("sd-code")?.focus(); return; }
+        if (!items.length || page * Number(r.pageSize) >= Number(r.total)) break;
+      }
+      setPcErr(L(`مفيش قطعة متاحة من ${line.itemName} في الفرع.`, `No piece of ${line.itemName} is available in the branch.`));
+    } catch (err) { setPcErr(err instanceof ApiFailure ? tr.errorText(err.error) : d("codeNotFound")); }
+    finally { setSeeking(""); }
+  }
   async function complete() {
     if (!draft || completing) return;
     const money = paidInto();
@@ -473,7 +491,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     return { gold: tt.goldTotal, making: tt.makingTotal, gross: tt.grossTotal, discount: tt.discount, makingLeft: tt.makingTotal - tt.discount, paid, left: tt.total - paid, ...(draft.invoiceType === "shipping" ? { delivery: tt.deliveryFee } : {}) }; })() : null;
   // Admin / Super admin, a desk-wide role (even on another user's draft), or the action complete-sales-draft (own draft only); hidden until the person is known; a Buy draft is a quote only
   const canComplete = canCompleteDraft(me, draft?.status, buy, draft?.invoiceType) && (!foreign || accountantEdits);
-  const canConfirm = canConfirmReservation(me, draft);
+  // one main button at a time on a reservation (owner, 2026-11-26): Save when new or changed, Confirm when saved and unchanged
+  const buttons = draftButtons({ saved: Boolean(draft), reservation: rsv, dirty });
+  const canConfirm = canConfirmReservation(me, draft) && buttons.confirm;
   const canCompleteBuy = canCompleteBuyDraft(me, draft) && (!foreign || accountantEdits);
   // Price protection: a sale, a reservation and a Buy draft alike (price-protection.md §3.3); an older draft has no price stage.
   const ppOn = Boolean(pp.data?.stage);
@@ -518,7 +538,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const govOptions = [...savedGov, ...delivery.prices.filter((p) => p.governorate !== savedGov[0]?.governorate)].map((p) => ({ value: p.governorate, label: `${governorateName(p.governorate, tr.isAr)} · ${piastresText(p.pricePiastres)}` }));
   const sellerOptions = sellers.map((u) => ({ value: String(u.id), label: String(u.name ?? "") }));
   const title = draft ? L(`مسودة رقم ${draft.draftNumber}`, `Draft ${draft.draftNumber}`) : rsv ? L("حجز جديد", "New reservation") : L("مسودة جديدة", "New draft");
-  const saveText = saving ? L("بنحفظ…", "Saving…") : rsv ? L("احفظ الحجز", "Save reservation") : isNew ? L("احفظ المسودة", "Save the draft") : L("احفظ التعديلات", "Save changes");
+  const saveText = saving ? L("بنحفظ…", "Saving…") : !isNew ? L("احفظ التعديلات", "Save changes") : rsv ? L("احفظ الحجز", "Save reservation") : L("احفظ المسودة", "Save the draft");
   const priceState = price ? "live" : price === null ? "none" : "unknown";
   const quoteLine = (id: string) => quote?.q.lines.find((x) => x.itemId === id);
   const left = (id: string) => stock?.get(id);
@@ -765,7 +785,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   {dirty && <div className="p-3"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{L("المسودة اتغيرت: احفظها الأول عشان الأسعار تبقى مظبوطة.", "The draft changed: save it first so the prices are current.")}</Banner></div>}
                   {(draft.lines as Row[]).map((l, i) => (
                     <ListRow key={i} label={<span>{l.itemName} <span dir="ltr">{l.karat}K</span></span>}>
-                      <span className="flex justify-end"><Chip tone={need(l) === l.quantity ? "malachite" : "neutral"}><span dir="ltr">{need(l)} / {l.quantity}</span>{need(l) === l.quantity && <Icons.Check aria-hidden />}</Chip></span>
+                      <span className="flex items-center justify-end gap-2"><Chip tone={need(l) === l.quantity ? "malachite" : "neutral"}><span dir="ltr">{need(l)} / {l.quantity}</span>{need(l) === l.quantity && <Icons.Check aria-hidden />}</Chip>
+                        {need(l) < l.quantity && <Button size="sm" variant="soft" data-first={l.itemName} pending={seeking === l.itemId} disabled={Boolean(seeking)} onClick={() => void firstAvailable(l)}>{L("أول قطعة متاحة", "First available")}</Button>}</span>
                     </ListRow>
                   ))}
                   <div className="grid gap-2 p-3">
@@ -800,7 +821,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 </Group>
               )}
               {canCompleteBuy && draft && <HmCompleteBuy key={draft.id} tr={tr} draft={draft} state={buyDone} todayTotal={kept && quote && quote.q.totalPiastres !== total ? quote.q.totalPiastres : undefined} />}
-              {draft?.status === "completed" && draft.operation === "buy" && <HmBoughtPieces tr={tr} draft={draft} />}
+              {draft?.status === "completed" && draft.operation === "buy" && <HmBoughtPieces tr={tr} draft={draft} me={me} />}
             </>
           )}
         </div>
@@ -890,8 +911,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
           : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent}>{L("العميل بعت الفلوس", "Customer sent the money")}</Button>)}
         {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void complete()}>
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
-        {canConfirm && <Button variant={!dirty ? "primary" : "soft"} id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
-          if (dirty) { setGeneral(L("احفظ التعديلات الأول وبعدين أكّد.", "Save the changes first, then confirm.")); revealFirstError(); return; }   // what is confirmed is what was saved
+        {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
           setCompleteMsg("");
           if (!ppOn) { void confirmation.run(draft!); return; }
           // a protected reservation is confirmed with the money that arrived (it must add up to what the accountant recorded)
@@ -901,7 +921,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         }}>{L("تأكيد الحجز", "Confirm the reservation")}</Button>}
         {canCompleteBuy && <Button variant={!dirty ? "primary" : "soft"} id="sd-complete-buy" pending={buyDone.completing} icon={<Icons.Check aria-hidden />} onClick={() => void buyDone.run()}>
           {buyDone.completing ? L("بنكمّل…", "Completing…") : L("كمّل الشراء", "Complete the purchase")}</Button>}
-        {!locked && <Button variant={completeReady ? "soft" : "primary"} id="sd-save" pending={saving} onClick={() => void save()}>{saveText}</Button>}
+        {!locked && buttons.save && <Button variant={completeReady ? "soft" : "primary"} id="sd-save" pending={saving} onClick={() => void save()}>{saveText}</Button>}
       </ActionBar>
     </div>
   );

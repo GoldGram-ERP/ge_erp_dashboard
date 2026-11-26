@@ -17,7 +17,10 @@ import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { code6 } from "@/lib/code6";
 import { useMe } from "@/lib/session";
 import type { Tr } from "@/lib/t";
-import { canConfirmReservation, discountCell, paymentMethodsOf } from "./sales-desk-rules";
+import { canConfirmReservation, discountCell, draftTag, paymentMethodsOf, type DraftTag } from "./sales-desk-rules";
+
+// every draft row shows its type (owner, 2026-11-26); the tones the list already used for buy, reservation and shipping
+const TAG_TONE = { buy: "amber", sale: "neutral", handover: "neutral", shipping: "lapis", reservation: "gold" } as const satisfies Record<DraftTag, string>;
 
 // «تأكيد الحجز» beside a reservation draft's row (owner, 2026-11-26): outside the row's button, so its click never opens the draft.
 function RowConfirm({ row, tr, cfgId }: { row: Row; tr: Tr; cfgId: string }) {
@@ -95,6 +98,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
   const ppLengths = useQuery<PpLengths>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, enabled: timed, queryFn: () => api("/price-protection/settings") }).data;
 
   const clear = () => { const s = initialViewState(view); setQText(""); set({ q: "", chip: s.chip, filters: s.filters, page: 1 }); };
+  const tagText = (t: DraftTag) => ({ buy: L("شراء", "Buy"), sale: L("بيع", "Sale"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") })[t];
   const status = (r: Row) => (r.status === "deleted" ? <Chip tone="carnelian">{L("محذوفة", "Deleted")}</Chip>
     : r.status === "completed" ? <Chip tone="malachite">{L("مكتملة", "Completed")}{r.customerPiecePurchaseNumber && <span dir="ltr">{code6(r.customerPiecePurchaseNumber)}</span>}</Chip>
     : r.status === "reserved" ? <Chip tone="malachite">{L("محجوزة", "Reserved")}{r.reservationNumber && <span dir="ltr">{code6(r.reservationNumber)}</span>}</Chip>
@@ -163,9 +167,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
                   : "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 [grid-template-areas:'n_c_t'_'n_m_s'] @min-[44rem]:grid-cols-[5.5rem_minmax(0,1fr)_7.5rem_7.5rem_5.5rem_5.5rem] @min-[44rem]:[grid-template-areas:'n_c_p_t_s_d']"}>
                 <span className="flex flex-col items-start gap-1 self-center [grid-area:n]">
                   <Chip><Ltr>{r.draftNumber}</Ltr></Chip>
-                  {r.operation === "buy" && <Chip tone="amber">{L("شراء", "Buy")}</Chip>}
-                  {r.invoiceType === "reservation" && <Chip tone="gold">{L("حجز", "Reservation")}</Chip>}
-                  {r.invoiceType === "shipping" && <Chip tone="lapis" data-type="shipping">{L("توصيل", "Shipping")}</Chip>}
+                  {(() => { const tag = draftTag(r); return <Chip tone={TAG_TONE[tag]} data-tag={tag}>{tagText(tag)}</Chip>; })()}
                 </span>
                 <span className="flex min-w-0 flex-col gap-1 [grid-area:c]">
                   <span className="truncate font-semibold" title={r.customerName ?? ""}>{r.customerName || "—"}</span>
