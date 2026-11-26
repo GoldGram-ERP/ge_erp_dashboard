@@ -5,13 +5,13 @@
 // The rules (diff, bulk, validation, payload, refusals) are in item-fees-rules.ts and tested there.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, DataTable, Input, Select, Seg, Status, Td, Tr, EmptyState, Skeleton, Ltr, ToastHost, toast, useConfirm, useTableSort } from "@/components/ui";
+import { ToastHost, toast, useConfirm, useTableSort } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, EmptyState, Group, Icons, Input, PageHeader, PillInput, Select, Segmented, Skeleton, Table, Td } from "@/components/hallmark";
 import { api, ApiFailure, keepsKey, newSaveKey } from "@/lib/api";
 import type { Option } from "@/lib/engine-types";
 import { milligramsText } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { useT } from "@/lib/t";
-import { FieldError } from "@/components/fields/FieldError";
 import { revealFirstError } from "@/lib/submit-guard";
 import { useAccess } from "./sales-access";
 import { typedHundredths } from "./item-math";
@@ -112,73 +112,98 @@ export default function Page() {
     } finally { setSaving(false); }
   }
 
-  if (me && !(me.userType === "admin" || me.userType === "super_admin") || (access.canOpen && me && !access.canOpen(["administration/settings"]))) return <div className="empty"><strong>{L("غير مسموح لك بفتح هذه الصفحة.", "You are not allowed to open this page.")}</strong></div>;
+  if (me && !(me.userType === "admin" || me.userType === "super_admin") || (access.canOpen && me && !access.canOpen(["administration/settings"]))) return <div className="hallmark"><EmptyState icon={<Icons.Lock aria-hidden />} title={L("مش معاك صلاحية للصفحة دي", "You are not allowed to open this page")} body={L("الأدمن بس يقدر يعدّل المصنعية والكاش باك.", "Only an Admin can edit workmanship and cashback.")} /></div>;
   const cellProblem = (id: string, f: Field) => problems.some((p) => p.id === id && p.field === f);
+  // Kit render (Hallmark): chips for the page state, compact filter pills, the bulk tool as one inset group, the grid as the kit table
+  // with a white well per fee, Save and Discard in the floating ActionBar with the change count. The logic above is unchanged.
+  const head = (k: string, label: string, num?: boolean) => {
+    const col = sorted.col(k, label, { num }), s = col.sort;
+    return s ? (
+      <button type="button" onClick={s.onSort} aria-sort={s.dir === "asc" ? "ascending" : s.dir === "desc" ? "descending" : "none"} className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 hover:bg-fill ${num ? "flex-row-reverse" : ""}`}>
+        {label}{s.dir === "asc" ? <Icons.ArrowUp aria-hidden className="size-3" /> : s.dir === "desc" ? <Icons.ArrowDown aria-hidden className="size-3" /> : <Icons.ArrowUpDown aria-hidden className="size-3 opacity-40" />}
+      </button>
+    ) : label;
+  };
+  const opts = (o: Option[]) => o.map(([value, label]) => ({ value: String(value), label: String(label) }));
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
 
   return (
-    <div className="st-page" id="fees-page">
-      <div className="head"><div><h1>{L("المصنعية والكاش باك", "Workmanship and cashback")}</h1><div className="sub">{L("عدّل المصنعية والكاش باك لكل جرام في أي صنف، ثم احفظ كل التعديلات دفعة واحدة.", "Edit the workmanship and cashback per gram of any item, then save all the changes at once.")}</div></div></div>
-      {(items.isPending || (items.data !== undefined && !fresh)) && <Skeleton rows={6} />}
-      {items.isError && <div className="note warn" role="alert">{c("couldNotLoad")}</div>}
+    <div className="hallmark mx-auto flex w-full max-w-[64rem] flex-col gap-4 pt-1" id="fees-page">
+      <PageHeader title={L("المصنعية والكاش باك", "Workmanship and cashback")} sub={L("عدّل المصنعية والكاش باك لكل جرام، وبعدين احفظ كل التعديلات مرة واحدة.", "Edit the workmanship and cashback per gram, then save every change at once.")} />
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {dirty && <Chip tone="amber">{L("فيه تعديلات مش محفوظة", "Unsaved changes")}</Chip>}
+        {offline && <Chip tone="carnelian" icon={<Icons.WifiOff aria-hidden />}>{L("مفيش إنترنت", "Offline")}</Chip>}
+      </div>
+      {(items.isPending || (items.data !== undefined && !fresh)) && <Skeleton lines={6} />}
+      {items.isError && (
+        <div role="alert"><Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} action={<Button size="sm" variant="soft" onClick={() => void items.refetch()}>{L("حاول تاني", "Try again")}</Button>}>{c("couldNotLoad")}</Banner></div>
+      )}
       {items.data && fresh && (
         <>
-          <div className="filters" id="fees-filters">
-            <div className="field"><label htmlFor="fee-q">{c("search")}</label><Input id="fee-q" type="search" autoComplete="off" placeholder={m("searchPlaceholder")} value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} /></div>
-            <div className="field"><label htmlFor="fee-category-btn">{m("cols.categoryName")}</label><Select id="fee-category" name="category" value={filters.categoryId} onChange={(v) => setFilters({ ...filters, categoryId: v })} options={categories} placeholder={c("report.all")} /></div>
-            <div className="field"><label htmlFor="fee-karat-btn">{m("cols.karat")}</label><Select id="fee-karat" name="karat" value={filters.karat} onChange={(v) => setFilters({ ...filters, karat: v })} options={karats} placeholder={c("report.all")} searchable={false} /></div>
+          <div className="flex flex-wrap items-center gap-2" id="fees-filters">
+            <span id="fee-q-wrap"><PillInput search width="16rem" value={filters.q} onChange={(v) => setFilters({ ...filters, q: v })} ariaLabel={c("search")} placeholder={m("searchPlaceholder")} /></span>
+            <Select id="fee-category" prefix={m("cols.categoryName")} value={filters.categoryId} onChange={(v) => setFilters({ ...filters, categoryId: v })} options={[{ value: "", label: c("report.all") }, ...opts(categories)]} placeholder={c("report.all")} />
+            <Select id="fee-karat" prefix={m("cols.karat")} value={filters.karat} onChange={(v) => setFilters({ ...filters, karat: v })} options={[{ value: "", label: c("report.all") }, ...opts(karats)]} placeholder={c("report.all")} />
+            {(filters.q || filters.categoryId || filters.karat) && <Button size="sm" variant="soft" icon={<Icons.X aria-hidden />} onClick={() => setFilters({ q: "", categoryId: "", karat: "" })}>{L("امسح الفلتر", "Clear filters")}</Button>}
           </div>
-          <div className="filters" id="fees-bulk">
-            <div className="field"><label id="fee-bulk-field-label">{L("القيمة المراد ضبطها", "Value to set")}</label>
-              <Seg label={L("القيمة المراد ضبطها", "Value to set")} value={bulkField} onChange={setBulkField} items={[{ id: "workmanship", label: m("workmanship"), attrs: { "data-f": "workmanship" } }, { id: "cashback", label: m("cashback"), attrs: { "data-f": "cashback" } }]} /></div>
-            <div className="field"><label htmlFor="fee-bulk-value">{L("القيمة لكل جرام (ج.م)", "Value per gram (EGP)")}</label>
-              <Input id="fee-bulk-value" kind="money" dir="ltr" inputMode="decimal" autoComplete="off" placeholder="0.00" aria-invalid={bulkValue !== "" && typedHundredths(bulkValue) === undefined} value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} />
-              {bulkValue !== "" && typedHundredths(bulkValue) === undefined && <FieldError>{m("commissionInvalid")}</FieldError>}</div>
-            <Button id="fee-bulk-apply" disabled={!bulkOk} onClick={() => setEdits(applyBulk(edits, shownRows, bulkField, bulkValue))}>{L(`تطبيق على الصفوف المصفّاة (${shownRows.length})`, `Apply to filtered rows (${shownRows.length})`)}</Button>
-          </div>
+          <Group title={L("قيمة واحدة لكل الصفوف اللي ظاهرة", "One value for every shown row")}>
+            <div className="flex flex-wrap items-center gap-2 p-3" id="fees-bulk">
+              <Segmented size="sm" label={L("القيمة المراد ضبطها", "Value to set")} value={bulkField} onChange={setBulkField} options={[{ value: "workmanship", label: m("workmanship") }, { value: "cashback", label: m("cashback") }]} />
+              <span id="fee-bulk-value-wrap"><PillInput width="10rem" dir="ltr" inputMode="decimal" unit={L("ج.م/جم", "EGP/g")} placeholder="0.00" ariaLabel={L("القيمة لكل جرام (ج.م)", "Value per gram (EGP)")} invalid={bulkValue !== "" && typedHundredths(bulkValue) === undefined} value={bulkValue} onChange={setBulkValue} /></span>
+              <Button id="fee-bulk-apply" size="md" variant="soft" disabled={!bulkOk} onClick={() => setEdits(applyBulk(edits, shownRows, bulkField, bulkValue))}>{L(`طبّق على الصفوف الظاهرة (${shownRows.length})`, `Apply to shown rows (${shownRows.length})`)}</Button>
+              {bulkValue !== "" && typedHundredths(bulkValue) === undefined && <span className="meta font-medium text-danger" role="alert">{m("commissionInvalid")}</span>}
+            </div>
+          </Group>
           {problems.length > 0 && (
-            <div className="note warn" id="fee-errors" role="alert" data-field-error><strong>{L("لم يُحفظ شيء. صحّح الأصناف التالية ثم احفظ مرة أخرى:", "Nothing was saved. Fix these items and save again:")}</strong>
-              <ul>{problems.map((p, i) => <li key={i}><bdi dir="auto">{p.itemName}</bdi>{p.field ? ` (${word(p.field)})` : ""}: {why(p.message)}</li>)}</ul></div>
+            <div id="fee-errors" role="alert" data-field-error>
+              <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />}>
+                <strong>{L("متحفظش حاجة. صلّح الأصناف دي واحفظ تاني:", "Nothing was saved. Fix these items and save again:")}</strong>
+                <ul className="mt-1 list-disc ps-5">{problems.map((p, i) => <li key={i}><bdi dir="auto">{p.itemName}</bdi>{p.field ? ` (${word(p.field)})` : ""}: {why(p.message)}</li>)}</ul>
+              </Banner>
+            </div>
           )}
           {rows.length === 0
-            ? <EmptyState title={L("لا توجد أصناف نشطة مكتملة", "No active, complete items")} text={L("أكمل الوزن والمصنعية في صفحة الأصناف أولاً.", "Complete the weight and fees on the Items screen first.")} />
+            ? <EmptyState icon={<Icons.PackageOpen aria-hidden />} title={L("مفيش أصناف نشطة كاملة", "No active, complete items")} body={L("كمّل الوزن والمصنعية في شاشة الأصناف الأول.", "Complete the weight and fees on the Items screen first.")} />
             : shownRows.length === 0
-              ? <EmptyState title={L("لا توجد أصناف مطابقة", "No matching items")} text={L("غيّر البحث أو المرشحات.", "Change the search or the filters.")} />
+              ? <EmptyState icon={<Icons.SearchX aria-hidden />} title={L("مفيش أصناف بالفلتر ده", "No items match these filters")} body={L("غيّر البحث أو امسح الفلتر.", "Change the search or clear the filters.")}
+                  action={<Button size="sm" variant="soft" onClick={() => setFilters({ q: "", categoryId: "", karat: "" })}>{L("امسح الفلتر", "Clear filters")}</Button>} />
               : (
-                <DataTable tableId="fees-table" bodyId="fees-body" head={[sorted.col("item", m("cols.itemName")), sorted.col("category", m("cols.categoryName")), sorted.col("karat", m("cols.karat")), sorted.col("weight", m("weightG"), { num: true }), sorted.col("workmanship", m("workmanshipValue"), { num: true }), sorted.col("cashback", m("cashbackValue"), { num: true })]}>
+                <div id="fees-table">
+                <Table head={[head("item", m("cols.itemName")), head("category", m("cols.categoryName")), head("karat", m("cols.karat")), head("weight", m("weightG"), true), head("workmanship", m("workmanshipValue"), true), head("cashback", m("cashbackValue"), true)]}>
                   {sorted.rows.map((r) => {
                     const rs = rowState(r, edits);
                     const cell = (f: Field) => {
                       const st = cellState(r, edits, f), bad = st === "invalid" || cellProblem(r.id, f);
                       return (
-                        <Td num data-state={st} data-f={f}>
-                          <div className="field" data-k={`${r.id}.${f}`} data-err={bad ? "" : undefined}>
-                            <Input id={`fee-${f === "workmanship" ? "w" : "c"}-${r.id}`} kind="money" dir="ltr" inputMode="decimal" autoComplete="off" aria-label={`${word(f)}: ${r.itemName}`} aria-invalid={bad}
-                              value={shown(r, edits, f)} onChange={(e) => setEdits(setEdit(edits, r, f, e.target.value))} />
-                            {st === "changed" && <div className="help"><Status tone="warn">{L("كانت", "was")} <Ltr>{r[f]}</Ltr></Status></div>}
-                            {st === "invalid" && <FieldError>{L("٠ أو أكثر، بخانتين عشريتين", "0 or more, 2 decimals")}</FieldError>}
+                        <Td className="text-end">
+                          <div className="inline-flex flex-col items-end gap-1" data-state={st} data-f={f} data-k={`${r.id}.${f}`} data-err={bad ? "" : undefined}>
+                            <Input id={`fee-${f === "workmanship" ? "w" : "c"}-${r.id}`} dir="ltr" inputMode="decimal" autoComplete="off" aria-label={`${word(f)}: ${r.itemName}`} aria-invalid={bad}
+                              className="!h-8 !w-24 text-end tabular-nums" value={shown(r, edits, f)} onChange={(e) => setEdits(setEdit(edits, r, f, e.target.value))} />
+                            {st === "changed" && <Chip tone="amber">{L("كانت", "was")} <span dir="ltr" className="tabular-nums">{r[f]}</span></Chip>}
+                            {st === "invalid" && <span className="meta font-medium text-danger" role="alert">{L("٠ أو أكتر، برقمين عشريين", "0 or more, 2 decimals")}</span>}
                           </div>
                         </Td>
                       );
                     };
                     return (
-                      <Tr key={r.id} className={rs === "same" ? "" : "row"} aria-selected={rs === "changed"} data-row={r.id} data-state={rs}>
-                        <Td><bdi dir="auto">{r.itemName}</bdi></Td>
-                        <Td><bdi dir="auto">{r.categoryName}</bdi></Td>
-                        <Td dir="ltr">{r.karat}</Td>
-                        <Td num dir="ltr">{milligramsText(r.weight)}</Td>
+                      <tr key={r.id} aria-selected={rs === "changed"} data-row={r.id} data-state={rs} className={rs === "same" ? "" : "bg-fill"}>
+                        <Td><bdi dir="auto" className="font-medium">{r.itemName}</bdi></Td>
+                        <Td><bdi dir="auto" className="text-secondary">{r.categoryName}</bdi></Td>
+                        <Td><Chip><span dir="ltr">{r.karat}</span></Chip></Td>
+                        <Td className="text-end"><span dir="ltr" className="tabular-nums">{milligramsText(r.weight)}</span></Td>
                         {cell("workmanship")}
                         {cell("cashback")}
-                      </Tr>
+                      </tr>
                     );
                   })}
-                </DataTable>
+                </Table>
+                </div>
               )}
-          {saveErr && <FieldError id="fee-save-err">{saveErr}</FieldError>}
-          <div className="formbar">
-            <Button variant="primary" id="fee-save" disabled={saving} onClick={() => void save()}>{saving ? c("saving") : c("saveChanges")}</Button>
-            <Button id="fee-discard" disabled={saving || !dirty} onClick={() => setEdits({})}>{L("تراجع عن التعديلات", "Discard changes")}</Button>
-            <span className="mute" id="fee-count" role="status">{changes.length > 0 || invalid > 0 ? `${countText(changes.length)}${invalid ? ` · ${L(`${invalid} خطأ`, `${invalid} to fix`)}` : ""}` : ""}</span>
-          </div>
+          {saveErr && <div id="fee-save-err" role="alert" data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{saveErr}</Banner></div>}
+          <ActionBar label={L("الحفظ", "Save")} summary={<span className="meta" id="fee-count" role="status">{changes.length > 0 || invalid > 0 ? `${countText(changes.length)}${invalid ? ` · ${L(`${invalid} غلط`, `${invalid} to fix`)}` : ""}` : L("مفيش تعديلات", "No changes")}</span>}>
+            <Button id="fee-discard" variant="soft" disabled={saving || !dirty} onClick={() => setEdits({})}>{L("ارجع عن التعديلات", "Discard changes")}</Button>
+            <Button variant="primary" id="fee-save" pending={saving} disabled={saving || offline} aria-busy={saving || undefined} icon={<Icons.Check aria-hidden />} onClick={() => void save()}>{saving ? c("saving") : c("saveChanges")}</Button>
+          </ActionBar>
         </>
       )}
       {dialog}
