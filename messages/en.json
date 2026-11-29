@@ -797,6 +797,8 @@
   }
  },
  "errors": {
+  "importInvalid": "Some rows in the file need fixing.",
+  "inactive": "This item is switched off.",
   "requestDecided": "Not done: the request has changed. Open it again.",
   "priceRequestNotFound": "This request does not exist.",
   "orderCancelled": "Not done: this customer order is cancelled.",

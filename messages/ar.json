@@ -797,6 +797,8 @@
   }
  },
  "errors": {
+  "importInvalid": "فيه صفوف في الملف محتاجة تتصلح.",
+  "inactive": "الصنف ده متوقف.",
   "requestDecided": "لم يتم: حالة الطلب اتغيرت. افتحه من جديد.",
   "priceRequestNotFound": "الطلب ده مش موجود.",
   "orderCancelled": "لم يتم: طلب العميل ملغي.",

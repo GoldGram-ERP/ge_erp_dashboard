@@ -4,7 +4,7 @@
   "changes": [
    {
     "kind": "better",
-    "en": "Sales invoice: the \"Delivery\" invoice type is now called \"تسليم\" in Arabic.",
+    "en": "Sales invoice: the \"Delivery\" invoice type is now called \"Handover\".",
     "ar": "فاتورة المبيعات: نوع الفاتورة \"توصيل\" بقى اسمه \"تسليم\".",
     "route": "/sales/invoices"
    },
