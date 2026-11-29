@@ -966,7 +966,8 @@
   "deliveryChargeNotFound": "سعر التوصيل هذا غير موجود.",
   "governorateAlreadyPriced": "لهذه المحافظة سعر توصيل بالفعل. عدّله بدلاً من إضافتها من جديد.",
   "returnedPieceMismatch": "لم يتم الحفظ: القطعة ليست من صنف وعيار سطر المسودة.",
-  "returnedPieceOtherBranch": "لم يتم الحفظ: القطعة مباعة من فرع آخر."
+  "returnedPieceOtherBranch": "لم يتم الحفظ: القطعة مباعة من فرع آخر.",
+  "orderHandled": "لم يتم: طلب العميل اتعلّم عليه حضر أو لم يحضر، فمينفعش يتعدّل."
  },
  "expenses": {
   "expenseTypes": {

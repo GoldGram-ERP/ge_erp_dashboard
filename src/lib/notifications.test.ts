@@ -40,7 +40,7 @@ describe("notificationText", () => {
     expect(notificationText(en, of("outcome", { outcome: "customer_order" }))).toBe("“Customer order” chosen on request 000007 from Mona by Ali");
     expect(notificationText(en, of("expired", { actorName: "" }))).toBe("Cancelled by itself, the time ran out: request 000007 from Mona");
     expect(notificationText(ar, of("order-cancelled"))).toBe("تم إلغاء طلب العميل المرتبط بالطلب رقم 000007 من Mona (بواسطة Ali)");
-    const actions = ["preliminary", "accepted", "rejected", "outcome", "sub-request", "sub-accepted", "sub-rejected", "cancelled", "expired", "order-cancelled", "note"];
+    const actions = ["preliminary", "accepted", "rejected", "outcome", "sub-request", "sub-accepted", "sub-rejected", "cancelled", "expired", "order-cancelled", "order-edited", "note"];
     expect(new Set(actions.map((a) => notificationText(en, of(a)))).size).toBe(actions.length);
   });
   it("a kind this screen does not know still says something", () => {

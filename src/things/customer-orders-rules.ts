@@ -39,7 +39,7 @@ export type OrderPayload = { customerName: string; customerPhone: string; lines:
 
 /** The form as typed -> the errors by field (`customerName`, `customerPhone`, `line<N>Item`, `line<N>Quantity`, `lines`), or the payload to send. The phone and name rules are
  *  the shared ones of every sales form (customerRules), so a change of the phone rule reaches this page too. An item once, the undefined item once. */
-export function readOrderForm(tr: Tr, form: { customerName: string; customerPhone: string; lines: readonly OrderLineForm[] }): { errors: Record<string, string>; payload?: OrderPayload } {
+export function readOrderForm(tr: Tr, form: { customerName: string; customerPhone: string; lines: readonly OrderLineForm[] }, options: { itemsRequired?: boolean } = {}): { errors: Record<string, string>; payload?: OrderPayload } {
   const { L } = tr;
   const rules = customerRules(tr);
   const errors: Record<string, string> = {};
@@ -55,6 +55,8 @@ export function readOrderForm(tr: Tr, form: { customerName: string; customerPhon
     if (quantityOf(line.quantity) === undefined) errors[`line${i}Quantity`] = L(`العدد من 1 إلى ${ORDER_QUANTITY_MAX}.`, `The count is 1 to ${ORDER_QUANTITY_MAX}.`);
     if (seen.has(line.itemId)) errors[`line${i}Item`] = line.itemId === "" ? L("الصنف غير المحدد يُضاف مرة واحدة فقط.", "The undefined item can be added once.") : L("هذا الصنف مضاف بالفعل.", "This item is already added.");
     seen.add(line.itemId);
+    // An order made from a price request names every item (it goes back to the request when edited).
+    if (options.itemsRequired && line.itemId === "") errors[`line${i}Item`] = L("اختر الصنف.", "Pick the item.");
   });
   if (Object.keys(errors).length > 0) return { errors };
   return { errors, payload: { customerName: name, customerPhone: phone, lines: form.lines.map((l) => ({ itemId: l.itemId === "" ? null : l.itemId, quantity: quantityOf(l.quantity) as number })) } };

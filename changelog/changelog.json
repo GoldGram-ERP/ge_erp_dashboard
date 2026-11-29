@@ -259,6 +259,18 @@
     "en": "Returned pieces: Find now works with an empty box and lists every piece. The first tab is named Returns from our sales.",
     "ar": "القطع المرتجعة: البحث بقى شغال والخانة فاضية وبيعرض كل القطع. وأول تبويب بقى اسمه المرتجعات من مبيعاتنا.",
     "route": "/sales/returns"
+   },
+   {
+    "kind": "better",
+    "en": "A return now shows the customer: name, phone, national ID and the sales invoice number.",
+    "ar": "المرتجع بقى بيعرض بيانات العميل: الاسم والتليفون والرقم القومي ورقم فاتورة البيع.",
+    "route": "/sales/returns"
+   },
+   {
+    "kind": "better",
+    "en": "Customer orders: only the person who made an order can edit it, before it is marked. Saving a change sends it back to its approval request, pending again.",
+    "ar": "طلبات العملاء: اللي عمل الطلب بس يقدر يعدله قبل ما يتعلّم عليه. ولو حفظ تعديل بيرجع طلب الموافقة لقيد الانتظار.",
+    "route": "/sales/customer-orders"
    }
   ]
  },

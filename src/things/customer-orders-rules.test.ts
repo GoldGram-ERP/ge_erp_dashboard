@@ -81,6 +81,12 @@ describe("the list", () => {
     expect(namedLines(lines, "Undefined")).toEqual([{ name: "Gold bar", quantity: 2 }, { name: "Undefined", quantity: 1 }]);
     expect(namedLines(undefined, "Undefined")).toEqual([]);
   });
+  it("an order made from a price request needs every item", () => {
+    const form = { ...ok, lines: [{ itemId: "", quantity: "1" }] };
+    expect(readOrderForm(tr, form).payload).toBeTruthy();
+    expect(Object.keys(readOrderForm(tr, form, { itemsRequired: true }).errors)).toEqual(["line0Item"]);
+    expect(readOrderForm(tr, ok, { itemsRequired: true }).payload).toBeTruthy();
+  });
   it("the tabs send nothing for all, and present or absent otherwise", () => {
     expect(attendanceQuery("all")).toEqual({});
     expect(attendanceQuery("present")).toEqual({ attendance: "present" });

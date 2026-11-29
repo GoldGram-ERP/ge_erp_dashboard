@@ -144,7 +144,8 @@ export const buildConfig = (tr: Tr, everyOrder: boolean): ThingConfig => {
         },
       ],
       edit: "edit",
-      editWhen: (r) => r.status !== "cancelled",
+      // Only the person who made it, before it is marked (the backend says so).
+      editWhen: (r) => Boolean(r.canEdit),
       // Delete marks the order (who and when); the button shows only to someone who may delete (the action delete-records, an Admin and the Super admin always).
       remove: {
         when: (r) => !r.deletedAt,

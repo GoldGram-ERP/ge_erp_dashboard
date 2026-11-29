@@ -62,6 +62,7 @@ function updatedText(L: L, num: string, v: Record<string, unknown>): string {
     case "cancelled": return L(`تم إلغاء ${ar}${byAr}`, `Cancelled: ${en}${byEn}`);
     case "expired": return L(`تم إلغاء ${ar} تلقائيًا لانتهاء المهلة`, `Cancelled by itself, the time ran out: ${en}`);
     case "order-cancelled": return L(`تم إلغاء طلب العميل المرتبط ب${ar}${byAr}`, `Customer order cancelled for ${en}${byEn}`);
+    case "order-edited": return L(`تم تعديل طلب العميل، ورجع ${ar} لقيد الانتظار${byAr}`, `The customer order was edited${byEn}: pending again, ${en}`);
     case "note": return L(`ملاحظة جديدة على ${ar}${byAr}`, `New note on ${en}${byEn}`);
     default: return L(`تحديث على ${ar}`, `Update on ${en}`);
   }

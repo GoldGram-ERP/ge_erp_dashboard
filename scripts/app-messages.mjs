@@ -146,6 +146,7 @@ Object.assign(APP, {
   "errors.orderHasNoRequest": ["الطلب ده مش معمول من طلب موافقة، فمينفعش يتلغي من هنا.","This order was not made from an approval request, so it cannot be cancelled here."],
   "gold-sales.returns.listTitle": ["المرتجعات من مبيعاتنا","Returns from our sales"],
   "gold-sales.salesDesk.buyc.oursHelp": ["اكتب كود القطعة القديم، فتدخل المخزون به كمرتجع بيع بنفس سعر المسودة.","Enter the piece's old code: it comes back into stock under it, as a sales return at the draft's price."],
+  "errors.orderHandled": ["لم يتم: طلب العميل اتعلّم عليه حضر أو لم يحضر، فمينفعش يتعدّل.","Not done: the order was marked came or did not come, so it cannot be edited."],
   "errors.merchantNotFound": ["التاجر ده مش موجود.", "This merchant does not exist."],
   "errors.merchantNameTaken": ["في تاجر بنفس الاسم.", "A merchant with this name already exists."],
   "errors.merchantInUse": ["ماتحذفش: على التاجر ده حركات. خليه غير نشط بدل كده.", "Not deleted: this merchant has documents. Set him inactive instead."],

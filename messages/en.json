@@ -966,7 +966,8 @@
   "deliveryChargeNotFound": "This delivery charge does not exist.",
   "governorateAlreadyPriced": "This governorate already has a delivery price. Edit it instead of adding it again.",
   "returnedPieceMismatch": "Not saved: the piece is not of the item and karat of its draft line.",
-  "returnedPieceOtherBranch": "Not saved: the piece was sold by another branch."
+  "returnedPieceOtherBranch": "Not saved: the piece was sold by another branch.",
+  "orderHandled": "Not done: the order was marked came or did not come, so it cannot be edited."
  },
  "expenses": {
   "expenseTypes": {

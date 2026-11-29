@@ -15,7 +15,8 @@ import { OUTCOMES, REQUEST_NOTE_MAX, outcomeText, readOutcomeForm, type OutcomeF
 
 export default function PriceRequestOutcomeForm({ row, close, reload, tr }: CustomFormProps) {
   const { t, L } = tr;
-  const [form, setForm] = useState<OutcomeForm>({ outcome: "", customerName: "", customerPhone: "", note: "" });
+  // The customer of an edited order that came back to this request is already filled in.
+  const [form, setForm] = useState<OutcomeForm>({ outcome: "", customerName: String(row?.orderCustomerName ?? ""), customerPhone: String(row?.orderCustomerPhone ?? ""), note: "" });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState("");
   const [saving, setSaving] = useState(false);

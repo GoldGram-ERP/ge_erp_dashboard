@@ -22,6 +22,7 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
   const { data: me } = useMe();
   const isUser = me?.userType === "user";
   const edit = row?.id ? row : null;                       // a saved order: the form starts with its values
+  const fromRequest = Boolean(edit?.priceRequestId);       // made from a price request: a change sends it back there (owner, 2026-11-29)
   const mayPickDate = seesEveryOrder(me);                  // an Admin, the Super admin and a desk-wide role may name an earlier day; anyone else records it for today
 
   const [branches, setBranches] = useState<Row[]>([]);
@@ -55,7 +56,7 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
 
   async function submit() {
     if (saving) return;
-    const r = readOrderForm(tr, { customerName, customerPhone, lines });
+    const r = readOrderForm(tr, { customerName, customerPhone, lines }, { itemsRequired: fromRequest });
     const e = { ...r.errors };
     if (!edit && !isUser && !branchId) e.branchId = L("اختر الفرع.", "Pick the branch.");
     setErrs(e);
@@ -69,7 +70,9 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
     try {
       const saved = await api(edit ? `/customer-orders/${edit.id}` : "/customer-orders", { method: edit ? "PUT" : "POST", body, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
-      toast(L(`تم حفظ الطلب رقم ${code6(saved.orderNumber)}`, `Order ${code6(saved.orderNumber)} saved`));
+      toast(saved.returnedRequestNumber
+        ? L(`رجع الطلب رقم ${code6(saved.returnedRequestNumber)} لقيد الانتظار عند المحاسب`, `Request ${code6(saved.returnedRequestNumber)} is pending with the accountant again`)
+        : L(`تم حفظ الطلب رقم ${code6(saved.orderNumber)}`, `Order ${code6(saved.orderNumber)} saved`));
       reload();
     } catch (error) { setSaving(false); refusal(error); }
   }
@@ -92,6 +95,7 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
   return (
     <form id="co" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); void submit(); }}>
       <div id="banners">{general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}</div>
+      {fromRequest && <div className="note warn" id="co-returns">{L(`أي تعديل هتحفظه هيشيل طلب العميل ده، ويرجّع طلب الموافقة رقم ${code6(edit?.priceRequestNumber)} لقيد الانتظار عند المحاسب.`, `Saving a change removes this customer order and makes approval request ${code6(edit?.priceRequestNumber)} pending with the accountant again.`)}</div>}
       <div className="card"><h3>{edit ? `${t("common", "edit")} · ${code6(edit.orderNumber)}` : L("طلب عميل جديد", "New customer order")}</h3>
         <div className="help">{L("سجّل العميل اللي اتصل وقال إنه جاي يشتري، وإيه اللي ناوي يشتريه (أو صنف غير محدد لو لسه مش عارف).", "Record the customer who phoned to say they are coming, and what they plan to buy (or an undefined item if they do not know yet).")}</div>
         <div className="formgrid">
@@ -114,13 +118,13 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
       </div>
 
       <div className="card" id="sec-items"><h3>{L("اللي ناوي يشتريه", "What they will buy")}</h3>
-        <div className="help">{L("اختر الصنف والعدد، أو اترك الصنف فاضي لو العميل لسه مش عارف.", "Pick the item and the count, or leave the item empty when the customer does not know yet.")}</div>
+        <div className="help">{fromRequest ? L("اختر الصنف والعدد.", "Pick the item and the count.") : L("اختر الصنف والعدد، أو اترك الصنف فاضي لو العميل لسه مش عارف.", "Pick the item and the count, or leave the item empty when the customer does not know yet.")}</div>
         <div className="field" data-k="lines">
           {lines.map((l, i) => (
             <div className="formgrid co-line" data-line={i} key={i}>
               <div className="field" data-k={`line${i}Item`} data-err={errs[`line${i}Item`] ? "" : undefined}><label htmlFor={`it${i}`}>{L(`الصنف ${i + 1}`, `Item ${i + 1}`)}</label>
-                <ItemPicker id={`it${i}`} name={`it${i}`} items={items} value={l.itemId} placeholder={undefinedLabel} onChange={(v) => setLine(i, { itemId: v })} />
-                {l.itemId !== "" && <Button size="sm" variant="plain" data-undefined={i} onClick={() => setLine(i, { itemId: "" })}>{L("صنف غير محدد", "Make it undefined")}</Button>}{err(`line${i}Item`)}</div>
+                <ItemPicker id={`it${i}`} name={`it${i}`} items={items} value={l.itemId} placeholder={fromRequest ? L("اختر", "Choose") : undefinedLabel} onChange={(v) => setLine(i, { itemId: v })} />
+                {!fromRequest && l.itemId !== "" && <Button size="sm" variant="plain" data-undefined={i} onClick={() => setLine(i, { itemId: "" })}>{L("صنف غير محدد", "Make it undefined")}</Button>}{err(`line${i}Item`)}</div>
               <div className="field" data-k={`line${i}Quantity`} data-err={errs[`line${i}Quantity`] ? "" : undefined}><label htmlFor={`iq${i}`}>{L("العدد", "Count")} *</label>
                 <Input id={`iq${i}`} data-q={i} dir="ltr" inputMode="numeric" maxLength={3} autoComplete="off" value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} />{err(`line${i}Quantity`)}</div>
               {lines.length > 1 && <div className="co-rm"><Button size="sm" danger data-rmline={i} aria-label={L(`حذف الصنف ${i + 1}`, `Remove item ${i + 1}`)} onClick={() => { touch(); setErrs({}); setLines((ls) => ls.filter((_, j) => j !== i)); }}>{L("حذف", "Remove")}</Button></div>}
