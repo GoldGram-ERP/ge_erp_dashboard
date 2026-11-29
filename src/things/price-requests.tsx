@@ -12,6 +12,7 @@ import type { Tr } from "@/lib/t";
 import { Kv, Ltr, Section, ThingPage } from "@/components/engine";
 import { Status } from "@/components/ui";
 import { ItemQuantities, ItemQuantity } from "@/components/fields/ItemQuantity";
+import { NoteBubble } from "@/components/fields/NoteBubble";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
 import {
@@ -132,9 +133,15 @@ export const buildRequestsConfig = (tr: Tr, decider: boolean): ThingConfig => {
                       <li key={s.id} data-sub={s.round}>
                         <div className="co-note-head"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Status tone={requestStatusTone(status)}>{requestStatusText(L, status)}</Status></div>
                         {itemList(Array.isArray(s.lines) ? s.lines : [])}
-                        <small dir="ltr">{dateTimeText(s.createdAt)}</small>
-                        {s.decidedByName ? <p>{L("القرار", "Decision")}: {s.decidedByName} · <Ltr>{dateTimeText(s.decidedAt)}</Ltr></p> : null}
-                        {s.decisionNote ? <p>{s.decisionNote}</p> : null}
+                        {/* the sender's note, then the answer to this attempt with its note */}
+                        {s.note
+                          ? <NoteBubble from="owner" title={L("صاحب الطلب", "Sender")} author={String(full.requesterName ?? "")} at={dateTimeText(s.createdAt)}>{String(s.note)}</NoteBubble>
+                          : <small dir="ltr">{dateTimeText(s.createdAt)}</small>}
+                        {s.decidedByName ? (
+                          <NoteBubble from="staff" tone={s.status === "rejected" ? "bad" : "good"} title={s.status === "rejected" ? L("رفض", "Rejected by") : L("قبول", "Accepted by")} author={String(s.decidedByName)} at={dateTimeText(s.decidedAt)}>
+                            {s.decisionNote ? String(s.decisionNote) : L("من غير ملاحظة", "No note")}
+                          </NoteBubble>
+                        ) : null}
                       </li>
                     );
                   })}
