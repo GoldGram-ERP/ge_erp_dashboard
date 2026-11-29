@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, BUSINESS_ROLES, DESK_WIDE_ROLES, hasAction, isDeskWideRole } from "./actions";
+import { ACTIONS, BUSINESS_ROLES, DESK_WIDE_ROLES, hasAction, isDeskWideRole, businessRoleOf } from "./actions";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 
@@ -57,5 +57,14 @@ describe("business roles", () => {
     expect((ar as any).administration.users.roles.branch_sales_manager).toBe("مدير مبيعات فرع");
     expect((en as any).administration.users.roles.call_center_admin).toBe("Contact center admin");
     expect((en as any).administration.users.roles.branch_sales_manager).toBe("Branch sales manager");
+  });
+});
+
+describe("the role named beside the user type", () => {
+  it("a plain user with a known role", () => {
+    for (const role of ["accountant", "call_center", "branch_sales_manager"]) expect(businessRoleOf({ userType: "user", businessRole: role }), role).toBe(role);
+  });
+  it("none for a user without one, an unknown one, an Admin or the Super admin", () => {
+    for (const me of [{ userType: "user", businessRole: null }, { userType: "user", businessRole: "cook" }, { userType: "admin", businessRole: "accountant" }, { userType: "super_admin" }, undefined]) expect(businessRoleOf(me), JSON.stringify(me)).toBeNull();
   });
 });

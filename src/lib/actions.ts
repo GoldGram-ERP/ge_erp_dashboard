@@ -7,5 +7,9 @@ export const BUSINESS_ROLES = ["accountant", "call_center", "branch_sales", "cal
 export const DESK_WIDE_ROLES = ["accountant", "call_center_admin", "branch_sales_manager"] as const;
 export const isDeskWideRole = (role: string | null | undefined): boolean => !!role && (DESK_WIDE_ROLES as readonly string[]).includes(role);
 
+/** The business role to name beside the user type: only a plain user has one, and only a role this screen knows has a name. */
+export const businessRoleOf = (me: { userType?: string; businessRole?: string | null } | null | undefined): (typeof BUSINESS_ROLES)[number] | null =>
+  me?.userType === "user" ? (BUSINESS_ROLES.find((role) => role === me.businessRole) ?? null) : null;
+
 export const hasAction = (me: { userType?: string; actions?: string[] } | null | undefined, key: string): boolean =>
   !!me && (me.userType === "admin" || me.userType === "super_admin" || (me.actions ?? []).includes(key));
