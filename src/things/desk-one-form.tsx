@@ -49,6 +49,19 @@ export function readCarried(search = typeof window === "undefined" ? "" : window
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
 type Scanned = { code: string; itemName: string; karat: string };
+/** Price protection: the payment is the money the accountant recorded, per method (cash as recorded, each bank method's amount to the
+ *  account on that method's row). `missing`: recorded methods with no row holding an account. Used by Confirm and Complete Buy. */
+export function recordedPay(rec: { method: string; amountPiastres: string | number }[], money: { method?: string; bankAccountId?: string | null }[]) {
+  const byMethod = new Map<string, number>();
+  for (const r of rec) byMethod.set(r.method, (byMethod.get(r.method) ?? 0) + Number(r.amountPiastres));
+  const cash = byMethod.get("cash") ?? 0, bankPayments: { bankAccountId: string; amount: number }[] = [], missing: string[] = [];
+  for (const [method, amount] of byMethod) {
+    if (method === "cash" || amount <= 0) continue;
+    const row = money.find((b) => b.method === method && b.bankAccountId);
+    if (row?.bankAccountId) bankPayments.push({ bankAccountId: row.bankAccountId, amount }); else missing.push(method);
+  }
+  return { pay: { ...(cash > 0 ? { cash } : {}), bankPayments }, missing };
+}
 
 export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps) {
   const { t, L } = tr;
@@ -352,7 +365,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     },
   });
   // a protected Buy pays out what the accountant recorded as paid (null: nothing recorded yet, the backend says so); an older one its total
-  const buyDone = useCompleteBuy(tr, { draft, cash, banks, dirty, due: pp.data?.stage ? (pp.data.settlement?.receivedPiastres ?? null) : undefined, onPayErrors: (p) => setErrs(payErrorTexts(tr, p)),
+  const buyRec = pp.data?.settlement && pp.data.received?.length ? recordedPay(pp.data.received, paidInto()) : null;
+  const buyDone = useCompleteBuy(tr, { draft, cash, banks, dirty, recorded: buyRec && !buyRec.missing.length ? buyRec.pay : undefined, due: pp.data?.stage ? (pp.data.settlement?.receivedPiastres ?? null) : undefined, onPayErrors: (p) => setErrs(payErrorTexts(tr, p)),
     done: (saved) => { fill(saved); reload(); }, stale: () => { if (draft) api(`/sales-drafts/${draft.id}`).then(fill).catch(() => {}); } });
 
   async function remove() {
@@ -937,8 +951,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
           setCompleteMsg("");
           if (!ppOn) { void confirmation.run(draft!); return; }
-          // a protected reservation is confirmed with the money that arrived (it must add up to what the accountant recorded)
-          const money = paidInto(), p = paymentErrors(cash, money);
+          // a protected reservation is confirmed with the money the accountant recorded (the planned rows were only the plan)
+          const money = paidInto(), rec = pp.data?.settlement ? pp.data.received ?? [] : [];
+          if (rec.length) {
+            const { pay, missing } = recordedPay(rec, money);
+            if (missing.length) { setCompleteMsg(L(`اختار الحساب اللي استلم ${missing.map((m) => d(`desk.pay.${m}`)).join(" و ")}`, `Choose the account that received ${missing.map((m) => d(`desk.pay.${m}`)).join(" and ")}`)); return; }
+            void confirmation.run(draft!, pay); return;
+          }
+          const p = paymentErrors(cash, money);
           if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
           void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) });
         }}>{L("تأكيد الحجز", "Confirm the reservation")}</Button>}

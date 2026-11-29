@@ -26,9 +26,10 @@ import { bankPaid, cashPaid, paymentErrors, sentBanks, type Bank } from "@/thing
 
 // `due`: what the payment must add up to; on a protected Buy the money the accountant recorded as paid out (null: nothing recorded yet, the
 // backend refuses), otherwise the draft's total.
-type Opts = { draft: Row | null; cash: string; banks: Bank[]; dirty: boolean; due?: number | null; onPayErrors: (p: Record<string, string>) => void; done: (saved: Row) => void; stale: () => void };
+// `recorded`: on a protected Buy, the payment as the accountant recorded it per method; it is sent instead of the form's planned rows.
+type Opts = { draft: Row | null; cash: string; banks: Bank[]; dirty: boolean; due?: number | null; recorded?: { cash?: number; bankPayments: { bankAccountId: string; amount: number }[] }; onPayErrors: (p: Record<string, string>) => void; done: (saved: Row) => void; stale: () => void };
 
-export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, due, onPayErrors, done, stale }: Opts) {
+export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, due, recorded, onPayErrors, done, stale }: Opts) {
   const { L } = tr;
   const [ask, dialog] = useConfirm();
   const [message, setMessage] = useState("");
@@ -92,10 +93,10 @@ export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, due, onPayEr
     }
     if (returned.length !== ours.length) { revealFirstError(); return; }
     if (new Set(returned.map((r) => r.pieceCode.toLowerCase())).size !== returned.length) { refuse(problemText("duplicate", "")); return; }
-    const invalid = paymentErrors(cash, banks);
+    const invalid = recorded ? {} : paymentErrors(cash, banks);
     onPayErrors(invalid);
     if (Object.keys(invalid).length) { revealFirstError(); return; }
-    const paid = cashPaid(cash) + bankPaid(banks);
+    const paid = recorded ? (recorded.cash ?? 0) + recorded.bankPayments.reduce((a, b) => a + b.amount, 0) : cashPaid(cash) + bankPaid(banks);
     const must = due === undefined ? total : due;
     if (must !== null && paid !== must) { refuse(mismatch(must, paid)); return; }
     const count = Number(draft.totals?.quantity ?? 0), old = returned.length, pay = piastresText(must ?? total);
@@ -105,7 +106,7 @@ export function useCompleteBuy(tr: Tr, { draft, cash, banks, dirty, due, onPayEr
     setCompleting(true);
     try {
       const saved = await api(`/sales-drafts/${draft.id}/complete-buy`, { method: "POST", saveKey: saveKey.current,
-        body: { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(banks), ...(returned.length ? { returnedPieces: returned.map((r) => ({ lineNumber: r.row.lineNumber, pieceCode: r.pieceCode })) } : {}) } });
+        body: { ...(recorded ?? { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(banks) }), ...(returned.length ? { returnedPieces: returned.map((r) => ({ lineNumber: r.row.lineNumber, pieceCode: r.pieceCode })) } : {}) } });
       saveKey.current = newSaveKey();
       void qc.invalidateQueries({ queryKey: ["next-number", "piece_code"] });   // the numbers are used: the preview moves on
       toast(saved.customerPiecePurchaseNumber
