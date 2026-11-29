@@ -3,14 +3,20 @@
 Written by `e2e/ship.mjs` and `e2e/fix.mjs` (data: `e2e/bugs.json`; add context in an entry's `note`). Commit both files: this
 is the shared list every person and AI session reads before working on a red test.
 
-**Open: 29** · passing again or fixed: 2 · updated Nov 29, 2026, 2:14 PM
+**Open: 26** · passing again or fixed: 5 · updated Nov 29, 2026, 2:36 PM
 
 | Status | File | Test | First seen | Red runs | Last fix changed |
 | --- | --- | --- | --- | --- | --- |
-| open | sales-ui.e2e.ts | sales invoice UI: cash payment, body captured, saved and listed (en) | Nov 29, 2026, 2:02 PM | 8 |  |
-| open | sales-ui.e2e.ts | sales invoice UI: cash payment, body captured, saved and listed (ar) | Nov 29, 2026, 2:02 PM | 7 |  |
-| open | sales-ui.e2e.ts | sales invoice UI: bank payment, body captured, saved and listed (en) | Nov 29, 2026, 2:02 PM | 7 |  |
-| open | sales-ui.e2e.ts | sales invoice UI: mixed payment, body captured, saved and listed (en) | Nov 29, 2026, 2:02 PM | 7 |  |
+| open | sales-gift-ui.e2e.ts | gift invoice UI: the switch asks for the recipient, and the body carries it (en) | Nov 29, 2026, 2:02 PM | 4 |  |
+| open | sales-gift-ui.e2e.ts | gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en) | Nov 29, 2026, 2:02 PM | 4 |  |
+| open | sales-gift-ui.e2e.ts | gift invoice UI: the switch asks for the recipient, and the body carries it (ar) | Nov 29, 2026, 2:02 PM | 4 |  |
+| open | sales-gift-ui.e2e.ts | gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (ar) | Nov 29, 2026, 2:02 PM | 4 |  |
+| open | sales-reservation-ui.e2e.ts | reservation UI: create paid in cash, then convert to a sales invoice | Nov 29, 2026, 2:02 PM | 4 |  |
+| open | sales-return-ui.e2e.ts | sales return UI: cash refund of a sold piece, body captured, saved | Nov 29, 2026, 2:02 PM | 4 |  |
+| open | sales-ui.e2e.ts | sales invoice UI: cash payment, body captured, saved and listed (en) | Nov 29, 2026, 2:02 PM | 14 |  |
+| passing again | sales-ui.e2e.ts | sales invoice UI: cash payment, body captured, saved and listed (ar) | Nov 29, 2026, 2:02 PM | 7 |  |
+| passing again | sales-ui.e2e.ts | sales invoice UI: bank payment, body captured, saved and listed (en) | Nov 29, 2026, 2:02 PM | 7 |  |
+| passing again | sales-ui.e2e.ts | sales invoice UI: mixed payment, body captured, saved and listed (en) | Nov 29, 2026, 2:02 PM | 7 |  |
 | open | sales-desk-draft-choices.e2e.ts | sales desk draft: silver is saved with the desk's choices and reopens exactly, totals as the quote (ar) | Nov 29, 2026, 2:02 PM | 2 |  |
 | open | sales-desk-draft-choices.e2e.ts | sales desk draft: buy is saved with the desk's choices and reopens exactly, totals as the quote (ar) | Nov 29, 2026, 2:02 PM | 2 |  |
 | open | sales-desk-draft-choices.e2e.ts | sales desk draft: discount10 is saved with the desk's choices and reopens exactly, totals as the quote (ar) | Nov 29, 2026, 2:02 PM | 2 |  |
@@ -30,31 +36,49 @@ is the shared list every person and AI session reads before working on a red tes
 | open | sales-desk-draft-choices.e2e.ts | sales desk draft: an older draft (no desk fields) opens as a gold sell paid in cash (en) | Nov 29, 2026, 2:02 PM | 2 |  |
 | open | sales-desk-draft-choices.e2e.ts | sales desk draft: refusals read in words, not codes (en) | Nov 29, 2026, 2:02 PM | 2 |  |
 | open | sales-desk-draft-choices.e2e.ts | sales desk draft api: the new refusals | Nov 29, 2026, 2:02 PM | 2 |  |
-| open | sales-gift-ui.e2e.ts | gift invoice UI: the switch asks for the recipient, and the body carries it (en) | Nov 29, 2026, 2:02 PM | 2 |  |
-| open | sales-gift-ui.e2e.ts | gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en) | Nov 29, 2026, 2:02 PM | 2 |  |
-| open | sales-gift-ui.e2e.ts | gift invoice UI: the switch asks for the recipient, and the body carries it (ar) | Nov 29, 2026, 2:02 PM | 2 |  |
-| open | sales-gift-ui.e2e.ts | gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (ar) | Nov 29, 2026, 2:02 PM | 2 |  |
-| open | sales-reservation-ui.e2e.ts | reservation UI: create paid in cash, then convert to a sales invoice | Nov 29, 2026, 2:02 PM | 2 |  |
-| open | sales-return-ui.e2e.ts | sales return UI: cash refund of a sold piece, body captured, saved | Nov 29, 2026, 2:02 PM | 2 |  |
 | passing again | smoke.e2e.ts | sign in as superadmin lands on Home, sidebar items, sign out (ar) | Nov 29, 2026, 1:59 PM | 2 |  |
 | passing again | smoke.e2e.ts | sign in as superadmin lands on Home, sidebar items, sign out (en) | Nov 29, 2026, 1:59 PM | 2 |  |
 
 ## Details
 
+### gift invoice UI: the switch asks for the recipient, and the body carries it (en)
+- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
+- **Last error:** locator matched no nodes within locator("#f-isGift")
+
+### gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en)
+- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
+- **Last error:** Cannot read properties of undefined (reading 'total')
+
+### gift invoice UI: the switch asks for the recipient, and the body carries it (ar)
+- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
+- **Last error:** locator matched no nodes within locator("#f-isGift")
+
+### gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (ar)
+- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
+- **Last error:** Cannot read properties of undefined (reading 'total')
+
+### reservation UI: create paid in cash, then convert to a sales invoice
+- **File:** `tests/sales-reservation-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
+- **Last error:** locator matched no nodes within locator("#ws #it0-btn")
+
+### sales return UI: cash refund of a sold piece, body captured, saved
+- **File:** `tests/sales-return-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
+- **Last error:** Cannot read properties of undefined (reading 'total')
+
 ### sales invoice UI: cash payment, body captured, saved and listed (en)
-- **File:** `tests/sales-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 8
+- **File:** `tests/sales-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 14
 - **Last error:** navigation failed: page.goto: Page crashed Call log: - navigating to "http://localhost:5201/en/sales/invoices?new=create", waiting until "load"
 
 ### sales invoice UI: cash payment, body captured, saved and listed (ar)
-- **File:** `tests/sales-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 7
+- **File:** `tests/sales-ui.e2e.ts` · **Status:** passing again (Nov 29, 2026, 2:36 PM, green run (tests /sales-(ui|gift|reservation|return)/, e2e)) · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 7
 - **Last error:** locator matched no nodes within locator("#ws [data-k=branchId] .sel-btn")
 
 ### sales invoice UI: bank payment, body captured, saved and listed (en)
-- **File:** `tests/sales-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 7
+- **File:** `tests/sales-ui.e2e.ts` · **Status:** passing again (Nov 29, 2026, 2:36 PM, green run (tests /sales-(ui|gift|reservation|return)/, e2e)) · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 7
 - **Last error:** locator matched no nodes within locator("#ws [data-k=branchId] .sel-btn")
 
 ### sales invoice UI: mixed payment, body captured, saved and listed (en)
-- **File:** `tests/sales-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 7
+- **File:** `tests/sales-ui.e2e.ts` · **Status:** passing again (Nov 29, 2026, 2:36 PM, green run (tests /sales-(ui|gift|reservation|return)/, e2e)) · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 7
 - **Last error:** locator matched no nodes within locator("#ws [data-k=branchId] .sel-btn")
 
 ### sales desk draft: silver is saved with the desk's choices and reopens exactly, totals as the quote (ar)
@@ -132,30 +156,6 @@ is the shared list every person and AI session reads before working on a red tes
 ### sales desk draft api: the new refusals
 - **File:** `tests/sales-desk-draft-choices.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
 - **Last error:** Cannot read properties of undefined (reading 'id')
-
-### gift invoice UI: the switch asks for the recipient, and the body carries it (en)
-- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
-- **Last error:** seed failed 400 {"message":"invalidFields","fields":[{"field":"brandId","message":"required"}]}
-
-### gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en)
-- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
-- **Last error:** seed failed 400 {"message":"invalidFields","fields":[{"field":"brandId","message":"required"}]}
-
-### gift invoice UI: the switch asks for the recipient, and the body carries it (ar)
-- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
-- **Last error:** seed failed 400 {"message":"invalidFields","fields":[{"field":"brandId","message":"required"}]}
-
-### gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (ar)
-- **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
-- **Last error:** seed failed 400 {"message":"invalidFields","fields":[{"field":"brandId","message":"required"}]}
-
-### reservation UI: create paid in cash, then convert to a sales invoice
-- **File:** `tests/sales-reservation-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
-- **Last error:** seed failed 400 {"message":"invalidFields","fields":[{"field":"brandId","message":"required"}]}
-
-### sales return UI: cash refund of a sold piece, body captured, saved
-- **File:** `tests/sales-return-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 2
-- **Last error:** seed failed 400 {"message":"invalidFields","fields":[{"field":"brandId","message":"required"}]}
 
 ### sign in as superadmin lands on Home, sidebar items, sign out (ar)
 - **File:** `tests/smoke.e2e.ts` · **Status:** passing again (Nov 29, 2026, 2:01 PM, green run (tests /smoke/, e2e)) · **First seen:** Nov 29, 2026, 1:59 PM · **Red runs:** 2
