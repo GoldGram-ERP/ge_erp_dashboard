@@ -795,6 +795,10 @@
   }
  },
  "errors": {
+  "requestDecided": "Not done: the request has changed. Open it again.",
+  "priceRequestNotFound": "This request does not exist.",
+  "orderCancelled": "Not done: this customer order is cancelled.",
+  "orderHasNoRequest": "This order was not made from an approval request, so it cannot be cancelled here.",
   "saveFailed": "Could not save. Try again.",
   "deleteFailed": "Could not delete. Try again.",
   "unlockFailed": "Could not unlock. Try again.",

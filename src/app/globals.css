@@ -1357,6 +1357,8 @@ button.grp-title:focus-visible{outline:.125rem solid color-mix(in srgb,var(--gol
 .co-note-head small{color:var(--mute);font-variant-numeric:tabular-nums}
 .co-notes p{margin:.25rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .co-by{margin-inline-start:.4rem;color:var(--mute)}
+/* A price request's items: the name and count, then the stock and what is accepted but not sold. */
+.prq-items li{flex-wrap:wrap}
 .co-line{align-items:end}
 .co-rm{align-self:end}
 /* The add-an-item button sits clear of the last line above it and of the next field below it. */

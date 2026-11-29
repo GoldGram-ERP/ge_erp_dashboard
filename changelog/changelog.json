@@ -235,6 +235,18 @@
     "en": "Delivery charges moved to the Admin menu.",
     "ar": "صفحة أسعار التوصيل اتنقلت لقائمة الإدارة.",
     "route": "/setup/delivery-charges"
+   },
+   {
+    "kind": "new",
+    "en": "Price board requests: confirm weight or confirm reservation, preliminary confirmation, new attempts after a refusal, and automatic cancel after 10 minutes. Each item shows its stock.",
+    "ar": "طلبات لوحة الأسعار: تأكيد وزن أو تأكيد حجز، وتأكيد مبدئي، وطلب فرعي بعد الرفض، وإلغاء تلقائي بعد 10 دقايق. وكل صنف بقى بيعرض المخزون بتاعه.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Customer orders are now made from a confirmed price request, and the accountant or an Admin can cancel them.",
+    "ar": "طلبات العملاء بقت بتتعمل من طلب موافقة متأكد، والمحاسب أو المدير يقدر يلغيها.",
+    "route": "/sales/customer-orders"
    }
   ]
  },

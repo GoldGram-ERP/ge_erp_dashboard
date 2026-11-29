@@ -11,6 +11,7 @@ export const seesEveryOrder = (me: { userType?: string; businessRole?: string | 
   me?.userType === "admin" || me?.userType === "super_admin" || (me?.userType === "user" && isDeskWideRole(me.businessRole));
 
 export type OrderStatus = "pending" | "present" | "not_present";
+// "cancelled" (owner, 2026-11-29) is not one of the marks: only an order made from a price request becomes it, by the "Cancel request" button.
 export const ORDER_STATUSES: readonly OrderStatus[] = ["pending", "present", "not_present"];
 export const ORDER_QUANTITY_MAX = 100;
 export const ORDER_LINES_MAX = 50;
@@ -18,8 +19,8 @@ export const ORDER_NOTE_MAX = 1000;
 
 /** The words of a status: pending (the customer has not been seen yet), present (came), not present (did not come). */
 export const statusText = (L: (ar: string, en: string) => string, status: string): string =>
-  status === "present" ? L("حضر", "Came") : status === "not_present" ? L("لم يحضر", "Did not come") : L("لم يحضر بعد", "Not yet");
-export const statusTone = (status: string): "good" | "warn" | "off" => (status === "present" ? "good" : status === "not_present" ? "off" : "warn");
+  status === "present" ? L("حضر", "Came") : status === "not_present" ? L("لم يحضر", "Did not come") : status === "cancelled" ? L("ملغي", "Cancelled") : L("لم يحضر بعد", "Not yet");
+export const statusTone = (status: string): "good" | "warn" | "off" => (status === "present" ? "good" : status === "not_present" || status === "cancelled" ? "off" : "warn");
 
 /** The status buttons of an order: every status it is not in now (pending is the way back from a mistake). */
 export const statusTargets = (status: string): OrderStatus[] => ORDER_STATUSES.filter((s) => s !== status);
@@ -64,4 +65,4 @@ export const linesSummary = (lines: readonly { itemId: string | null; itemName: 
   (lines ?? []).map((l) => `${l.itemId ? l.itemName : undefinedLabel} × ${l.quantity}`).join(sep);
 
 /** The orders of the list by tab: all, the customers who came, and the ones who did not (still waiting included). The query the list sends. */
-export const attendanceQuery = (tab: "all" | "present" | "absent"): Record<string, string> => (tab === "all" ? {} : { attendance: tab });
+export const attendanceQuery = (tab: "all" | "present" | "absent" | "cancelled"): Record<string, string> => (tab === "all" ? {} : { attendance: tab });

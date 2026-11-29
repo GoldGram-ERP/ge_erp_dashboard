@@ -28,6 +28,8 @@ describe("the status of an order", () => {
     expect(statusText(L, "not_present")).toBe("Did not come");
     expect(statusTone("pending")).toBe("warn");
     expect(statusTone("present")).toBe("good");
+    expect(statusText(L, "cancelled")).toBe("Cancelled");
+    expect(statusTone("cancelled")).toBe("off");
     expect(statusTone("not_present")).toBe("off");
   });
   it("offers every other status as a button, so a mistake can be undone", () => {
@@ -83,5 +85,6 @@ describe("the list", () => {
     expect(attendanceQuery("all")).toEqual({});
     expect(attendanceQuery("present")).toEqual({ attendance: "present" });
     expect(attendanceQuery("absent")).toEqual({ attendance: "absent" });
+    expect(attendanceQuery("cancelled")).toEqual({ attendance: "cancelled" });
   });
 });
