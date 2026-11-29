@@ -51,6 +51,10 @@ if (!branchId) {
 await makeUser("agent1", "Agent One", { userType: "user", branchId, screens: [DESK], canGiveCashDiscount: true });
 await makeUser("agent2", "Agent Two", { userType: "user", branchId, screens: [DESK] });
 await makeUser("deskadmin", "Desk Admin", { userType: "admin", branchId, screens: [DESK] });
+// A User sees the Sales desk only with an allowed sales channel, and a draft needs a seller (a call center or branch sales role).
+// shortcut: SQL as the other seed steps here; the Users form sets both.
+sql(`UPDATE "user" SET business_role='branch_sales' WHERE username IN ('agent1','agent2')`);
+sql(`INSERT INTO user_sales_channel (user_id, sales_channel_id, allowed, updated_at) SELECT u.id, (SELECT id FROM sales_channel WHERE deleted_at IS NULL ORDER BY 1 LIMIT 1), true, now() FROM "user" u WHERE u.username IN ('agent1','agent2') ON CONFLICT DO NOTHING`);
 
 const admin = await signIn("deskfull@example.com", PASSWORD);
 // gold price for today (the latest saved set is the one in force)

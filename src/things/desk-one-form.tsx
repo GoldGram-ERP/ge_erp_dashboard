@@ -574,7 +574,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     <div className={`hallmark one-desk${locked ? " is-locked" : ""}`} data-op={operation} data-metal={metal}>
       {dialog}
       {confirmation.dialog}
-      <header id="sd-head" className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <header id="sd-head" data-draft-number={draft?.draftNumber} className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {rsv && <Chip tone="gold">{draft ? L("حجز", "Reservation") : title}</Chip>}
           {branchLabel && <Chip>{branchLabel}</Chip>}
@@ -603,7 +603,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
           </div>
         )}
         {foreign && !accountantEdits && <Banner tone="info" icon={<Icons.Eye aria-hidden />} live>{L("دي مسودة زميل: تقدر تشوفها بس.", "Another person's draft: view only.")}</Banner>}
-        {buy && draft?.status === "open" && <Banner tone="info" icon={<Icons.Info aria-hidden />} live>{L("الشراء بيتحفظ كمسودة، ولما يتم بيتدفع للعميل وتدخل القطع المخزون.", "A Buy is saved as a draft; on Complete the customer is paid and the pieces go into stock.")}</Banner>}
+        {buy && draft?.status === "open" && <div id="sd-buynote"><Banner tone="info" icon={<Icons.Info aria-hidden />} live>{L("الشراء بيتحفظ كمسودة، ولما يتم بيتدفع للعميل وتدخل القطع المخزون.", "A Buy is saved as a draft; on Complete the customer is paid and the pieces go into stock.")}</Banner></div>}
         {rsv && isNew && <Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("الحجز بيتحفظ كمسودة مدفوعة بالكامل، وتقدر تختار أي قطعة حتى لو مش في المخزون. بيبقى حجز لما المحاسب أو المدير يأكّده.", "A reservation is saved as a draft paid in full, any piece in stock or not. It becomes a reservation once the accountant or a manager confirms it.")}</Banner>}
       </div>
 
@@ -861,9 +861,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 </div>
               ) : (
                 <div className="flex min-h-[2.375rem] items-center gap-3 px-3 py-1.5">
-                  <span className="meta min-w-0 flex-1">{q ? (q.manualPriceUsed ? L("محسوب بالسعر اللي كتبته", "Using the typed price") : L("محسوب بسعر القائمة", "Using the list price")) : L("سعر بإيدك", "Typed price")}
+                  <span className="meta min-w-0 flex-1" id="sd-sellmode">{q ? (q.manualPriceUsed ? L("محسوب بالسعر اللي كتبته", "Using the typed price") : L("محسوب بسعر القائمة", "Using the list price")) : L("سعر بإيدك", "Typed price")}
                     {q && <> · <span dir="ltr" className="tabular-nums">{piastresText(q.goldPriceUsed)}</span></>}</span>
-                  <Button size="sm" variant="soft" icon={<Icons.Pencil aria-hidden />} onClick={() => setTyping(true)}>{L("اكتب سعر", "Type a price")}</Button>
+                  <Button size="sm" variant="soft" id="sd-typeprice" icon={<Icons.Pencil aria-hidden />} onClick={() => setTyping(true)}>{L("اكتب سعر", "Type a price")}</Button>
                 </div>
               ))}
             </Group>
@@ -877,7 +877,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
               ) : <span className="text-secondary">{L("ضيف قطعة عشان يظهر الإجمالي", "Add a piece to see the total")}</span>}
               {q && <span className="meta">{L(`${q.units} قطعة`, `${q.units} units`)}</span>}
             </div>
-            {(quoteMsg || general) && <div className="grid gap-2 p-3">
+            {(quoteMsg || general) && <div className="grid gap-2 p-3" id="sd-msgs">
               {quoteMsg && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={readPrice}>{L("حاول تاني", "Try again")}</Button>}>{quoteMsg}</Banner>}
               {general && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live action={!locked ? <Button size="sm" variant="soft" pending={saving} onClick={() => void save()}>{L("حاول تاني", "Try again")}</Button> : undefined}>{general}</Banner>}
             </div>}

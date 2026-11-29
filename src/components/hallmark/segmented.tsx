@@ -43,6 +43,7 @@ export function Segmented<T extends string>({
           <ToggleHighlight key={o.value} value={o.value} className={cn(stretch && 'flex-1')}>
             <Toggle
               value={o.value}
+              data-value={o.value} // a stable hook for tests and audits, the same in every language
               aria-label={o.ariaLabel}
               className={cn(
                 'relative z-[1] inline-flex items-center justify-center gap-1.5 rounded-full px-3 font-medium text-secondary transition-colors data-[pressed]:font-semibold data-[pressed]:text-label pointer-coarse:min-h-11 [&_svg]:size-4',
