@@ -3,7 +3,8 @@ import { web } from '@e2e-dev/web';
 
 // The app under test runs on 3100 (the local backend on 8100 allows exactly this origin). Start the stack first: node scripts/local-stack.mjs up
 const PORT = process.env.E2E_PORT ?? '3100';
-const APP = `http://localhost:${PORT}`;
+const APP = process.env.APP_URL ?? `http://localhost:${PORT}`; // APP_URL: set per shard by e2e/ship.mjs (pace kit)
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(APP)) throw new Error(`local only: refusing ${APP}`);
 const app = {
   url: APP,
   command: {

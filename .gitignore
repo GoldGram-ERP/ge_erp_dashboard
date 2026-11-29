@@ -53,3 +53,5 @@ ge-erp-dashboard-*.zip
 .open-next/
 .wrangler/
 .dev.vars*
+.e2e*/
+.tmp/
