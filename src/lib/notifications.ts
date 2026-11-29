@@ -77,7 +77,20 @@ export function refreshKeysOf(topic: string): QueryKey[] {
 }
 
 export const UNREAD_KEY: QueryKey = ["notifications", "unread"];
-export const LIST_KEY: QueryKey = ["notifications", "list"];
+// "pages": the list is read page after page; a different key from the one page of before, whose saved answer has another shape.
+export const LIST_KEY: QueryKey = ["notifications", "list", "pages"];
+
+export type NotificationPage = { items: NotificationRow[]; page: number; pageSize: number; total: number; unreadCount: number };
+
+/** The page to read after this one, or undefined at the end of the list. */
+export const nextNotificationsPage = (last: Pick<NotificationPage, "items" | "page" | "pageSize" | "total">): number | undefined =>
+  last.items.length > 0 && last.page * last.pageSize < last.total ? last.page + 1 : undefined;
+
+/** The pages as one list, each notification once: a new one arriving pushes the others down a place, so a page can repeat the last of the one before. */
+export function listedNotifications(pages: readonly Pick<NotificationPage, "items">[]): NotificationRow[] {
+  const seen = new Set<string>();
+  return pages.flatMap((p) => p.items).filter((n) => !seen.has(n.id) && Boolean(seen.add(n.id)));
+}
 
 /** The unread count for the bell. Read every minute too, so it is right even when the live stream is held back by a proxy. */
 export function useUnreadNotifications(enabled: boolean): number {

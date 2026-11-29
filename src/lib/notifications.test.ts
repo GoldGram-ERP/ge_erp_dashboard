@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notificationText, refreshKeysOf } from "./notifications";
+import { listedNotifications, nextNotificationsPage, notificationText, refreshKeysOf, type NotificationRow } from "./notifications";
 
 // Notifications (owner, 2026-11-25, backend #227): the words of each kind, in both languages, and which lists a live refresh reloads.
 const ar = (a: string) => a;
@@ -45,6 +45,21 @@ describe("notificationText", () => {
   });
   it("a kind this screen does not know still says something", () => {
     expect(notificationText(en, { kind: "something.new", values: {} })).toBe("New notification");
+  });
+});
+
+describe("the list, page after page", () => {
+  const row = (id: string): NotificationRow => ({ id, kind: "x", values: {}, link: null, createdAt: "", readAt: null });
+  const page = (n: number, total: number, ids: string[]) => ({ page: n, pageSize: 2, total, items: ids.map(row) });
+  it("asks for the next page while more are left", () => {
+    expect(nextNotificationsPage(page(1, 5, ["a", "b"]))).toBe(2);
+    expect(nextNotificationsPage(page(3, 5, ["e"]))).toBeUndefined();
+    expect(nextNotificationsPage(page(2, 4, ["c", "d"]))).toBeUndefined();
+    expect(nextNotificationsPage(page(4, 99, []))).toBeUndefined();
+  });
+  it("lists each notification once, in order", () => {
+    expect(listedNotifications([page(1, 4, ["new", "a"]), page(2, 4, ["a", "b"])]).map((n) => n.id)).toEqual(["new", "a", "b"]);
+    expect(listedNotifications([])).toEqual([]);
   });
 });
 

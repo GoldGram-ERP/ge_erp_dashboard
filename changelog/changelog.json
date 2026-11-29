@@ -271,6 +271,24 @@
     "en": "Customer orders: only the person who made an order can edit it, before it is marked. Saving a change sends it back to its approval request, pending again.",
     "ar": "طلبات العملاء: اللي عمل الطلب بس يقدر يعدله قبل ما يتعلّم عليه. ولو حفظ تعديل بيرجع طلب الموافقة لقيد الانتظار.",
     "route": "/sales/customer-orders"
+   },
+   {
+    "kind": "better",
+    "en": "The menu now names your job role (accountant, call center and the others) under your name.",
+    "ar": "القائمة بقت بتعرض وظيفتك (محاسب، كول سنتر، وغيرها) تحت اسمك.",
+    "route": "/account"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: a new sub-request can carry a note, and its box shows the sender's note and the answer separately.",
+    "ar": "لوحة الأسعار: الطلب الفرعي بقى ممكن تكتب معاه ملاحظة، وصندوقه بيعرض ملاحظة صاحب الطلب والرد كل واحد لوحده.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Notifications: scroll to the end of the list to see the older ones.",
+    "ar": "الإشعارات: انزل لآخر القايمة علشان تشوف الأقدم.",
+    "route": "/account"
    }
   ]
  },
