@@ -82,7 +82,7 @@ export const makeConfigWith = (treasuries: Treasury[], scan?: () => void): MakeC
   const c = (key: string, type: Column["type"], get: (r: Row) => unknown, extra: Partial<Column> = {}): Column => ({ key, label: gs(`columns.${key}`), type, get, ...extra });
   const totalsCols = [c("branch", undefined, (r) => r.branchName), c("karat", undefined, (r) => r.karat), c("count", "int", (r) => r.count), c("weight", "weight", (r) => r.weightMg)];
   const piecesCols = [
-    c("invoiceNumber", undefined, (r) => code6(r.invoiceNumber)), c("purchaseDate", "date", (r) => r.purchaseDate), c("pieceCode", undefined, (r) => r.pieceCode),
+    c("invoiceNumber", undefined, (r) => (r.fromCustomer ? `${code6(r.invoiceNumber)} · ${gs("fromCustomer")}` : code6(r.invoiceNumber))), c("purchaseDate", "date", (r) => r.purchaseDate), c("pieceCode", undefined, (r) => r.pieceCode),
     c("item", undefined, (r) => r.itemName), c("count", "int", (r) => r.count, { sortable: false }), c("karat", undefined, (r) => r.karat), c("weight", "weight", (r) => r.weightMg),
   ];
   // Print and Excel take every row of the result through the export queue; the print shows the filters it was asked with.

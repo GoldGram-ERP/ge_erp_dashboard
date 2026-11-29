@@ -2105,6 +2105,7 @@
    "fromWeight": "From weight",
    "toWeight": "To weight",
    "weightInvalid": "Type the weight in grams, up to three decimals, such as 2.500.",
+   "fromCustomer": "from a customer",
    "toWeightBelowFrom": "The to weight cannot be below the from weight.",
    "columns": {
     "branch": "Branch",

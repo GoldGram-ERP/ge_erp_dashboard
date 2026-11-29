@@ -12,7 +12,7 @@ export type Query = Record<string, string | number | boolean | undefined | null>
 export type FieldType = "text" | "textarea" | "password" | "number" | "money" | "weight" | "select" | "date" | "checkbox" | "code" | "html";
 /** [value, label, disabled?] */
 /** What a richer option carries (the item picker, issue #34): a second line, a colour, the text a search also matches, and a group to filter by. */
-export type OptionMeta = { sub?: string; tone?: "good" | "bad"; search?: string; group?: string };
+export type OptionMeta = { sub?: string; tone?: "good" | "bad"; search?: string; group?: string; badge?: string; badgeTone?: "warn" | "mute" };
 export type Option = [string | number, string, boolean?, OptionMeta?];
 export type LookupSpec = { path: string; value?: string; label?: string | ((row: Row) => string); query?: Query; rowsPath?: string; paged?: boolean; pageOnly?: boolean };   // pageOnly: the list takes `page` but refuses `limit`
 

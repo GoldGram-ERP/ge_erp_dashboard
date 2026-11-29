@@ -76,6 +76,9 @@
 .hallmark :is(.sheet, .eng-form) .grp-title { margin: 0 0 0.375rem; padding-inline: 0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--secondary); background: none; }
 .hallmark :is(.sheet, .eng-form) .grp-panel { background: var(--content); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); padding: 0 0.875rem; margin: 0; column-gap: 1.5rem; }
 .hallmark :is(.sheet, .eng-form) .grp-panel .kv span { padding: 0.5625rem 0; font-size: 0.8125rem; }
+/* The panel has no padding of its own above and below (its key-value rows pad themselves): anything else that opens or closes it, a field or a button, gets the same room as the sides (owner 2026-11-29). */
+.hallmark :is(.sheet, .eng-form) .grp-panel > :first-child:not(.kv) { margin-top: 0.875rem; }
+.hallmark :is(.sheet, .eng-form) .grp-panel > :last-child:not(.kv) { margin-bottom: 0.875rem; }
 .hallmark :is(.sheet, .eng-form) .grp-panel .kv span:first-child { color: var(--tertiary); font-weight: 400; }
 .hallmark :is(.sheet, .eng-form) .grp-panel .kv span:last-child { color: var(--label); font-weight: 600; }
 .hallmark :is(.sheet, .eng-form) .grp-panel .kv:not(:first-child) span { border-top: 1px solid var(--line); }
