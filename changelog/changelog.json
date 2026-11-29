@@ -289,6 +289,36 @@
     "en": "Notifications: scroll to the end of the list to see the older ones.",
     "ar": "الإشعارات: انزل لآخر القايمة علشان تشوف الأقدم.",
     "route": "/account"
+   },
+   {
+    "kind": "new",
+    "en": "On a sales invoice, Switch pieces swaps a sold piece for one of the same karat, weight and category from another brand. A different workmanship changes the price and the screen asks for the payment.",
+    "ar": "في فاتورة المبيعات بقى فيه «تبديل القطع»: بتبدل القطعة المتباعة بقطعة من نفس العيار والوزن والفئة من ماركة تانية. لو المصنعية مختلفة السعر بيتغير والشاشة بتطلب منك الدفع.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "Change branch moves a sales invoice to another branch: its pieces go back to stock, its payments are removed and Edit adds new pieces. Only for users given this permission.",
+    "ar": "«تغيير الفرع» بينقل فاتورة المبيعات لفرع تاني: القطع بترجع للمخزون والمدفوع بيتشال، وبتضيف قطع جديدة من «تعديل». للي معاه الصلاحية بس.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "The sales invoices list has a Branch changed filter, and each moved invoice shows where it came from.",
+    "ar": "قائمة فواتير المبيعات بقى فيها فلتر «تم تغيير الفرع»، وكل فاتورة اتنقلت بتوضح جت منين.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "better",
+    "en": "Anything that takes cash out of a branch safe is now refused when the safe does not hold enough.",
+    "ar": "أي عملية بتسحب كاش من خزنة الفرع بقت بتترفض لو الخزنة مفيهاش المبلغ.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "better",
+    "en": "On the sales desk, the Buy draft is now called Return.",
+    "ar": "في مكتب البيع، مسودة «شراء» بقى اسمها «مرتجع».",
+    "route": "/sales/desk"
    }
   ]
  },

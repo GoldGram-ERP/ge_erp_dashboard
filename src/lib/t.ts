@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ApiError } from "./api";
+import { piastresText } from "./format";
 
 export type Values = Record<string, string | number | undefined>;
 export type Tr = {
@@ -16,6 +17,12 @@ export type Tr = {
   errorText: (e?: Partial<ApiError> | null) => string;
 };
 
+/** The values of an error as its message reads them: the money a safe held arrives in piastres and is worded as pounds ({available}); "—" when none came. */
+export const errorValuesOf = (values: Values | undefined): Values => {
+  const held = values?.availablePiastres;
+  return { ...values, available: held === undefined || held === "" ? "—" : piastresText(Number(held)) };
+};
+
 export function useT(): Tr {
   const locale = useLocale();
   const tx = useTranslations();
@@ -27,7 +34,7 @@ export function useT(): Tr {
     const L = (ar: string, en: string) => (locale === "ar" ? ar : en);
     const errorText = (e?: Partial<ApiError> | null) => {
       const key = e?.message ?? "unexpected";
-      const text = t("errors", key, e?.values as Values);
+      const text = t("errors", key, errorValuesOf(e?.values as Values));
       return text === key ? t("errors", "unexpected") : text;
     };
     return { locale, isAr: locale === "ar", t, L, errorText };

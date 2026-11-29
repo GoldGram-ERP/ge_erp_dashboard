@@ -156,7 +156,9 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
   // A shipping invoice (owner, 2026-11-26) adds its governorate's price to the total; a saved one keeps the price it was saved with.
   const shipping = type === "shipping";
   const delivery = useDeliveryPrices(shipping && !edit);
-  const fee = !shipping ? undefined : edit ? Number(edit.totals?.deliveryFee ?? 0) : (delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
+  // An invoice emptied by a change of branch (owner, 2026-11-29) takes its delivery price back when pieces are added again.
+  const savedFee = Number((edit?.branchChange && !edit.lines?.length ? edit.branchChange.deliveryFee : edit?.totals?.deliveryFee) ?? 0);
+  const fee = !shipping ? undefined : edit ? savedFee : (delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
   const noGovernorate = shipping && !edit && !delivery.prices.some((p) => p.governorate === governorate);
   const tot = totalsOf({ lines, discount: d.value, made, cash, banks, delivery: fee });
   const scannedOf = (ln: Row) => lines.filter((p) => fills(ln, p)).length;
@@ -353,7 +355,7 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
 
       {showCustomer && <div className="card" id="sec-customer"><h3>{m("customer")}</h3><FormFields form={cust} fields={checkedCustomer(tr, customerFields(tr, Boolean(made)))} />
         {shipping && <div className="formgrid"><DeliveryGovernorateField tr={tr} value={governorate} read={delivery} disabled={Boolean(edit) || saving} error={errs.deliveryGovernorate}
-          saved={edit?.deliveryGovernorate ? { governorate: edit.deliveryGovernorate, pricePiastres: Number(edit.totals?.deliveryFee ?? 0) } : undefined}
+          saved={edit?.deliveryGovernorate ? { governorate: edit.deliveryGovernorate, pricePiastres: savedFee } : undefined}
           onChange={(v) => { setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); edited(); }} /></div>}
         <GiftFields tr={tr} on={gift} onToggle={(v) => { setGift(v); setRecipientErr({}); edited(); }} value={recipient} onChange={(v) => { setRecipient(v); setRecipientErr({}); }} errors={recipientErr} /></div>}
 

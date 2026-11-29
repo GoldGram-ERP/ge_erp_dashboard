@@ -14,6 +14,8 @@ import { Kv, Ltr, Section, ThingPage, cellNode } from "@/components/engine";
 import { LAYOUTS, openPrint } from "./sales-invoices-print";
 import { GiftPrintBox } from "./sales-gift";
 import { CustomPrintBox } from "@/components/invoice/CustomPrintBox";
+import { ChangeInvoiceBranch } from "@/components/fields/ChangeInvoiceBranch";
+import { SwitchPieces } from "@/components/fields/SwitchPieces";
 import { SalesInvoiceForm } from "./sales-invoices-form";
 import { PIECE_CODE } from "./sales-form-parts";
 import { useAccess } from "./sales-access";
@@ -30,7 +32,7 @@ const categorySpec = { path: "/categories", value: "id", label: "categoryName", 
 // The history: a number (1-7 digits) or a phone (8+) goes to the list; a piece code (a letter in it, or digits the list does not know) to /find-invoice.
 // The invoice types that are confirmed with the Taslem button.
 const TASLEM_TYPES = ["delivery", "handover", "shipping"];
-const asListItem = (inv: Row) => ({ id: inv.id, invoiceType: inv.invoiceType, employeeId: inv.employeeId, sellerName: inv.employeeName, invoiceNumber: inv.invoiceNumber, branchId: inv.branchId, invoiceDate: inv.invoiceDate, customerName: inv.customerName, customerPhone: inv.customerPhone, isGift: inv.isGift, lineCount: inv.totals.lineCount, cashTotal: inv.cashTotal, createdAt: inv.createdAt, deletedAt: inv.deletedAt });
+const asListItem = (inv: Row) => ({ branchChangedAt: inv.branchChange?.changedAt ?? null, id: inv.id, invoiceType: inv.invoiceType, employeeId: inv.employeeId, sellerName: inv.employeeName, invoiceNumber: inv.invoiceNumber, branchId: inv.branchId, invoiceDate: inv.invoiceDate, customerName: inv.customerName, customerPhone: inv.customerPhone, isGift: inv.isGift, lineCount: inv.totals.lineCount, cashTotal: inv.cashTotal, createdAt: inv.createdAt, deletedAt: inv.deletedAt });
 async function findByPiece(code: string, signal?: AbortSignal) {
   try {
     const inv = await api("/find-invoice", { query: { pieceCode: code }, signal });
@@ -73,7 +75,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
   };
 
   const historyCols: Column[] = [
-    { key: "invoiceNumber", label: m("invoiceNumber"), render: (r) => <><Ltr>{code6(r.invoiceNumber)}</Ltr>{r.isGift && <> <span className="st" data-gift><i />{m("giftBadge")}</span></>}{r.deletedAt && <> <Status tone="off">{m("deletedBadge")}</Status></>}</> },
+    { key: "invoiceNumber", label: m("invoiceNumber"), render: (r) => <><Ltr>{code6(r.invoiceNumber)}</Ltr>{r.isGift && <> <span className="st" data-gift><i />{m("giftBadge")}</span></>}{r.branchChangedAt && <> <Status tone="info" data-moved>{L("اتغير فرعها", "Moved")}</Status></>}{r.deletedAt && <> <Status tone="off">{m("deletedBadge")}</Status></>}</> },
     { key: "invoiceDate", label: m("invoiceDate"), type: "date" },
     { key: "invoiceType", label: m("invoiceType"), get: (r) => m(`invoiceTypes.${r.invoiceType}`) },
     { key: "customerName", label: m("customerName") },
@@ -115,7 +117,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
         id: "list", label: m("listTitle"), keys: ["gold-sales/sales-invoices-list", "gold-sales/find-invoice"],
         load: loadHistory, rowKey: "id",
         search: { param: "search", placeholder: `${m("searchPlaceholder")} · ${t("gold-sales", "findInvoice.pieceCode")}` },
-        chips: [{ id: "all", label: ALL }, { id: "deleted", label: m("deletedOnly"), query: { deleted: "only" } }],
+        chips: [{ id: "all", label: ALL }, { id: "moved", label: L("تم تغيير الفرع", "Branch changed"), query: { branchChanged: "true" } }, { id: "deleted", label: m("deletedOnly"), query: { deleted: "only" } }],
         // The branch filter is for an Admin and the Super admin; a User sells in their own branch.
         filters: [from(), to(), ...(isPlainUser ? [] : [branch()]), ...kindFilters(tr), { name: "employeeId", label: m("seller"), type: "select", optionsFrom: userSpec, placeholder: ALL }],
         paging: { sizeParam: null, sizes: [20], size: 20 },
@@ -163,6 +165,9 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
       create: { title: m("new"), display: "page", fields: [], path: () => "/sales-invoices", custom: SalesInvoiceForm },
       // The same form with the saved invoice: the number, date, branch, seller, type and price day stay.
       edit: { title: m("new"), display: "page", fields: [], path: (r) => `/sales-invoices/${r?.id}`, method: "PUT", custom: SalesInvoiceForm },
+      // Switch pieces and change branch (owner, 2026-11-29).
+      switchPieces: { title: L("تبديل القطع", "Switch pieces"), display: "page", fields: [], path: (r) => `/sales-invoices/${r?.id}/switch-pieces`, method: "POST", custom: SwitchPieces },
+      changeBranch: { title: L("تغيير الفرع", "Change branch"), display: "page", fields: [], path: (r) => `/sales-invoices/${r?.id}/change-branch`, method: "POST", custom: ChangeInvoiceBranch },
     },
     record: {
       title: (r) => `${m("recordNo")} ${code6(r.invoiceNumber)}`,
@@ -177,11 +182,16 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
         const dash = (v: unknown, f: (x: any) => string) => (v === null || v === undefined ? "—" : f(v));
         return <>
           {r.deletedAt && <div className="note warn">{m("deletedBadge")}</div>}
+          {r.branchChange && !r.deletedAt && !r.lines?.length && <div className="note warn" role="status">{L("الفاتورة فاضية بعد تغيير الفرع. اضغط «تعديل» عشان تضيف قطع من الفرع الجديد.", "This invoice is empty after the change of branch. Press Edit to add pieces of the new branch.")}</div>}
           <Section title={m("details")}>
             <Kv k={m("invoiceNumber")}><Ltr>{code6(r.invoiceNumber)}</Ltr></Kv><Kv k={m("branch")}>{r.branchName ?? ""}</Kv>
             <Kv k={m("invoiceDate")}><Ltr>{String(r.invoiceDate).slice(0, 10)}</Ltr></Kv><Kv k={m("seller")}>{r.employeeName ?? ""}</Kv>
             <Kv k={m("invoiceType")}>{m(`invoiceTypes.${r.invoiceType}`)}</Kv>
             {r.deliveryGovernorate && <Kv k={tr.L("المحافظة", "Governorate")}>{governorateName(r.deliveryGovernorate, tr.isAr)}</Kv>}
+            {r.branchChange && <>
+              <Kv k={L("اتنقلت من", "Moved from")}><span id="inv-moved">{r.branchChange.fromBranchName} · <Ltr>{code6(r.branchChange.fromInvoiceNumber)}</Ltr></span></Kv>
+              <Kv k={L("غيّر الفرع", "Moved by")}>{r.branchChange.changedBy} · <Ltr>{dateTimeText(r.branchChange.changedAt, tr.locale)}</Ltr></Kv>
+            </>}
             {r.taslemAt && <Kv k={m("taslem")}><span id="inv-taslem">{m("taslemStamp", { name: r.taslemBy ?? "", at: dateTimeText(r.taslemAt, tr.locale) })}</span></Kv>}
             {r.isGift && <Kv k={m("gift")}><span className="st" data-gift><i />{m("giftBadge")}</span></Kv>}
             <Kv k={m("priceKarat")}><Ltr>{r.priceKarat}</Ltr></Kv><Kv k={m("priceDate")}><Ltr>{String(r.priceDate).slice(0, 10)}</Ltr></Kv><Kv k={m("goldPrice21k")}><Ltr>{piastresText(r.goldPrice21k)}</Ltr></Kv>
@@ -216,14 +226,18 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
           </Section>
           <Section title={m("amounts")} wide><TotalsBar tr={tr} bar={{ ...savedBar(tot), ...(r.invoiceType === "shipping" ? { delivery: tot.deliveryFee } : {}) }} /></Section>
           {!r.deletedAt && (r.lines?.length ?? 0) > 1 && <CustomPrintBox key={`custom-${r.id}`} row={r} tr={tr} />}
-          {!r.deletedAt && <GiftPrintBox key={r.id} row={r} tr={tr} />}
+          {!r.deletedAt && (r.lines?.length ?? 0) > 0 && <GiftPrintBox key={r.id} row={r} tr={tr} />}
         </>;
       },
       // Print: one button per layout in a new window; the gift layout has its own box above (recipient and prices), so it is not one of them.
-      actions: [{ id: "taslem", label: m("taslem"), icon: "check", when: (r: Row) => !r.deletedAt && !r.taslemAt && TASLEM_TYPES.includes(r.invoiceType) && hasAction(useSession.getState().me, "confirm-taslem"),   // a plain sale (بيع) is handed over at once: only a delivery or hand-over invoice (both read تسليم) has the Taslem button (owner, 2026-11-24)
+      actions: [{ id: "taslem", label: m("taslem"), icon: "check", when: (r: Row) => !r.deletedAt && !r.taslemAt && (r.lines?.length ?? 0) > 0 && TASLEM_TYPES.includes(r.invoiceType) && hasAction(useSession.getState().me, "confirm-taslem"),   // a plain sale (بيع) is handed over at once: only a delivery or hand-over invoice (both read تسليم) has the Taslem button (owner, 2026-11-24)
           confirm: { title: m("taslemTitle"), text: m("taslemAsk") },
           run: async (r: Row, h: { close: () => void; reload: () => void; toast: (msg: string, o?: { error?: boolean }) => void }) => { await api(`/sales-invoices/${r.id}/taslem`, { method: "POST", saveKey: newSaveKey() }); h.close(); h.toast(m("taslemDone")); h.reload(); } },
-        { id: "edit", label: t("common", "edit"), icon: "edit", when: (r: Row) => !!r.editable && !r.deletedAt, run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("edit", r); } }, ...LAYOUTS.filter((layout) => layout !== "gift").map((layout) => ({ id: `print-${layout}`, label: t("gold-sales", `prints.layouts.${layout}`), icon: "print", when: (r: Row) => !r.deletedAt, run: (r: Row) => { openPrint(r.id, layout, tr); } }))],
+        { id: "edit", label: t("common", "edit"), icon: "edit", when: (r: Row) => !!r.editable && !r.deletedAt, run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("edit", r); } },
+        // Switch pieces: shown when the server says this user may now (as Edit, with pieces, not handed over, not from a reservation).
+        { id: "switch", label: L("تبديل القطع", "Switch pieces"), icon: "refresh", when: (r: Row) => !!r.switchable, run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("switchPieces", r); } },
+        { id: "branch", label: L("تغيير الفرع", "Change branch"), icon: "refresh", when: (r: Row) => !!r.branchMovable && hasAction(useSession.getState().me, "change-invoice-branch"), run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("changeBranch", r); } },
+        ...LAYOUTS.filter((layout) => layout !== "gift").map((layout) => ({ id: `print-${layout}`, label: t("gold-sales", `prints.layouts.${layout}`), icon: "print", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => { openPrint(r.id, layout, tr); } }))],
       // Edit (issue #175) is the first action, shown when the server says this user may edit it now. Delete marks it, puts its pieces back for sale and gives back cash and bank.
       remove: { when: (r) => !r.deletedAt, path: (r) => `/sales-invoices/${r.id}`, confirm: (r) => ({ title: m("deleteTitle", { code: code6(r.invoiceNumber) }), text: m("deleteBody") }) },
     },
