@@ -96,6 +96,15 @@ export function readFind(typed: unknown): { code: string; phone?: string } | nul
   return isPhone(s) ? { code: s, phone: s } : { code: s };
 }
 
+/** Nothing typed in the find box: the whole list is asked for. */
+export const isBlankFind = (typed: unknown): boolean => String(typed ?? "").trim() === "";
+
+/** One page of the pieces a search found (a phone's 20 and a code's one can be 21). */
+export const pageOf = <T>(items: readonly T[], page: unknown, size = 20): T[] => {
+  const at = (Math.max(1, Number(page) || 1) - 1) * size;
+  return items.slice(at, at + size);
+};
+
 /** The pieces found, each once, newest first, kept to the chosen category and karat. */
 export function narrow(rows: Row[], { categoryId, karat }: { categoryId?: unknown; karat?: unknown }): Row[] {
   const seen = new Set<string>();

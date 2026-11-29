@@ -15,7 +15,7 @@ import { piastresText } from "@/lib/format";
 import { unitsBefore } from "@/lib/piece-code";
 import { revealFirstError } from "@/lib/submit-guard";
 import type { Tr } from "@/lib/t";
-import { oldPieceProblem, pieceRows, saleOf, splitAmounts, type BuyLine, type PieceRow } from "@/things/buy-completion-rules";
+import { oldPieceProblem, pieceRows, saleOf, splitAmounts, startingPicks, type BuyLine, type PieceRow } from "@/things/buy-completion-rules";
 import { bankPaid, cashPaid, paymentErrors, sentBanks, type Bank } from "@/things/sales-invoices-math";
 import { ErrBox, readPieceCode } from "@/things/sales-form-parts";
 import { NEW_PICK, ReturnedBuyPieces, type Pick } from "./ReturnedBuyPieces";
@@ -131,7 +131,7 @@ export function CompleteBuySection({ tr, draft, cash, banks, dirty, todayTotal, 
     <div className="grp-block wide" id="sec-complete-buy"><h3 className="grp-title">{d("title")}</h3><div className="tk-card">
       {dialog}
       <div className="help">{d("intro")}</div>
-      {mixed && <><div className="help">{d("mixedHelp")}</div>
+      {mixed && <><div className="help">{d(rows.length === 1 ? "oursHelp" : "mixedHelp")}</div>
         <ReturnedBuyPieces tr={tr} rows={rows} picks={picks} disabled={completing} onChange={(key, pick) => put(key, pick.ours ? pick : NEW_PICK)} onCheck={(row, typed) => void check(row, typed)} /></>}
       <ul id="sd-buy-lines" className="tk-list">
         {lines.map((l, i) => (
@@ -149,7 +149,7 @@ export function CompleteBuySection({ tr, draft, cash, banks, dirty, todayTotal, 
       {message && <div className="note warn" role="alert" data-field-error id="sd-buymsg"><b>{message}</b></div>}
       <div className="row">
         <Button variant="primary" id="sd-complete-buy" aria-busy={completing} disabled={completing} onClick={() => void complete()}><Icon name="check" size={15} />{completing ? d("completing") : mixed ? d("complete") : d("completeAllNew")}</Button>
-        <Button id="sd-buy-mode" disabled={completing} onClick={() => { setMixed((m) => !m); setPicks({}); setMessage(""); setLineErrors({}); saveKey.current = newSaveKey(); }}>{mixed ? d("backAllNew") : d("withOurs")}</Button>
+        <Button id="sd-buy-mode" disabled={completing} onClick={() => { setMixed((m) => !m); setPicks(mixed ? {} : startingPicks(rows)); setMessage(""); setLineErrors({}); saveKey.current = newSaveKey(); }}>{mixed ? d("backAllNew") : d("withOurs")}</Button>
       </div>
     </div></div>
   );

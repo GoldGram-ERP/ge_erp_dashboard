@@ -8,6 +8,9 @@ export const pieceRows = (lines: readonly BuyLine[]): PieceRow[] =>
 
 /** What is paid back for the pieces of ours and what is paid for the new ones: a returned piece takes its share of its line's price (the lower shares first,
  *  when the price does not divide), the new pieces keep the rest, so the two are always the draft's total. */
+/** What is chosen when "with pieces from our sales" opens: a draft of one piece starts as ours (there is nothing else to choose); with more, each starts as new. */
+export const startingPicks = (rows: readonly { key: string }[]): Record<string, { ours: boolean; text: string }> => (rows.length === 1 ? { [rows[0].key]: { ours: true, text: "" } } : {});
+
 export function splitAmounts(lines: readonly BuyLine[], ours: readonly { lineNumber: number }[]): { returned: number; bought: number; newQuantities: number[] } {
   let returned = 0, total = 0;
   const newQuantities = lines.map((l) => {

@@ -3,15 +3,16 @@ import { Button } from "@/components/ui";
 // قطع مرتجعة (ليست من مبيعاتنا): buy/returned-pieces (issue #4, backend #167). A piece a customer brings back is BOUGHT from them (owner, 2026-11-05):
 // one purchase document of N pieces of an item, paid in full, each piece in stock with its label. It is then sold like any piece.
 // Open to whoever holds the Purchase coding screen (the backend's screen map: Purchase coding owns customer-pieces).
-// The backend has no list of all of them: a piece is found by its code (GET /customer-pieces?code=) or by the customer's phone
-// (GET /customer-pieces/by-phone, 20 at most, newest first); the branch goes to the backend, category and karat narrow what came back.
+// With the box empty, Find lists them all, 20 a page, newest first (GET /customer-pieces/list, owner 2026-11-29). With something typed, a piece is found by its
+// code (GET /customer-pieces?code=) or by the customer's phone (GET /customer-pieces/by-phone, 20 at most); the branch goes to the backend, category and karat
+// narrow what came back.
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps, MakeConfig, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
 import { dateTimeText, milligramsText } from "@/lib/format";
 import { Kv, Ltr, Section, ThingPage } from "@/components/engine";
 import { useAccess } from "./sales-access";
 import { CustomerPieceForm, openLabelPrint } from "./customer-pieces-form";
-import { narrow, readFind } from "./customer-pieces-rules";
+import { isBlankFind, narrow, pageOf, readFind } from "./customer-pieces-rules";
 
 const KEYS = ["gold-accounts/purchase-coding"];
 
@@ -31,24 +32,25 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
   };
 
   const findView: ViewConfig = {
-    id: "find", label: cp("listTitle"), keys: KEYS, rowKey: "id", runLabel: cp("findRun"), paging: false,
+    id: "find", label: cp("listTitle"), keys: KEYS, rowKey: "id", runLabel: cp("findRun"), paging: { sizeParam: null, sizes: [20], size: 20 },
     filters: [
-      { name: "find", label: cp("find"), type: "text", required: true, maxLength: 20, help: cp("findHelp"), validate: (v) => (v && !readFind(v) ? cp("findInvalid") : null) },
+      { name: "find", label: cp("find"), type: "text", maxLength: 20, help: cp("findHelp"), validate: (v) => (v && !readFind(v) ? cp("findInvalid") : null) },
       { name: "categoryId", label: cp("category"), type: "select", optionsFrom: { path: "/categories", value: "id", label: "categoryName", pageOnly: true }, placeholder: t("common", "report.all") },
       { name: "karat", label: cp("karat"), type: "select", options: ["18", "21", "24", "999"].map((k) => [k, k]), placeholder: t("common", "report.all") },
       { name: "branchId", label: cp("branch"), type: "select", optionsFrom: { path: "/branches", value: "id", label: "branchName" }, placeholder: t("common", "report.all") },
     ],
     async load(query, { signal }) {
+      const branchId = query.branchId || undefined;
+      if (isBlankFind(query.find)) return api("/customer-pieces/list", { query: { branchId, categoryId: query.categoryId, karat: query.karat, page: query.page }, signal });
       const f = readFind(query.find);
       if (!f) return { items: [], total: 0 };
-      const branchId = query.branchId || undefined;
       const byCode = api("/customer-pieces", { query: { code: f.code, branchId }, signal }).then((r) => [r as Row], (e) => {
         if (e instanceof ApiFailure && e.status === 404) return [] as Row[];
         throw e;
       });
       const byPhone = f.phone ? api("/customer-pieces/by-phone", { query: { phone: f.phone, branchId }, signal }).then((r) => (r.items ?? []) as Row[]) : Promise.resolve([] as Row[]);
       const items = narrow((await Promise.all([byPhone, byCode])).flat(), query);
-      return { items, total: items.length };
+      return { items: pageOf(items, query.page), total: items.length };
     },
     columns: [
       { key: "code", label: cp("code"), render: (r) => <Ltr>{r.code}</Ltr> },

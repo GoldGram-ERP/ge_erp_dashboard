@@ -247,6 +247,18 @@
     "en": "Customer orders are now made from a confirmed price request, and the accountant or an Admin can cancel them.",
     "ar": "طلبات العملاء بقت بتتعمل من طلب موافقة متأكد، والمحاسب أو المدير يقدر يلغيها.",
     "route": "/sales/customer-orders"
+   },
+   {
+    "kind": "better",
+    "en": "Sales desk buy: after completing, the draft stays open with the new labels. A one-piece draft from our sales asks for the old code straight away.",
+    "ar": "مكتب المبيعات في الشراء: بعد الإتمام المسودة بتفضل مفتوحة بملصقات الباركود. ولو قطعة واحدة من مبيعاتنا بيطلب الكود القديم على طول.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "Returned pieces: Find now works with an empty box and lists every piece. The first tab is named Returns from our sales.",
+    "ar": "القطع المرتجعة: البحث بقى شغال والخانة فاضية وبيعرض كل القطع. وأول تبويب بقى اسمه المرتجعات من مبيعاتنا.",
+    "route": "/sales/returns"
    }
   ]
  },
