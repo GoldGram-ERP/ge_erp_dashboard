@@ -89,8 +89,9 @@ export async function seed(tag = stamp()) {
   const must = async (p: Promise<{ status: number; body: any }>) => { const r = await p; if (r.status >= 300) throw new Error(`seed failed ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
   const cat = await must(api('POST', '/categories', { categoryName: `E2E Cat ${tag}`, qrLabel: false }));
   // the name is typed with the item (the backend adds it to the category), as the item form does
+  const brandId = (await must(api('GET', '/brands'))).items[0].id as string; // an item needs a brand now (backend rule)
   const itemForm = {
-    itemName: `E2E Ring ${tag}`, isCoded: true, itemType: 'gold', categoryId: cat.id, karat: '21', weight: 5000,
+    itemName: `E2E Ring ${tag}`, isCoded: true, brandId, itemType: 'gold', categoryId: cat.id, karat: '21', weight: 5000,
     workmanshipMode: 'per_gram', workmanshipValue: '50.00', cashbackMode: 'per_gram', cashbackValue: '0.00',
   };
   const item = await must(api('POST', '/items', itemForm));
