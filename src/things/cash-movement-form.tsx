@@ -46,10 +46,10 @@ function MovementForm({ kind, tr, close }: CustomFormProps & { kind: "egp" | "go
       ? [
         { name: "karat", label: m("karat"), type: "select", required: true, options: KARATS.map((k) => [k, k] as [string, string]) } as FieldConfig,
         // named weightMg like the backend field, so a refusal on weightMg lands on this box
-        { name: "weightMg", label: m("weight"), type: "text", required: true, maxLength: 14, help: "0.000",
+        { name: "weightMg", label: m("weight"), type: "text", required: true, maxLength: 14, placeholder: "0.000",
           validate: (v) => { const mg = typedMilligrams(v); return mg === undefined || mg <= 0 || mg > WEIGHT_MAX_MG ? m("weightInvalid") : null; } } as FieldConfig,
       ]
-      : [{ name: "amount", label: m("amount"), type: "text", required: true, maxLength: 17, help: "0.00",
+      : [{ name: "amount", label: m("amount"), type: "text", required: true, maxLength: 17, placeholder: "0.00",
         validate: (v) => { const p = typedPiastres(v); return p === undefined || p <= 0 || p > AMOUNT_MAX ? m("amountInvalid") : null; } } as FieldConfig]),
     { name: "note", label: m("note"), type: "text", required: true, maxLength: 250, wide: true },
   ];
