@@ -9,6 +9,7 @@ describe("sales invoice sums are exact piastres", () => {
     expect(readDiscount("percent", "10", 4).value).toBe(0);                                                                         // 0.4 -> 0
     expect(readDiscount("percent", "101", 100).invalid).toBe(true);
     expect(readDiscount("percent", "١٠", 1000).value).toBe(100);                                                                    // Arabic digits
+    expect(readDiscount("percent", "10", Number.MAX_SAFE_INTEGER / 4).invalid).toBe(false);                                     // the desk's no-cap base is not a whole number: must not throw
   });
   it("amount discount is typed money, never above the making charges", () => {
     expect(readDiscount("amount", "12.34", 1234)).toMatchObject({ value: 1234, tooBig: false });

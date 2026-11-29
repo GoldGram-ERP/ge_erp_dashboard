@@ -26,7 +26,7 @@ export function readDiscount(kind: string, typed: unknown, base: number): { inva
     const s = latinNumber(text);
     invalid = !/^\d+$/.test(s) || Number(s) > 100;
     raw = invalid ? 0 : Number(s);
-    value = invalid ? 0 : Number((BigInt(2) * BigInt(base) * BigInt(raw) + BigInt(100)) / BigInt(200));
+    value = invalid ? 0 : Number((BigInt(2) * BigInt(Math.floor(base)) * BigInt(raw) + BigInt(100)) / BigInt(200));
   } else {
     raw = typedPiastres(text);
     invalid = raw === undefined || raw <= 0;

@@ -513,9 +513,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
   // The account that received each Instapay or Visa line: asked where the money is really taken (Complete, and a reservation).
+  // Once the accountant recorded what arrived, the account picker names that amount, not the planned one (the invoice pays the recorded one).
+  const shownAmount = (b: { method: string; amount?: unknown }) => {
+    const rec = pp.data?.settlement ? (pp.data.received ?? []).filter((r) => r.method === b.method) : [];
+    return rec.length ? rec.reduce((sum, r) => sum + Number(r.amountPiastres), 0) : (typedPiastres(String(b.amount).trim()) ?? 0);
+  };
   const receivedInto = banks.map((b, i) => (!lineTakesAccount(b.method) && !b.bankAccountId && String(b.amount ?? "").trim() !== "")
     ? <div className="w-64 max-w-full" key={`pt${i}`} data-k={`bank${i}Account`} data-err={errs[`bank${i}Account`] ? "" : undefined}>
-        <Field htmlFor={`pt${i}-btn`} error={errs[`bank${i}Account`]} label={L(`الحساب اللي استلم ${d(`desk.pay.${b.method}`)} (${piastresText(typedPiastres(String(b.amount).trim()) ?? 0)})`, `Account that received ${d(`desk.pay.${b.method}`)} (${piastresText(typedPiastres(String(b.amount).trim()) ?? 0)})`)}>
+        <Field htmlFor={`pt${i}-btn`} error={errs[`bank${i}Account`]} label={L(`الحساب اللي استلم ${d(`desk.pay.${b.method}`)} (${piastresText(shownAmount(b))})`, `Account that received ${d(`desk.pay.${b.method}`)} (${piastresText(shownAmount(b))})`)}>
           <Select id={`pt${i}-btn`} options={accountOptions(accounts).map(([v, t]) => ({ value: String(v), label: t }))} value={payTo[i] ?? ""} placeholder={sg(tr, "choose")} onChange={(v: string) => { setPayTo({ ...payTo, [i]: v }); setErrs(withoutPayErrors); }} />
         </Field>
       </div> : null);

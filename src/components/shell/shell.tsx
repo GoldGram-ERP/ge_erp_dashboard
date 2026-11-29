@@ -205,10 +205,10 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
           <div className={`status ${health === "ok" ? "ok" : health === "bad" ? "bad" : ""}`} id="status" role="status" aria-live="polite" title={statusText}><i /><div><b>{statusText}</b></div></div>
           <div className="langbar" id="langbar">
             <div className="seg" role="group" aria-label={t("app.language")}>
-              <ChromeButton kind="bare" aria-pressed={locale === "ar"} lang="ar" onClick={() => locale !== "ar" && router.replace(pathname, { locale: "ar" })}>العربية</ChromeButton>
-              <ChromeButton kind="bare" aria-pressed={locale === "en"} lang="en" onClick={() => locale !== "en" && router.replace(pathname, { locale: "en" })}>English</ChromeButton>
+              <ChromeButton kind="bare" aria-pressed={locale === "ar"} lang="ar" onClick={() => locale !== "ar" && router.replace(pathname + window.location.search, { locale: "ar" })}>العربية</ChromeButton>
+              <ChromeButton kind="bare" aria-pressed={locale === "en"} lang="en" onClick={() => locale !== "en" && router.replace(pathname + window.location.search, { locale: "en" })}>English</ChromeButton>
             </div>
-            <ChromeButton className="short" title={other === "en" ? "English" : "العربية"} aria-label={other === "en" ? "EN English" : "ع العربية"} onClick={() => router.replace(pathname, { locale: other })}>{other === "en" ? "EN" : "ع"}</ChromeButton>
+            <ChromeButton className="short" title={other === "en" ? "English" : "العربية"} aria-label={other === "en" ? "EN English" : "ع العربية"} onClick={() => router.replace(pathname + window.location.search, { locale: other })}>{other === "en" ? "EN" : "ع"}</ChromeButton>
           </div>
           </div>
           <div className="me" id="me">
