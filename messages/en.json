@@ -3296,6 +3296,8 @@
   "signOut": "Sign out",
   "collapse": "Collapse the menu",
   "expand": "Expand the menu",
+  "openMenu": "Open the menu",
+  "closeMenu": "Close the menu",
   "foldAll": "Fold all sections",
   "unfoldAll": "Unfold all sections",
   "statusOk": "Connected",

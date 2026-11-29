@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api, SESSION_ENDED } from "@/lib/api";
@@ -27,7 +27,9 @@ import { NotificationsPanel } from "./notifications-panel";
 const RELEASE_VERSION = DASHBOARD_VERSION.split("+")[0];
 
 const JOBS_ITEMS = [["", "jobsHome"], ["questions", "jobsQuestions"], ["todo", "jobsTodo"]] as const;
-const narrow = () => matchMedia("(max-width:900px)").matches;
+const NARROW = "(max-width:900px)";
+const narrow = () => matchMedia(NARROW).matches;
+const onNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
 
 export function Shell({ initialMe, children }: { initialMe: Me; children: ReactNode }) {
   const router = useRouter();
@@ -55,6 +57,7 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   }, [pathname]);
   const ui = useUi();
   const [drawer, setDrawer] = useState(false);
+  const isNarrow = useSyncExternalStore(onNarrow, narrow, () => false);
   const [palette, setPalette] = useState(false);
   // The notification sheet (bell in the menu header): the person's notifications (NotificationsPanel).
   const [notif, setNotif] = useState(false);
@@ -121,7 +124,8 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   const open = (id: string) => ui.openGroups.includes(id);
   const allIds = [...groups.map((g) => g.id), ...(JOBS_ENABLED ? ["jobs"] : [])];
   const allOpen = allIds.every(open);
-  const toggleLabel = `${ui.collapsed && !drawer ? t("app.expand") : t("app.collapse")} (Ctrl+B)`;
+  // On a phone the button opens and closes the drawer (no keyboard there); on a wide screen it folds the sidebar, Ctrl+B.
+  const toggleLabel = isNarrow ? t(drawer ? "app.closeMenu" : "app.openMenu") : `${ui.collapsed ? t("app.expand") : t("app.collapse")} (Ctrl+B)`;
   const locale = useLocale();
   const other = locale === "ar" ? "en" : "ar";
   const statusText = health === "ok" ? t("app.statusOk") : health === "bad" ? t("app.statusBad") : t("app.statusChecking");
