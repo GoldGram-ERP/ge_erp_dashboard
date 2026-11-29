@@ -17,6 +17,8 @@ import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
 import { REQUEST_KINDS, REQUEST_NOTE_MAX, isRequestDecider, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone } from "./price-requests-rules";
 import { buildRequestsConfig } from "./price-requests";
+import PriceRequestOutcomeForm from "./price-request-outcome-form";
+import PriceSubRequestForm from "./price-sub-request-form";
 
 type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number };
 const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian", info: "lapis" } as const)[requestStatusTone(status)];
@@ -213,46 +215,65 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const rec = useQuery<Rec>({ queryKey: key, queryFn: () => api(`/price-requests/${row.id}`) });
   const full: Rec = { ...row, ...(rec.data ?? {}) };
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState<"" | "accepted" | "rejected" | "note">("");
+  type Act = "preliminary" | "accepted" | "rejected" | "subAccepted" | "subRejected" | "cancel" | "note";
+  const [busy, setBusy] = useState<"" | Act>("");
+  const [form, setForm] = useState<"" | "outcome" | "sub">("");   // main's outcome / new-attempt forms, hosted in this sheet
   const [fail, setFail] = useState("");
   const saveKey = useRef(newSaveKey());
   const notes: Rec[] = Array.isArray(full.notes) ? full.notes : [];
   const lines: Rec[] = Array.isArray(full.lines) ? full.lines : [];
+  const subs: Rec[] = Array.isArray(full.subRequests) ? full.subRequests : [];
+  const waiting = subs.find((s) => s.status === "pending");
+  const reload = () => { void qc.invalidateQueries({ queryKey: ["thing", "price-requests"] }); };
 
-  async function act(what: "accepted" | "rejected" | "note") {
+  async function act(what: Act) {
     if (busy) return;
     if (what === "note" && !text.trim()) { setFail(L("اكتب الملاحظة الأول.", "Write the note first.")); return; }
+    if ((what === "rejected" || what === "subRejected") && !text.trim()) { setFail(L("اكتب سبب الرفض في الملاحظة.", "Write why in the note.")); return; }
     setBusy(what); setFail("");
+    const note = text.trim() ? { note: text.trim() } : {};
     try {
-      const answer = what === "note"
-        ? await api<Rec>(`/price-requests/${row.id}/notes`, { method: "POST", body: { note: text.trim() }, saveKey: saveKey.current })
-        : await api<Rec>(`/price-requests/${row.id}/decision`, { method: "PUT", body: { status: what, ...(text.trim() ? { note: text.trim() } : {}) }, saveKey: saveKey.current });
+      const answer = what === "note" ? await api<Rec>(`/price-requests/${row.id}/notes`, { method: "POST", body: note, saveKey: saveKey.current })
+        : what === "cancel" ? await api<Rec>(`/price-requests/${row.id}/cancel`, { method: "PUT", saveKey: saveKey.current })
+        : what === "subAccepted" || what === "subRejected" ? await api<Rec>(`/price-requests/${row.id}/sub-requests/${waiting?.id}/decision`, { method: "PUT", body: { status: what === "subAccepted" ? "accepted" : "rejected", ...note }, saveKey: saveKey.current })
+        : await api<Rec>(`/price-requests/${row.id}/decision`, { method: "PUT", body: { status: what, ...note }, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
-      qc.setQueryData(key, answer);
-      void qc.invalidateQueries({ queryKey: ["thing", "price-requests"] });
-      toast(what === "accepted" ? L("الطلب اتقبل.", "Request accepted.") : what === "rejected" ? L("الطلب اترفض.", "Request rejected.") : L("الملاحظة اتضافت.", "Note added."));
+      if (answer && typeof answer === "object" && "id" in answer) qc.setQueryData(key, answer);
+      reload();
+      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
       setText("");
     } catch (error) {
       setFail(error instanceof ApiFailure ? errorText(error.error) : L("حصلت مشكلة، حاول تاني.", "Something went wrong. Try again."));
     } finally { setBusy(""); }
   }
 
-  const canDecide = Boolean(full.canDecide), canNote = Boolean(full.canAddNote);
-  const footer = (canDecide || canNote) ? (
+  // the backend's per-action flags (main, 2026-11-29) decide which buttons show
+  const can = (k: string) => Boolean(full[k]);
+  const decides = can("canPreliminary") || can("canAccept") || can("canReject") || can("canDecideSub");
+  const any = decides || can("canAddNote") || can("canCancel") || can("canPickOutcome") || can("canSubRequest");
+  const footer = form || !any ? undefined : (
     <div className="flex w-full flex-col gap-2">
-      <TextArea id="prq-sheet-note" aria-label={canDecide ? L("ملاحظة (اختياري مع القرار)", "Note (optional with the decision)") : L("الملاحظة", "Note")} placeholder={L("اكتب ملاحظة…", "Write a note…")}
-        value={text} maxLength={REQUEST_NOTE_MAX} onChange={(e) => { saveKey.current = newSaveKey(); setFail(""); setText(e.target.value); }} />
+      {(decides || can("canAddNote")) && <TextArea id="prq-sheet-note" aria-label={decides ? L("ملاحظة (لازم مع الرفض)", "Note (needed to reject)") : L("الملاحظة", "Note")} placeholder={L("اكتب ملاحظة…", "Write a note…")}
+        value={text} maxLength={REQUEST_NOTE_MAX} onChange={(e) => { saveKey.current = newSaveKey(); setFail(""); setText(e.target.value); }} />}
       <div className="flex flex-wrap justify-end gap-2">
-        {canNote && <Button variant="soft" id="prq-add-note" pending={busy === "note"} onClick={() => void act("note")}>{L("ضيف ملاحظة", "Add a note")}</Button>}
-        {canDecide && <Button variant="danger" id="prq-reject" pending={busy === "rejected"} onClick={() => void act("rejected")}>{L("رفض", "Reject")}</Button>}
-        {canDecide && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
+        {can("canAddNote") && <Button variant="soft" id="prq-add-note" pending={busy === "note"} onClick={() => void act("note")}>{L("ضيف ملاحظة", "Add a note")}</Button>}
+        {can("canCancel") && <Button variant="soft" id="prq-cancel" pending={busy === "cancel"} onClick={() => { if (window.confirm(L("تلغي الطلب؟ مش هينفع يتفتح تاني.", "Cancel the request? It cannot be opened again."))) void act("cancel"); }}>{L("إلغاء الطلب", "Cancel the request")}</Button>}
+        {can("canSubRequest") && <Button variant="soft" id="prq-sub" onClick={() => setForm("sub")}>{L("محاولة جديدة", "New attempt")}</Button>}
+        {can("canReject") && <Button variant="danger" id="prq-reject" pending={busy === "rejected"} onClick={() => void act("rejected")}>{L("رفض", "Reject")}</Button>}
+        {can("canDecideSub") && <Button variant="danger" id="prq-sub-reject" pending={busy === "subRejected"} onClick={() => void act("subRejected")}>{L("رفض المحاولة", "Reject the attempt")}</Button>}
+        {can("canPreliminary") && <Button variant="primary" id="prq-preliminary" pending={busy === "preliminary"} onClick={() => void act("preliminary")}>{L("تأكيد مبدئي", "Preliminary confirmation")}</Button>}
+        {can("canAccept") && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
+        {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{L("قبول المحاولة", "Accept the attempt")}</Button>}
+        {can("canPickOutcome") && <Button variant="primary" id="prq-outcome" onClick={() => setForm("outcome")}>{L("اختار نتيجة الطلب", "Choose the outcome")}</Button>}
       </div>
     </div>
-  ) : undefined;
+  );
 
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }} kind="side" width="md" title={<>{L("طلب", "Request")} <Ltr>{code6(full.requestNumber)}</Ltr></>} footer={footer}>
-      <div className="flex flex-col gap-4">
+      {form ? (form === "outcome"
+        ? <PriceRequestOutcomeForm row={full} close={() => setForm("")} reload={reload} tr={tr} />
+        : <PriceSubRequestForm row={full} close={() => setForm("")} reload={reload} tr={tr} />) : <div className="flex flex-col gap-4">
         {fail && <Banner tone="error" live>{fail}</Banner>}
         {rec.isError && <Banner tone="warn" live>{L("ماعرفناش نجيب تفاصيل الطلب.", "Couldn't load the request.")}</Banner>}
         <Group>
@@ -267,6 +288,16 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         <Group title={L("الأصناف", "Items")}>
           {lines.map((l, i) => <Row key={i}><span className="flex justify-between gap-2"><b>{l.itemName}</b><span dir="ltr">× {l.quantity}</span></span></Row>)}
         </Group>
+        {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
+          {[...subs].reverse().map((s) => (
+            <Row key={String(s.id)}>
+              <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(String(s.status))}>{requestStatusText(L, String(s.status))}</Chip></span>
+              <span className="meta">{requestLinesSummary(Array.isArray(s.lines) ? s.lines : [])}</span>
+              {s.note ? <p className="mt-0.5 whitespace-pre-wrap">{String(s.note)}</p> : null}
+              {s.decisionNote ? <p className="mt-0.5 whitespace-pre-wrap">{s.decidedByName}: {String(s.decisionNote)}</p> : null}
+            </Row>
+          ))}
+        </Group>}
         <Group title={<>{L("الملاحظات", "Notes")} <Ltr>({notes.length})</Ltr></>}>
           {notes.length === 0 ? <Row><span className="text-tertiary">{L("مفيش ملاحظات.", "No notes.")}</span></Row>
             : [...notes].reverse().map((n) => (
@@ -276,7 +307,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
               </Row>
             ))}
         </Group>
-      </div>
+      </div>}
     </Sheet>
   );
 }
