@@ -17,7 +17,8 @@ function toApi(req: NextRequest): Promise<Response> {
   const target = (process.env.API_URL ?? "").replace(/\/$/, "") + req.nextUrl.pathname.slice("/api".length) + req.nextUrl.search;
   const init: RequestInit & { duplex?: "half" } = { method: req.method, headers, redirect: "manual" };
   if (req.method !== "GET" && req.method !== "HEAD") { init.body = req.body; init.duplex = "half"; }
-  return fetch(target, init);
+  // A copy of the answer: fetch's own headers are read-only, and Next rewrites Set-Cookie on a Node server (sign-in failed with "TypeError: immutable").
+  return fetch(target, init).then((answer) => new Response(answer.body, answer));
 }
 // better-auth names the cookie "better-auth.session_token", with "__Secure-" in front on https.
 const hasSession = (req: NextRequest) => req.cookies.getAll().some((c) => /(^|__Secure-)better-auth\.session_token$/.test(c.name) && c.value);
