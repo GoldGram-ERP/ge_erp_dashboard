@@ -1,9 +1,9 @@
 import { test as base } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { NAV, canOpen } from '../../src/nav/tree.ts';
+import { NAV, canOpen, leafShown } from '../../src/nav/tree.ts';
 
-export { NAV, canOpen };
+export { NAV, canOpen, leafShown };
 const require = createRequire(import.meta.url);
 export const WEB = process.env.APP_URL ?? `http://localhost:${process.env.E2E_PORT ?? '3100'}`;
 export const API = process.env.E2E_API ?? 'http://localhost:8100';

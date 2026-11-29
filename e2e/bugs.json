@@ -1,3 +1,32 @@
 {
- "bugs": {}
+ "bugs": {
+  "tests/smoke.e2e.ts > sign in as superadmin lands on Home, sidebar items, sign out (ar)": {
+   "file": "tests/smoke.e2e.ts",
+   "title": "sign in as superadmin lands on Home, sidebar items, sign out (ar)",
+   "status": "passing again",
+   "firstSeen": "2026-11-29T11:59:22.819Z",
+   "reopened": 0,
+   "seen": 2,
+   "lastSeen": "2026-11-29T11:59:22.819Z",
+   "error": "expected [\"/ar\",\"/ar/whats-new\",\"/ar/sales/desk\",\"/ar/sales/price-board\",\"/ar/sales/invoices\",\"/ar/sales/reservations\",\"/ar/sales/customer-orders\",\"/ar/sales/returns\",\"/ar/sales/pieces\",\"/ar/buy/items\",\"/ar/buy/purchases\",\"/ar/buy/merchants\",\"/ar/stock/count\",\"/ar/stock/branch-stock\",\"/ar/money/cash\",\"/ar/money/treasuries\",\"/ar/money/transfers\",\"/ar/money/banks\",\"/ar/money/bank-movements\",\"/ar/mon",
+   "fixes": [],
+   "note": "",
+   "closedAt": "2026-11-29T12:01:12.113Z",
+   "closedBy": "green run (tests /smoke/, e2e)"
+  },
+  "tests/smoke.e2e.ts > sign in as superadmin lands on Home, sidebar items, sign out (en)": {
+   "file": "tests/smoke.e2e.ts",
+   "title": "sign in as superadmin lands on Home, sidebar items, sign out (en)",
+   "status": "passing again",
+   "firstSeen": "2026-11-29T11:59:22.819Z",
+   "reopened": 0,
+   "seen": 2,
+   "lastSeen": "2026-11-29T11:59:22.819Z",
+   "error": "expected [\"/en\",\"/en/whats-new\",\"/en/sales/desk\",\"/en/sales/price-board\",\"/en/sales/invoices\",\"/en/sales/reservations\",\"/en/sales/customer-orders\",\"/en/sales/returns\",\"/en/sales/pieces\",\"/en/buy/items\",\"/en/buy/purchases\",\"/en/buy/merchants\",\"/en/stock/count\",\"/en/stock/branch-stock\",\"/en/money/cash\",\"/en/money/treasuries\",\"/en/money/transfers\",\"/en/money/banks\",\"/en/money/bank-movements\",\"/en/mon",
+   "fixes": [],
+   "note": "",
+   "closedAt": "2026-11-29T12:01:12.113Z",
+   "closedBy": "green run (tests /smoke/, e2e)"
+  }
+ }
 }
