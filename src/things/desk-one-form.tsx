@@ -430,10 +430,27 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
     // Price protection: once the accountant recorded what actually arrived in cash, the invoice is paid with exactly that (the backend
     // settles against it: inside the tolerance the shop absorbs the difference); the planned cash was only the plan.
+    // Every method (owner flow check 2026-11-29): cash as recorded; each bank method's recorded amount goes to the account on that
+    // method's row (the planned amount was only the plan). A recorded method with no row holding an account cannot be paid: say so.
     const rec = pp.data?.settlement ? pp.data.received ?? [] : [];
-    const cashOnly = rec.length > 0 && rec.every((r) => r.method === "cash");
-    const pay = cashOnly ? { cash: rec.reduce((a, r) => a + Number(r.amountPiastres), 0), bankPayments: [] }
-      : { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
+    let pay: { cash?: number; bankPayments: { bankAccountId: string; amount: number | null | undefined }[] };
+    if (rec.length > 0) {
+      const byMethod = new Map<string, number>();
+      for (const r of rec) byMethod.set(r.method, (byMethod.get(r.method) ?? 0) + Number(r.amountPiastres));
+      const recCash = byMethod.get("cash") ?? 0;
+      const bankPayments: { bankAccountId: string; amount: number }[] = [];
+      const missing: string[] = [];
+      for (const [method, amount] of byMethod) {
+        if (method === "cash" || amount <= 0) continue;
+        const row = money.find((b) => b.method === method && b.bankAccountId);
+        if (row?.bankAccountId) bankPayments.push({ bankAccountId: row.bankAccountId, amount }); else missing.push(method);
+      }
+      if (missing.length) {
+        setCompleteMsg(L(`اختار الحساب اللي استلم ${missing.map((m) => d(`desk.pay.${m}`)).join(" و ")}`, `Choose the account that received ${missing.map((m) => d(`desk.pay.${m}`)).join(" and ")}`));
+        return;
+      }
+      pay = { ...(recCash > 0 ? { cash: recCash } : {}), bankPayments };
+    } else pay = { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
     setCompleting(true); setCompleteMsg(""); setMismatch([]); setCodeErr({}); setPayRefusal(null);
     try {
       const done = await api(`/sales-drafts/${draft.id}/complete`, { method: "POST", saveKey: completeKey.current,
