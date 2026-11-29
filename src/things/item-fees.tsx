@@ -104,8 +104,9 @@ export default function Page() {
       const r = await api("/items/fees", { method: "PATCH", body: { changes }, saveKey: key.current });
       key.current = newSaveKey();
       toast(L(`تم حفظ ${r.changed} صنف.`, `Saved ${r.changed} ${r.changed === 1 ? "item" : "items"}.`));
+      // reload first, then drop the edits: dropped first, the old cached fees showed for the whole reload (the saved 2.25 read 1.50 again)
+      await qc.invalidateQueries({ queryKey: ["item-fees"] });
       setEditsState({});
-      await qc.invalidateQueries({ queryKey: ["item-fees"] });   // reload: the table shows what is saved
       void qc.invalidateQueries({ queryKey: ["gold-accounts"] });
     } catch (e) {
       if (!(e instanceof ApiFailure)) { toast(L("تعذّر الحفظ. حاول مرة أخرى.", "Could not save. Try again."), { error: true }); return; }
