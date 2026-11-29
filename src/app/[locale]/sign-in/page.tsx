@@ -53,7 +53,7 @@ export default function SignInPage() {
   const other = locale === "ar" ? "en" : "ar";
   return (
     <div className="signin">
-      <form onSubmit={submit} noValidate>
+      <form method="post" onSubmit={submit} noValidate>{/* post: a submit before hydration must never put the password in the URL */}
         <img className="signin-logo" src="/goldgram-logo.png" alt="GoldGram" width={88} height={88} />
         <h1>{t("title")}</h1>
         {error ? <div className="note warn" role="alert" data-field-error>{error}</div> : null}

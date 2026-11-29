@@ -69,7 +69,7 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
     <div className={forced ? "hallmark mx-auto flex w-full max-w-[32rem] flex-col gap-4 pt-6" : "hallmark flex flex-col gap-3"}>
       {forced ? <h1 className="text-title font-semibold text-label">{app("mustChange")}</h1> : null}
       {done && !forced ? <Banner tone="ok" icon={<Icons.CircleCheck aria-hidden />} live action={<ButtonLink href="/" size="sm" variant="soft">{a("toHome")}</ButtonLink>}>{a("saved")}</Banner> : null}
-      <form id="pwf" onSubmit={save} noValidate aria-busy={busy} className="flex flex-col gap-3">
+      <form method="post" id="pwf" onSubmit={save} noValidate aria-busy={busy} className="flex flex-col gap-3">
         <Group title={forced ? undefined : a("title")}>
           <div className="flex flex-col gap-3 p-3">
             <p className="meta">{a("sub")}</p>

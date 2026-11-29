@@ -73,7 +73,7 @@ export function SessionLock({ me, onSignOut }: { me: Me; onSignOut: () => void }
   }
   return (
     <dialog ref={dlg} className="lock" onCancel={(e) => e.preventDefault()} aria-labelledby="lock-title">
-      <form onSubmit={unlock} noValidate>
+      <form method="post" onSubmit={unlock} noValidate>
         <h2 id="lock-title">{t("title")}</h2>
         <p>{t("signedInAs")} <b>{me.name}</b></p>
         <p>{t("body")}</p>

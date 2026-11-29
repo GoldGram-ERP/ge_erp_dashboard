@@ -68,7 +68,7 @@ function PolicyPage({ row, tr, close }: CustomFormProps) {
       </Group>
       <p className="meta -mt-2 px-3">{m("fixedHint")}</p>
       <Group title={m("session")}>
-        <form id="sp" className="p-3" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <form method="post" id="sp" className="p-3" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <div data-k="inactivityMinutes" data-err={err ? "" : undefined}>
             <Field label={m("inactivityMinutes")} required htmlFor="f-inactivityMinutes" error={err || undefined} hint={m("inactivityHint")}>
               <Input id="f-inactivityMinutes" inputMode="numeric" dir="ltr" maxLength={5} autoComplete="off" value={text} aria-invalid={!!err} className="w-[8rem] text-end tabular-nums"
@@ -126,7 +126,7 @@ function ResetPage({ tr }: CustomFormProps) {
       <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />}><span role="alert" className="flex flex-col"><b>{m("warningTitle")}</b><span className="font-normal">{m("warningBody")}</span></span></Banner>
       {!online && <Banner tone="warn" icon={<Icons.WifiOff aria-hidden />}>{tr.L("مفيش إنترنت", "You are offline")}</Banner>}
       <Group title={m("title")}>
-        <form id="dr" className="flex flex-col gap-3 p-3" noValidate autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+        <form method="post" id="dr" className="flex flex-col gap-3 p-3" noValidate autoComplete="off" onSubmit={(e) => e.preventDefault()}>
           <div data-k="username">
             <Field label={m("typeUsername", { username: state.username })} htmlFor="f-username">
               <Input id="f-username" dir="ltr" maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} value={user} onChange={(e) => setUser(e.target.value)} className="w-[16rem] max-w-full" />
