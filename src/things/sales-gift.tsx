@@ -53,7 +53,7 @@ export function GiftFields({ tr, on, onToggle, value, onChange, errors }: { tr: 
 export function HmGiftFields({ tr, on, onToggle, value, onChange, errors, disabled }: { tr: Tr; on: boolean; onToggle: (v: boolean) => void; value: Recipient; onChange: (v: Recipient) => void; errors: RecipientErrors; disabled?: boolean }) {
   return (
     <div id="gift" className="grid gap-3" data-k="isGift">
-      <Switch checked={on} onChange={onToggle} disabled={disabled} label={sg(tr, "giftSwitch")} hint={sg(tr, "giftSwitchHint")} />
+      <Switch id="f-isGift" checked={on} onChange={onToggle} disabled={disabled} label={sg(tr, "giftSwitch")} hint={sg(tr, "giftSwitchHint")} />
       {on && (
         <div className="flex flex-wrap items-start gap-3" id="giftRecipient">
           <div data-k="giftRecipientPhone" data-err={errors.phone ? "" : undefined}>

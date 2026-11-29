@@ -59,7 +59,8 @@ for (const [i, kind] of (['cash', 'bank', 'mixed'] as const).entries()) {
       if (kind === 'mixed') { expect(b.cash).toBe(half); expect(b.bankPayments).toEqual([{ bankAccountId: acc.acc, amount: total - half }]); }
       await shot(`sales-${kind}-${lang}-3-saved`);
       const list = (await S.api('GET', '/sales-invoices?search=01012345678')).body.items as any[];
-      const mine = list.find((x) => x.lines?.some?.((l: any) => l.pieceCode === code) || true);
+      const full = await Promise.all(list.map(async (x) => (await S.api('GET', `/sales-invoices/${x.id}`)).body)); // the list has no lines: read each invoice
+      const mine = full.find((x: any) => x.lines?.some((l: any) => l.pieceCode === code));
       for (const inv of list) if (!S.created.invoices.includes(inv.id)) S.created.invoices.push(inv.id);
       expect(mine).toBeTruthy();
     });

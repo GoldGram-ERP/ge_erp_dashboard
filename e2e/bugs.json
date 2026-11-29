@@ -259,50 +259,58 @@
   "tests/sales-gift-ui.e2e.ts > gift invoice UI: the switch asks for the recipient, and the body carries it (en)": {
    "file": "tests/sales-gift-ui.e2e.ts",
    "title": "gift invoice UI: the switch asks for the recipient, and the body carries it (en)",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
    "seen": 4,
    "lastSeen": "2026-11-29T12:36:19.711Z",
    "error": "locator matched no nodes within locator(\"#f-isGift\")",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:10:35.642Z",
+   "closedBy": "green run (tests /sales-(ui|gift|reservation|return)/, e2e)"
   },
   "tests/sales-gift-ui.e2e.ts > gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en)": {
    "file": "tests/sales-gift-ui.e2e.ts",
    "title": "gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en)",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
    "seen": 4,
    "lastSeen": "2026-11-29T12:36:19.711Z",
    "error": "Cannot read properties of undefined (reading 'total')",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:10:35.642Z",
+   "closedBy": "green run (tests /sales-(ui|gift|reservation|return)/, e2e)"
   },
   "tests/sales-gift-ui.e2e.ts > gift invoice UI: the switch asks for the recipient, and the body carries it (ar)": {
    "file": "tests/sales-gift-ui.e2e.ts",
    "title": "gift invoice UI: the switch asks for the recipient, and the body carries it (ar)",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
    "seen": 4,
    "lastSeen": "2026-11-29T12:36:19.711Z",
    "error": "locator matched no nodes within locator(\"#f-isGift\")",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:10:35.642Z",
+   "closedBy": "green run (tests /sales-(ui|gift|reservation|return)/, e2e)"
   },
   "tests/sales-gift-ui.e2e.ts > gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (ar)": {
    "file": "tests/sales-gift-ui.e2e.ts",
    "title": "gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (ar)",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
    "seen": 4,
    "lastSeen": "2026-11-29T12:36:19.711Z",
    "error": "Cannot read properties of undefined (reading 'total')",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:10:35.642Z",
+   "closedBy": "green run (tests /sales-(ui|gift|reservation|return)/, e2e)"
   },
   "tests/sales-reservation-ui.e2e.ts > reservation UI: create paid in cash, then convert to a sales invoice": {
    "file": "tests/sales-reservation-ui.e2e.ts",
@@ -310,9 +318,9 @@
    "status": "open",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
-   "seen": 4,
-   "lastSeen": "2026-11-29T12:36:19.711Z",
-   "error": "locator matched no nodes within locator(\"#ws #it0-btn\")",
+   "seen": 6,
+   "lastSeen": "2026-11-29T15:10:35.642Z",
+   "error": "locator matched no nodes within getByRole(\"option\", name: \"E2E Ring MX1Z67ZQ1Z0 · 21\")",
    "fixes": [],
    "note": ""
   },
@@ -322,23 +330,25 @@
    "status": "open",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
-   "seen": 4,
-   "lastSeen": "2026-11-29T12:36:19.711Z",
-   "error": "Cannot read properties of undefined (reading 'total')",
+   "seen": 6,
+   "lastSeen": "2026-11-29T15:10:35.642Z",
+   "error": "expect.toBeVisible failed locator: locator(\"#ws #f-cashRefund\") expected: visible observed: no node (match count 0)",
    "fixes": [],
    "note": ""
   },
   "tests/sales-ui.e2e.ts > sales invoice UI: cash payment, body captured, saved and listed (en)": {
    "file": "tests/sales-ui.e2e.ts",
    "title": "sales invoice UI: cash payment, body captured, saved and listed (en)",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
    "seen": 14,
    "lastSeen": "2026-11-29T12:36:19.711Z",
    "error": "navigation failed: page.goto: Page crashed Call log: - navigating to \"http://localhost:5201/en/sales/invoices?new=create\", waiting until \"load\"",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:10:35.642Z",
+   "closedBy": "green run (tests /sales-(ui|gift|reservation|return)/, e2e)"
   },
   "tests/sales-ui.e2e.ts > sales invoice UI: cash payment, body captured, saved and listed (ar)": {
    "file": "tests/sales-ui.e2e.ts",

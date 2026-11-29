@@ -30,8 +30,9 @@ export function Checkbox({ checked, onChange, label, hint, disabled, id }: { che
   );
 }
 
-export function Switch({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; hint?: React.ReactNode; disabled?: boolean }) {
-  const id = React.useId();
+export function Switch({ id: idProp, checked, onChange, label, hint, disabled }: { id?: string; checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; hint?: React.ReactNode; disabled?: boolean }) {
+  const auto = React.useId();
+  const id = idProp ?? auto;
   return (
     <div className="flex items-center gap-3">
       <span className="flex flex-1 flex-col">
