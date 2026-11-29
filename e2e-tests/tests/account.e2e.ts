@@ -1,4 +1,4 @@
-import { test, expect, LANGS, M, PASSWORD, signInApi, unlock, stamp, type Lang } from './lib.ts';
+import { test, expect, LANGS, M, PASSWORD, signInApi, apiAs, unlock, stamp, type Lang } from './lib.ts';
 const txtOf = (b: any, sel: string): Promise<string> => b.evaluate((q: string) => (document.querySelector(q) as HTMLElement | null)?.innerText ?? '', sel);
 const attr = (b: any, sel: string, a: string): Promise<string> => b.evaluate((x: string) => { const [q, n] = x.split('||'); return document.querySelector(q)?.getAttribute(n) ?? ''; }, `${sel}||${a}`);
 
@@ -94,8 +94,7 @@ test('change password round trip through the UI: change, sign in with the new on
   } finally {
     // safety net: whichever password is current, end on the standard one
     if ((await signInApi('e2euser', PASSWORD)).status !== 200) {
-      const s = await signInApi('e2euser', NEW);
-      if (s.status === 200) await fetch('http://localhost:8100/access/change-password', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:3100', cookie: s.cookie, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ currentPassword: NEW, newPassword: PASSWORD }) });
+      if ((await signInApi('e2euser', NEW)).status === 200) await (await apiAs('e2euser', NEW))('POST', '/access/change-password', { currentPassword: NEW, newPassword: PASSWORD }); // the suite's own API, never a fixed port
     }
   }
   expect((await signInApi('e2euser', PASSWORD)).status).toBe(200);
