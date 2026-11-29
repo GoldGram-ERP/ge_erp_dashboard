@@ -163,15 +163,15 @@ tr.flash td{animation:flash 1.6s ease-out}
 .field label,.field .flabel{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;font-weight:600}
 .field input:not([type=checkbox]):not([type=radio]),.field select,.field textarea{width:100%;height:var(--h-field);padding:0 12px;border-radius:10px;border:0;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);outline:0;transition:box-shadow .15s}
 .field textarea{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
-.field input:focus,.field select:focus,.field textarea:focus{box-shadow:inset 0 0 0 2px var(--gold)}
+.field input:not([type=checkbox]):not([type=radio]):focus,.field select:focus,.field textarea:focus{box-shadow:inset 0 0 0 1.5px var(--gold)}
 /* one disabled look for every control: faded, like the disabled select. The :not() chain gives the input rule the same weight as the base input rule above, which used to win and left a disabled input (an item code, a next number) white */
 .field input:not([type=checkbox]):not([type=radio]):disabled,.field select:disabled,.field textarea:disabled{background:#f3efe3;color:var(--mute);opacity:.5;cursor:not-allowed}
 /* read only (a weight from the item): full-contrast text on the sidebar beige, so it reads as shown, not typed */
 .field input[readonly]:not([type=hidden]):not(:disabled){background:var(--side);color:var(--ink);cursor:default}
 /* A refused field (data-err) reads as red at a glance: the box gets a red border and a pale red fill (kept while focused, with a soft red ring),
    its label turns red, and the message under it starts with a round "!" badge, so colour is never the only signal. */
-.field[data-err] input,.field[data-err] select,.field[data-err] textarea{box-shadow:inset 0 0 0 .125rem var(--bad);background:var(--bad-wash)}
-.field[data-err] input:focus,.field[data-err] select:focus,.field[data-err] textarea:focus{box-shadow:inset 0 0 0 .125rem var(--bad),0 0 0 .1875rem rgba(192,38,45,.16)}
+.field[data-err] input:not([type=checkbox]):not([type=radio]),.field[data-err] select,.field[data-err] textarea{box-shadow:inset 0 0 0 .125rem var(--bad);background:var(--bad-wash)}
+.field[data-err] input:not([type=checkbox]):not([type=radio]):focus,.field[data-err] select:focus,.field[data-err] textarea:focus{box-shadow:inset 0 0 0 .125rem var(--bad)}
 .field[data-err]>label,.field[data-err] .flabel{color:var(--bad)}
 .err{color:var(--bad);font-size:.78rem;margin-top:.25rem}
 .field .err{color:var(--bad);font-size:.78rem;font-weight:600;line-height:1.45;margin-top:.3125rem;display:flex;align-items:flex-start;gap:.375rem}
@@ -1067,11 +1067,11 @@ div.table{display:block}
 html[dir=rtl] .bpr.card .kv span:last-child{text-align:right}
 html[dir=ltr] .bpr.card .kv span:last-child{text-align:left}
 
-/* Dropdowns, small and calm (apple-design section 18): compact rows, a 1px ring with a soft halo instead of a heavy 2px border. */
-.sel-btn:focus-visible,.sel-btn[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--gold),0 0 0 3px color-mix(in srgb,var(--gold) 16%,transparent)}
+/* Dropdowns, small and calm (apple-design section 18): compact rows, one 1.5px gold ring (DESIGN.md One Ring Rule). */
+.sel-btn:focus-visible,.sel-btn[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--gold)}
 .sel-search{padding:2px 2px 4px}
 .sel-search input{height:30px;font-size:13px}
-.sel-search input:focus{box-shadow:inset 0 0 0 1px var(--gold),0 0 0 3px color-mix(in srgb,var(--gold) 16%,transparent)}
+.sel-search input:focus{box-shadow:inset 0 0 0 1.5px var(--gold)}
 .sel-pop .sel-item{min-height:30px;padding-block:5px;font-size:13px}
 /* Width: a dropdown is as wide as its value needs, never the whole card (apple-design section 18, max-width slop). */
 

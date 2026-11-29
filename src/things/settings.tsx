@@ -85,7 +85,7 @@ function SettingsBody({ tr, saved, onSaved, close }: { tr: CustomFormProps["tr"]
     if (!navigator.onLine) { toast(c("offline"), { error: true }); return; }
     setAlert("");
     const v = await form.read();
-    if (!v) { setAlert(c("couldNotSave", { count: Object.keys(form.formState.errors).length || 1 })); return; }
+    if (!v) { setAlert(c("couldNotSave", { count: form.invalid || 1 })); return; }
     setSaving(true); setNote(c("savingNote"));
     try {
       const row = await api("/settings", { method: "PUT", body: { shopNameAr: v.shopNameAr, shopNameEn: v.shopNameEn, address: v.address || null, phone: String(v.phone ?? "").trim() ? phoneDigits(v.phone) : null, invoiceFooter: v.invoiceFooter || null, logo }, saveKey: key.current });

@@ -12,6 +12,8 @@ export type FieldsForm = UseFormReturn<any> & {
   /** Validate and hand over the parsed values; false when a field is wrong (the first wrong field gets focus). */
   read: () => Promise<Row | null>;
   setErrors: (errors: Record<string, string>) => boolean;
+  /** How many fields the last failed read() found wrong (formState.errors is stale inside the same handler). */
+  invalid: number;
 };
 
 export function useFieldsForm(fields: FieldConfig[], values: Row = {}): FieldsForm {
@@ -29,9 +31,9 @@ export function useFieldsForm(fields: FieldConfig[], values: Row = {}): FieldsFo
       if (el) { (el as HTMLElement).focus(); return; }
     }
   };
-  return Object.assign(form, {
+  const out = Object.assign(form, {
     read: () => new Promise<Row | null>((resolve) => {
-      form.handleSubmit((v) => resolve(v), (e) => { focusFirst(Object.keys(e)); resolve(null); })();
+      form.handleSubmit((v) => resolve(v), (e) => { (out as FieldsForm).invalid = Object.keys(e).length; focusFirst(Object.keys(e)); resolve(null); })();
     }),
     setErrors: (errors: Record<string, string>) => {
       const names = Object.keys(errors).filter((n) => fields.some((f) => f.name === n));
@@ -40,6 +42,7 @@ export function useFieldsForm(fields: FieldConfig[], values: Row = {}): FieldsFo
       return names.length > 0;
     },
   });
+  return out as FieldsForm;
 }
 
 const sectionName = (f: FieldConfig, L: (a: string, b: string) => string) => (f.section ? (typeof f.section === "string" ? f.section : L(f.section.ar, f.section.en)) : "");

@@ -104,7 +104,9 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
     return () => document.removeEventListener("keydown", key);
   });
   // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after a navigation
-  useEffect(() => { setDrawer(false); if (pathname !== "/sign-in") ui.setLastRoute(pathname); const leaf = allLeaves().find((l) => pathname === l.route || pathname.startsWith(l.route + "/")); if (leaf) ui.recordRecent(me.id, leaf.route); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDrawer(false); if (pathname !== "/sign-in") ui.setLastRoute(pathname); const leaf = allLeaves().find((l) => pathname === l.route || pathname.startsWith(l.route + "/")); if (leaf) ui.recordRecent(me.id, leaf.route);
+    // the current item is always visible: opening a page unfolds its section (it can still be folded by hand afterwards)
+    const g = NAV.find((n) => n.items.some((i) => pathname === i.route || pathname.startsWith(i.route + "/"))); if (g) useUi.setState((s) => (s.openGroups.includes(g.id) ? s : { openGroups: [...s.openGroups, g.id] })); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [health, setHealth] = useState<"checking" | "ok" | "bad">("checking");
   useEffect(() => {

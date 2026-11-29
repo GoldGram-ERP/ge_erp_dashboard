@@ -190,7 +190,7 @@ function UserFormBody({ row, close, reload, tr, onlyTypes, path, staysAfterAdd =
     setAlert(""); setPermErr(""); setChanErr("");
     if (!navigator.onLine) { toast(c("offline"), { error: true }); return; }
     const v = await f.read();
-    if (!v) { setAlert(c("couldNotSave", { count: Object.keys(f.formState.errors).length || 1 })); return; }
+    if (!v) { setAlert(c("couldNotSave", { count: f.invalid || 1 })); return; }
     if (ty === "user" && permQ.data && screens.size === 0 && !(await confirm({ title: u("screens.noneTitle"), text: u("screens.noneBody"), ok: c("save"), cancel: c("cancel") }))) return;
     // The Sales desk is pointless without a channel to sell on: the backend hides it anyway (screensFor,
     // screen-map.ts), but this catches it on the spot instead of a silent no-op after save.
