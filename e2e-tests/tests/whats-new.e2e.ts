@@ -34,8 +34,8 @@ for (const lang of LANGS) {
     // "where" is built from the real menu names
     expect(body).toContain(`${M(lang, 'nav', 'group.buy')} › ${M(lang, 'nav', 'item.items')}`);
     // Layout, not just presence: every kind pill sits inside its own card and is in the normal flow (a Tailwind `.fixed` once pinned it over the text).
-    const pills = await browser.evaluate(() => Array.from(document.querySelectorAll('#whats-new .wn-kind')).map((el) => {
-      const r = el.getBoundingClientRect(), c = (el.closest('.wn-change') as HTMLElement).getBoundingClientRect(), t = (el.parentElement!.querySelector('.wn-text') as HTMLElement).getBoundingClientRect();
+    const pills = await browser.evaluate(() => Array.from(document.querySelectorAll('#whats-new [data-wn-kind]')).map((el) => {
+      const r = el.getBoundingClientRect(), c = (el.closest('[data-wn-change]') as HTMLElement).getBoundingClientRect(), t = (el.parentElement!.querySelector('[data-wn-text]') as HTMLElement).getBoundingClientRect();
       const inside = r.top >= c.top - 1 && r.bottom <= c.bottom + 1 && r.left >= c.left - 1 && r.right <= c.right + 1;
       const overlapsText = r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
       return { position: getComputedStyle(el).position, inside, overlapsText };

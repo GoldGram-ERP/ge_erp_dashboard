@@ -6,10 +6,11 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const DB_PASSWORD = /DATABASE_URL=postgresql:\/\/[^:]*:([^@]*)@/.exec(readFileSync(new URL("../../ge_erp_backend/.env", import.meta.url), "utf8"))[1];
-const DB_URL = `postgresql://ge_erp:${DB_PASSWORD}@127.0.0.1:5441/ge_erp_d2b`;
+// E2E_API / E2E_ORIGIN / E2E_DB_URL / E2E_BACKEND_DIR point it at another stack (e.g. the dashboard e2e copy).
+const DB_PASSWORD = process.env.E2E_DB_URL ? "" : /DATABASE_URL=postgresql:\/\/[^:]*:([^@]*)@/.exec(readFileSync(new URL("../../ge_erp_backend/.env", import.meta.url), "utf8"))[1];
+const DB_URL = process.env.E2E_DB_URL ?? `postgresql://ge_erp:${DB_PASSWORD}@127.0.0.1:5441/ge_erp_d2b`;
 
-const API = "http://localhost:8110", ORIGIN = "http://localhost:3110";
+const API = process.env.E2E_API ?? "http://localhost:8110", ORIGIN = process.env.E2E_ORIGIN ?? "http://localhost:3110";
 const PASSWORD = "Correct-Horse-9", DESK = "gold-sales/sales-desk", SELL = 512_550, UNIT = 1_000_000;
 const root = { username: "superadmin", email: "superadmin@example.com", password: "E2e-Local-Pass-1234" };
 
@@ -60,15 +61,16 @@ if (!sql(`SELECT 1 FROM gold_price_set WHERE date='${today}' LIMIT 1`)) must(awa
 
 let category = (await list("/categories?search=Desk%20category", admin)).find((c) => c.categoryName === "Desk category")?.id;
 category ??= must(await call("POST", "/categories", admin, { categoryName: "Desk category" }), "category").id;
+const brandId = (await list("/brands", admin))[0]?.id; // an item needs a brand (backend rule)
 const item = async (name, karat, mg) => {
   let id = (await list(`/items?search=${encodeURIComponent(name)}`, admin)).find((i) => i.itemName === name)?.id;
-  id ??= must(await call("POST", "/items", admin, { itemName: name, isCoded: true, itemType: "gold", categoryId: category, karat, weight: mg, workmanshipMode: "per_gram", workmanshipValue: "300.00", cashbackMode: "per_gram", cashbackValue: "10.00" }), name).id;
+  id ??= must(await call("POST", "/items", admin, { itemName: name, isCoded: true, brandId, itemType: "gold", categoryId: category, karat, weight: mg, workmanshipMode: "per_gram", workmanshipValue: "300.00", cashbackMode: "per_gram", cashbackValue: "10.00" }), name).id;
   return id;
 };
 const ring = await item("Desk ring", "21", 5000), chain = await item("Desk chain 18", "18", 3000);
 const itemOf = async (name, itemType, karat, mg) => {
   let id = (await list(`/items?search=${encodeURIComponent(name)}`, admin)).find((i) => i.itemName === name)?.id;
-  id ??= must(await call("POST", "/items", admin, { itemName: name, isCoded: true, itemType, categoryId: category, karat, weight: mg, workmanshipMode: "per_gram", workmanshipValue: "50.00", cashbackMode: "per_gram", cashbackValue: "20.00" }), name).id;
+  id ??= must(await call("POST", "/items", admin, { itemName: name, isCoded: true, brandId, itemType, categoryId: category, karat, weight: mg, workmanshipMode: "per_gram", workmanshipValue: "50.00", cashbackMode: "per_gram", cashbackValue: "20.00" }), name).id;
   return id;
 };
 const bar = await itemOf("Desk gold bar 21", "gold", "21", 10000), silver = await itemOf("Desk silver 999", "other_or_silver", "999", 31000);

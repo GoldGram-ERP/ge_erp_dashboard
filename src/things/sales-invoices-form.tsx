@@ -1,5 +1,9 @@
 "use client";
-import { Button, Combobox, DataTable, Input, Seg, Td, Tr } from "@/components/ui";
+import { Combobox } from "@/components/ui";
+import { ActionBar, Banner, Button, ButtonLink, Chip, Field, Group, Icons, Input, Row as ListRow, Segmented, Select, Skeleton } from "@/components/hallmark";
+import { HmTotals } from "@/components/ui/HmTotals";
+import { HmBreakdown, HmDiscountBox, HmPaymentBlock, HmPriceButton } from "@/components/ui/HmPaymentBlock";
+import { governorateName } from "@/lib/governorates";
 // The new sales invoice, a workspace page. System values (number, gold price, date, branch, seller) are the system's and locked;
 // steps unlock in order (type + branch -> pieces -> customer -> payment -> save); money is integer piastres.
 // Also the invoice made from a reservation: /sales/invoices?reservation=<id> (the page then opens whole). Ported from sales-invoices-form.js.
@@ -14,17 +18,17 @@ import { isPhone } from "@/lib/phone";
 import { backendFieldErrors } from "@/lib/fields";
 import { useMe } from "@/lib/session";
 import { FormFields, useFieldsForm } from "@/components/fields/useFieldsForm";
-import { Icon, toast } from "@/components/engine";
+import { toast } from "@/components/engine";
 import { revealFirstError } from "@/lib/submit-guard";
 import { LINES_MAX, makingBase, paymentErrors, paymentKeyOf, readDiscount, sentBanks, totalsOf, type Bank } from "./sales-invoices-math";
-import { Choice, DiscountBox, ErrBox, PIECE_CODE, allPages, checkedCustomer, code6, customerFields, customerNameOf, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
-import { Breakdown, PaymentBlock, PriceButton, TotalsBar, accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
+import { PIECE_CODE, allPages, checkedCustomer, code6, customerFields, customerNameOf, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
+import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { pricePerGram } from "./item-math";
 import { Link as NavLink, useRouter } from "@/i18n/navigation";
 import { canOpen } from "@/nav/tree";
 import { ReservationForm } from "./sales-reservation-form";
-import { DeliveryGovernorateField, useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
-import { GiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
+import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
+import { HmGiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
 import { PieceScanner } from "./piece-scanner";
 
 type Line = Row;
@@ -272,16 +276,19 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
 
   // The type choice of a new invoice. Its third choice, Reservation (owner, 2026-11-26), is not an invoice: the page shows the reservation's own form.
   const typeCard = (
-    <div className="field" data-k="invoiceType" data-err={errs.invoiceType ? "" : undefined}><label className="flabel">{m("invoiceType")} *</label>
-      {reservationId ? <Input id="invoiceType" data-type="reservation" disabled readOnly value={m("invoiceTypes.reservation")} />
-        : <Seg label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
-          items={["sale", "delivery", "shipping", "reservation"].map((k) => ({ id: k, label: m(`invoiceTypes.${k}`), attrs: { "data-type": k } }))} />}
-      {errs.invoiceType && <ErrBox>{errs.invoiceType}</ErrBox>}</div>
+    <div data-k="invoiceType" data-err={errs.invoiceType ? "" : undefined}>
+      <Field label={`${m("invoiceType")} *`} error={errs.invoiceType}>
+        {/* an invoice made from a reservation keeps the type «حجز», read-only (main, 2026-11-26) */}
+        {reservationId ? <Input id="invoiceType" data-type="reservation" disabled readOnly value={m("invoiceTypes.reservation")} />
+          : <Segmented size="sm" label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
+            options={["sale", "delivery", "shipping", "reservation"].map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
+      </Field>
+    </div>
   );
   if (!edit && !reservationId && type === "reservation") {
     return (
       <>
-        <div className="card" id="sec-head">{typeCard}</div>
+        <div className="hallmark mb-3" id="sec-head"><Group title={L("العملية", "Operation")}><div className="p-3">{typeCard}</div></Group></div>
         {/* Saved: it is opened on the Reservations page; a person without that list stays here, told its number. */}
         <ReservationForm row={null} close={close} reload={reload} tr={tr}
           onSaved={(saved) => { if (canOpen(me, ["gold-sales/reservations-list"])) router.push(`/sales/reservations?open=${saved.id}`); else reload(); }} />
@@ -289,101 +296,157 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
     );
   }
 
-  // ── draw ──
-  const banner = (cls: string, body: ReactNode) => <div className={`note ${cls}`} role="alert" data-field-error>{body}</div>;
+  // ── draw (Hallmark kit, owner 2026-11-26: white cards with group labels, facts as rows, the finalizing actions in the floating bar) ──
+  const warn = (body: ReactNode, action?: ReactNode) => <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live action={action}>{body}</Banner></div>;
   const refusedCount = Object.keys(errs).length;
   const invoiced = made?.salesInvoiceId ? { number: made.salesInvoiceNumber ?? takenBy } : takenBy !== undefined ? { number: takenBy } : null;
-  const kv = (k: string, v: string) => <div className="kv"><span>{k}</span><span dir="ltr">{v}</span></div>;
+  const fact = (k: string, v: string) => <ListRow label={k}><span dir="ltr" className="block text-end tabular-nums text-label">{v || "—"}</span></ListRow>;
   const num = edit ? code6(edit.invoiceNumber) : next !== undefined ? code6(next) : chooseBranch ? t("common", "chooseBranchForNumber") : "";
   const partsOf = (l: Row) => ({ perGram: price ? pricePerGram({ sellPrice: price.sellPrice, silverSellPrice: price.silverSellPrice ?? null }, String(l.karat)) : null, weightMg: l.weight, workPerGram: l.makingChargePerGram ?? 0, count: 1 });
-  const paidBefore = made && <div className="field"><label htmlFor="paidOnReservation">{m("paidOnReservation")}</label><Input id="paidOnReservation" disabled dir="ltr" value={piastresText(made.totals.paid)} style={{ textAlign: "end" }} readOnly /></div>;
+  const paidBefore = made && <Field label={m("paidOnReservation")} htmlFor="paidOnReservation"><Input id="paidOnReservation" disabled dir="ltr" value={piastresText(made.totals.paid)} className="!w-36 text-end tabular-nums" readOnly /></Field>;
   const status = saving ? t("common", "savingNote") : lines.length === 0 ? m("saveNeedsPiece") : made ? m("fillAll") : m("saveWaits");
+  const errLine = (x: ReactNode) => <p role="alert" data-field-error className="text-meta font-medium text-danger">{x}</p>;
+  // DeliveryGovernorateField's rows, verbatim: the saved governorate first, then today's prices.
+  const govRows = edit?.deliveryGovernorate ? [{ governorate: edit.deliveryGovernorate as string, pricePiastres: savedFee }, ...delivery.prices.filter((p) => p.governorate !== edit.deliveryGovernorate)] : delivery.prices;
 
   return (
-    <form id="inv" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }} onInput={edited}>
-      <div id="banners">
-        {submitted && refusedCount > 0 && banner("warn", <b>{t("common", "couldNotSave", { count: refusedCount })}</b>)}
-        {general && banner("warn", <b>{general}</b>)}
-        {reservationId && !made && !gone && <div className="note" role="status">{t("common", "loading")}</div>}
-        {gone && banner("warn", <b>{m("reservationNotFound")}</b>)}
-        {invoiced && !gone && banner("", <><b>{m("invoicedBy")} <span dir="ltr">{invoiced.number ? code6(invoiced.number) : "—"}</span></b><br />{m("invoicedByNote")}</>)}
-        {refused && banner("warn", <b>{m("reservationRefused")}</b>)}
-        {mismatch && banner("warn", <><b>{errorText({ message: "reservationItemsMismatch" })}</b><ul>{mismatch.map((i, k) => <li key={k}>{m("mismatchLine", i as any)}</li>)}</ul></>)}
+    <form id="inv" className="hallmark" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }} onInput={edited}>
+      <div id="banners" className="mb-3 grid gap-2 empty:hidden">
+        {submitted && refusedCount > 0 && warn(<b>{t("common", "couldNotSave", { count: refusedCount })}</b>)}
+        {general && warn(<b>{general}</b>)}
+        {reservationId && !made && !gone && <Skeleton lines={4} />}
+        {gone && warn(<b>{m("reservationNotFound")}</b>)}
+        {invoiced && !gone && <Banner tone="info" icon={<Icons.Info aria-hidden />} live action={<Chip tone="malachite">{L("فاتورة", "Invoice")} <span dir="ltr">{invoiced.number ? code6(invoiced.number) : "—"}</span></Chip>}><b>{m("invoicedBy")}</b> {m("invoicedByNote")}</Banner>}
+        {refused && warn(<b>{m("reservationRefused")}</b>)}
+        {mismatch && warn(<><b>{errorText({ message: "reservationItemsMismatch" })}</b><ul className="mt-1 list-disc ps-5">{mismatch.map((i, k) => <li key={k}>{m("mismatchLine", i as any)}</li>)}</ul></>)}
       </div>
-      <div className="card"><h3>{edit ? `${t("common", "edit")} · ${code6(edit.invoiceNumber)}` : m("new")}</h3>
-        <div id="system">
-          {price === null && <div className="note warn">{m("noGoldPriceForDay")}</div>}
-          {kv(m("invoiceNumber"), num)}{kv(m("priceKarat"), price ? "21" : "")}{kv(m("priceDate"), price ? String(price.date).slice(0, 10) : "")}
-          {kv(m("goldPrice21k"), price ? piastresText(price.sellPrice) : "")}{kv(m("invoiceDate"), edit ? String(edit.invoiceDate).slice(0, 10) : today())}
-          {!pickBranch && kv(m("branch"), branchName)}{kv(m("seller"), edit ? (edit.employeeName ?? "") : (me?.name ?? ""))}{edit && kv(m("invoiceType"), m(`invoiceTypes.${edit.invoiceType}`))}
-        </div>
-      </div>
-      {!edit && <div className="card" id="sec-head">
-        {typeCard}
-        {pickBranch && <div className="field" data-k="branchId" style={{ marginTop: 12, maxWidth: 320 }}><label htmlFor="branchId">{m("branch")} *</label>
-          <Choice tr={tr} id="branchId" options={branches.map((b) => [b.id, b.branchName])} value={branchId} onChange={(v) => { setBranchId(v); setBranchName(branches.find((b) => b.id === v)?.branchName ?? ""); edited(); }} />
-          {errs.branchId && <ErrBox>{errs.branchId}</ErrBox>}</div>}
-      </div>}
 
-      {showPieces && (
-        <div className="card" id="sec-pieces">
-          {made && <><h3 className="grp-title">{m("fromReservation", { number: code6(made.reservationNumber) })} <small>{m("fromReservationNote")}</small></h3>
-            <DataTable fixedOrder bodyId="fillRows" head={[m("item"), m("karat"), { label: m("toFill"), num: true }, { label: m("agreedPrice"), num: true }]}>{made.lines.map((ln: Row, i: number) => <Tr key={i}><Td>{ln.itemName}</Td><Td dir="ltr">{ln.karat}</Td><Td num><b>{m("filledOf", { scanned: scannedOf(ln), expected: ln.quantity })}</b></Td><Td num>{piastresText(ln.linePrice)}</Td></Tr>)}</DataTable></>}
-          <h3>{m("pieces")} <small id="pcCount">{m("pieceCount", { count: lines.length })}</small></h3>
-          {fromHolds && <div className="note" id="held-note" role="status">{waitsForPieces ? <>{L("أضف قطع الحجز أولاً. ", "Add the reservation's pieces first. ")}<a href={`/${tr.locale}/sales/reservations?open=${made!.id}`}>{L("فتح الحجز", "Open the reservation")}</a></> : L("قطع الفاتورة هي القطع المحجوزة على الحجز.", "The invoice sells the pieces held on the reservation.")}</div>}
-          {!fromHolds && <div className="field" data-k="pieceCode" data-err={errs.pieceCode ? "" : undefined} style={{ maxWidth: 560 }}><label htmlFor="pc">{m("pieceCode")} *</label>
-            <div style={{ display: "flex", gap: 8 }}>
-              <Combobox id="pc" dir="ltr" mono maxLength={20} placeholder={m("pieceCodePlaceholder")} value={pc}
-                options={choices.filter((p) => !p.sold && !p.inTransfer && !lines.some((l) => l.pieceCode === p.pieceCode)).map((p) => ({ text: p.pieceCode, hint: `${p.itemName} · ${p.karat} · ${milligramsText(p.weight)}` }))}
-                onChange={(v) => { setPc(v); setPcErr(""); }} onPick={(o) => addPiece(o.text)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPiece(); } }} />
-              <Button id="scan-piece" onClick={() => setScanning(true)}><Icon name="camera" />{t("gold-sales", "pieceLookUp.scanWithCamera")}</Button>
-              <Button id="addPiece" onClick={() => addPiece()}><Icon name="plus" />{m("addPiece")}</Button></div>
-            {scanning && <PieceScanner label={m("pieceCode")} onClose={() => setScanning(false)} onCode={(c) => { setScanning(false); setPc(c); setPcErr(""); void addPiece(c); }} />}
-            <div className="help">{m("pieceCodeHint")}</div>
-            <div id="pcErr">{pcErr && <ErrBox>{pcErr}{pcErr === m("pieceNoGoldPrice") && <> <NavLink href="/setup/gold-prices">{m("enterGoldPrice")}</NavLink></>}</ErrBox>}{errs.pieceCode && <ErrBox>{errs.pieceCode}</ErrBox>}</div></div>}
-          <DataTable fixedOrder style={{ marginTop: 12 }} bodyId="lineRows" head={[m("lineHeading"), m("pieceCode"), m("item"), m("karat"), { label: m("weight"), num: true }, { label: m("weight24"), num: true }, { label: m("pricePerGram24"), num: true }, { label: m("goldValue"), num: true }, { label: m("makingCharge"), num: true }, { label: m("linePrice"), num: true }, ""]}>{lines.length === 0 && <Tr id="noPieces"><Td colSpan={11} className="mute" style={{ textAlign: "center", padding: "22px 12px" }}>{m("noPieces")}</Td></Tr>}{lines.map((l, i) => <FragmentRow key={l.pieceCode}>
-              <Tr data-line={i}><Td className="num">{i + 1}</Td><Td dir="ltr"><b>{l.pieceCode}</b></Td><Td>{l.itemName}</Td><Td dir="ltr">{l.karat}</Td>
-                <Td className="num">{milligramsText(l.weight)}</Td><Td className="num">{l.weight24Mg === null ? "—" : milligramsText(l.weight24Mg)}</Td><Td className="num">{l.pricePerGram24 === null ? "—" : piastresText(l.pricePerGram24)}</Td>
-                <Td className="num">{piastresText(l.goldValue)}</Td><Td className="num">{piastresText(l.makingCharge)}</Td><Td className="num">{made ? m("priceByReservation") : <PriceButton tr={tr} id={l.pieceCode} price={l.linePrice} parts={partsOf(l)} open={how === l.pieceCode} onToggle={() => setHow(how === l.pieceCode ? "" : l.pieceCode)} />}</Td>
-                <Td>{!fromHolds && <Button size="sm" danger data-rm={i} aria-label={m("removePiece", { code: l.pieceCode })} onClick={() => { setLines(lines.filter((_, j) => j !== i)); edited(); }}><Icon name="trash" size={15} />{m("remove")}</Button>}</Td></Tr>
-              {how === l.pieceCode && !made && <Tr><Td colSpan={11} style={{ height: "auto", whiteSpace: "normal" }}><Breakdown tr={tr} id={l.pieceCode} parts={partsOf(l)} price={l.linePrice} /></Td></Tr>}
-              {lineErr[l.pieceCode] && <Tr><Td colSpan={11}><ErrBox>{lineErr[l.pieceCode]}</ErrBox></Td></Tr>}
-            </FragmentRow>)}</DataTable>
-        </div>
-      )}
-
-      {showCustomer && <div className="card" id="sec-customer"><h3>{m("customer")}</h3><FormFields form={cust} fields={checkedCustomer(tr, customerFields(tr, Boolean(made)))} />
-        {shipping && <div className="formgrid"><DeliveryGovernorateField tr={tr} value={governorate} read={delivery} disabled={Boolean(edit) || saving} error={errs.deliveryGovernorate}
-          saved={edit?.deliveryGovernorate ? { governorate: edit.deliveryGovernorate, pricePiastres: savedFee } : undefined}
-          onChange={(v) => { setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); edited(); }} /></div>}
-        <GiftFields tr={tr} on={gift} onToggle={(v) => { setGift(v); setRecipientErr({}); edited(); }} value={recipient} onChange={(v) => { setRecipient(v); setRecipientErr({}); }} errors={recipientErr} /></div>}
-
-      {showPayment && (
-        <div className="card" id="sec-payment">
-          <h3>{m("payments")} <small>{made ? (nothingToPay ? m("nothingToPay") : m("restToPay")) : m("cashOnly")}</small></h3>
-          {nothingToPay ? <div className="formgrid">{paidBefore}</div>
-            : <PaymentBlock tr={tr} total={tot.total - (made?.totals.paid ?? 0)} cash={cash} onCash={(v) => { setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { edited(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} before={paidBefore} />}
-          <div className="field" data-k="cashDiscount" style={{ maxWidth: 420, marginTop: 14 }}><label htmlFor="cashDiscount">{m("cashDiscount")}</label>
-            <DiscountBox tr={tr} may={mayDiscount(me!)} kind={kind} disc={disc} lockedValue={made ? (made.totals.discount ?? 0) : undefined} onKind={setKind} onDisc={setDisc}
-              help={m("cashDiscountHint", { max: piastresText(base) })} error={d.tooBig ? <ErrBox>{m("cashDiscountAbove", { max: piastresText(base) })}</ErrBox> : d.invalid ? <ErrBox>{m("cashDiscountInvalid")}</ErrBox> : errs.cashDiscount ? <ErrBox>{errs.cashDiscount}</ErrBox> : null} /></div>
-          <TotalsBar tr={tr} bar={tot} />
-          <div id="payMsg">
-            {short && tot.left !== 0 ? <ErrBox>{tot.left > 0 ? m("paidShort", { left: piastresText(tot.left) }) : m("paidOver", { over: piastresText(-tot.left) })}</ErrBox>
-              : payRefusal ? banner("warn", <b>{made ? m("reservationPaymentsMismatch", { remaining: piastresText(payRefusal.total), paid: piastresText(payRefusal.paid) }) : errorText({ message: "paymentsMismatch", values: { total: piastresText(payRefusal.total), paid: piastresText(payRefusal.paid) } })}</b>) : null}
+      <div className="grid max-w-[920px] gap-4 pb-4">
+        <Group title={edit ? <span className="flex items-center gap-2">{t("common", "edit")} <Chip><span dir="ltr">{code6(edit.invoiceNumber)}</span></Chip></span> : L("بيانات الفاتورة", "Invoice details")}>
+          {price === null && <div className="p-3"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{m("noGoldPriceForDay")}</Banner></div>}
+          <div id="system">
+            {fact(m("invoiceNumber"), num)}{fact(m("priceKarat"), price ? "21" : "")}{fact(m("priceDate"), price ? String(price.date).slice(0, 10) : "")}
+            {fact(m("goldPrice21k"), price ? piastresText(price.sellPrice) : "")}{fact(m("invoiceDate"), edit ? String(edit.invoiceDate).slice(0, 10) : today())}
+            {!pickBranch && fact(m("branch"), branchName)}{fact(m("seller"), edit ? (edit.employeeName ?? "") : (me?.name ?? ""))}{edit && fact(m("invoiceType"), m(`invoiceTypes.${edit.invoiceType}`))}
           </div>
-        </div>
-      )}
+        </Group>
+
+        {!edit && <div id="sec-head"><Group title={L("العملية", "Operation")}>
+          <div className="flex flex-wrap items-start gap-4 p-3">
+            {typeCard}
+            {pickBranch && <div className="w-56 max-w-full" data-k="branchId" data-err={errs.branchId ? "" : undefined}>
+              <Field label={`${m("branch")} *`} htmlFor="branchId-btn" error={errs.branchId}>
+                <Select id="branchId-btn" options={branches.map((b) => ({ value: String(b.id), label: b.branchName }))} value={branchId} invalid={!!errs.branchId} placeholder={L("اختار الفرع", "Choose the branch")}
+                  onChange={(v) => { setBranchId(v); setBranchName(branches.find((b) => b.id === v)?.branchName ?? ""); edited(); }} />
+              </Field></div>}
+          </div>
+        </Group></div>}
+
+        {showPieces && (
+          <div id="sec-pieces" className="grid gap-4">
+            {made && <Group title={<span>{m("fromReservation", { number: code6(made.reservationNumber) })} <span className="meta">{m("fromReservationNote")}</span></span>}>
+              <div id="fillRows">{made.lines.map((ln: Row, i: number) => (
+                <ListRow key={i} label={<span className="flex items-center gap-1.5">{ln.itemName} <Chip><span dir="ltr">{ln.karat}</span></Chip></span>}>
+                  <span className="flex items-center justify-end gap-2"><Chip tone={scannedOf(ln) === ln.quantity ? "malachite" : "amber"}>{m("filledOf", { scanned: scannedOf(ln), expected: ln.quantity })}</Chip><b dir="ltr" className="tabular-nums">{piastresText(ln.linePrice)}</b></span>
+                </ListRow>))}</div>
+            </Group>}
+            <Group title={<span>{m("pieces")} <span className="meta" id="pcCount">{m("pieceCount", { count: lines.length })}</span></span>}>
+              {fromHolds && <div className="p-3" id="held-note" role="status"><Banner tone="info" icon={<Icons.Info aria-hidden />}
+                action={waitsForPieces ? <ButtonLink size="sm" variant="soft" href={`/${tr.locale}/sales/reservations?open=${made!.id}`}>{L("افتح الحجز", "Open the reservation")}</ButtonLink> : undefined}>
+                {waitsForPieces ? L("ضيف قطع الحجز الأول.", "Add the reservation's pieces first.") : L("قطع الفاتورة هي القطع المحجوزة على الحجز.", "The invoice sells the pieces held on the reservation.")}</Banner></div>}
+              {!fromHolds && <div className="p-3" data-k="pieceCode" data-err={errs.pieceCode ? "" : undefined}>
+                <Field label={`${m("pieceCode")} *`} htmlFor="pc" hint={m("pieceCodeHint")}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-64 max-w-full [&_input]:h-8 [&_input]:w-full [&_input]:rounded-full [&_input]:bg-fill [&_input]:px-3.5 [&_input]:text-body">{/* the shared piece-code Combobox (free typing + suggestions), drawn as a kit field */}
+                      <Combobox id="pc" dir="ltr" mono maxLength={20} placeholder={m("pieceCodePlaceholder")} value={pc}
+                        options={choices.filter((p) => !p.sold && !p.inTransfer && !lines.some((l) => l.pieceCode === p.pieceCode)).map((p) => ({ text: p.pieceCode, hint: `${p.itemName} · ${p.karat} · ${milligramsText(p.weight)}` }))}
+                        onChange={(v) => { setPc(v); setPcErr(""); }} onPick={(o) => addPiece(o.text)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPiece(); } }} />
+                    </div>
+                    <Button id="addPiece" size="sm" variant="soft" pending={adding} icon={<Icons.Plus aria-hidden />} onClick={() => addPiece()}>{m("addPiece")}</Button>
+                    <Button id="scan-piece" size="sm" variant="soft" icon={<Icons.Camera aria-hidden />} onClick={() => setScanning(true)}>{t("gold-sales", "pieceLookUp.scanWithCamera")}</Button>
+                  </div>
+                </Field>
+                {scanning && <PieceScanner label={m("pieceCode")} onClose={() => setScanning(false)} onCode={(c) => { setScanning(false); setPc(c); setPcErr(""); void addPiece(c); }} />}
+                <div id="pcErr" className="mt-1 grid gap-1 empty:hidden">{pcErr && errLine(<>{pcErr}{pcErr === m("pieceNoGoldPrice") && <> <NavLink href="/setup/gold-prices" className="underline">{m("enterGoldPrice")}</NavLink></>}</>)}{errs.pieceCode && errLine(errs.pieceCode)}</div>
+              </div>}
+              <div id="lineRows">
+                {lines.length === 0 && <div id="noPieces" className="meta px-3 py-3">{m("noPieces")}</div>}
+                {lines.map((l, i) => (
+                  <div key={l.pieceCode} data-line={i} className="grid gap-2 border-t border-line px-3 py-2 first:border-t-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="grid min-w-0 gap-1">
+                        <span className="flex flex-wrap items-center gap-2"><span className="meta tabular-nums">{i + 1}</span><b dir="ltr" className="font-mono font-semibold">{l.pieceCode}</b><span className="text-label">{l.itemName}</span></span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <Chip><span dir="ltr">{l.karat}</span></Chip>
+                          <Chip>{m("weight")} <span dir="ltr">{milligramsText(l.weight)}</span></Chip>
+                          <Chip>{m("weight24")} <span dir="ltr">{l.weight24Mg === null ? "—" : milligramsText(l.weight24Mg)}</span></Chip>
+                          <Chip>{m("pricePerGram24")} <span dir="ltr">{l.pricePerGram24 === null ? "—" : piastresText(l.pricePerGram24)}</span></Chip>
+                          <Chip>{m("goldValue")} <span dir="ltr">{piastresText(l.goldValue)}</span></Chip>
+                          <Chip>{m("makingCharge")} <span dir="ltr">{piastresText(l.makingCharge)}</span></Chip>
+                        </span>
+                      </div>
+                      <span className="flex items-center gap-1">
+                        {made ? <span className="meta">{m("priceByReservation")}</span> : <HmPriceButton tr={tr} id={l.pieceCode} price={l.linePrice} parts={partsOf(l)} open={how === l.pieceCode} onToggle={() => setHow(how === l.pieceCode ? "" : l.pieceCode)} />}
+                        {!fromHolds && <Button size="sm" variant="quiet" iconOnly data-rm={i} label={m("removePiece", { code: l.pieceCode })} icon={<Icons.Trash2 aria-hidden />} onClick={() => { setLines(lines.filter((_, j) => j !== i)); edited(); }} />}
+                      </span>
+                    </div>
+                    {how === l.pieceCode && !made && <HmBreakdown tr={tr} id={l.pieceCode} parts={partsOf(l)} price={l.linePrice} />}
+                    {lineErr[l.pieceCode] && errLine(lineErr[l.pieceCode])}
+                  </div>
+                ))}
+              </div>
+            </Group>
+          </div>
+        )}
+
+        {showCustomer && <div id="sec-customer"><Group title={m("customer")}>
+          <div className="grid gap-3 p-3">
+            <FormFields form={cust} fields={checkedCustomer(tr, customerFields(tr, Boolean(made)))} />
+            {shipping && <div className="w-64 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
+              <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}
+                hint={delivery.failed ? L("مقدرناش نقرا أسعار التوصيل.", "Could not read the delivery prices.")
+                  : delivery.loaded && govRows.length === 0 ? L("مفيش محافظة ليها سعر. ضيفها من صفحة أسعار التوصيل.", "No governorate has a price yet. Add it on the Delivery charges page.")
+                  : L("سعر التوصيل بيتضاف على الإجمالي.", "The delivery price is added to the total.")}>
+                <Select id="deliveryGovernorate-btn" options={govRows.map((p) => ({ value: p.governorate, label: `${governorateName(p.governorate, tr.isAr)} · ${piastresText(p.pricePiastres)}` }))} value={governorate}
+                  invalid={!!errs.deliveryGovernorate} disabled={Boolean(edit) || saving} placeholder={L("اختار المحافظة", "Choose the governorate")}
+                  onChange={(v) => { setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); edited(); }} />
+              </Field></div>}
+            <HmGiftFields tr={tr} on={gift} onToggle={(v) => { setGift(v); setRecipientErr({}); edited(); }} value={recipient} onChange={(v) => { setRecipient(v); setRecipientErr({}); }} errors={recipientErr} />
+          </div>
+        </Group></div>}
+
+        {showPayment && (
+          <div id="sec-payment" className="grid gap-4">
+            <Group title={<span>{m("payments")} <span className="meta">{made ? (nothingToPay ? m("nothingToPay") : m("restToPay")) : m("cashOnly")}</span></span>}>
+              <div className="grid gap-4 p-3">
+                {nothingToPay ? paidBefore
+                  : <HmPaymentBlock tr={tr} total={tot.total - (made?.totals.paid ?? 0)} cash={cash} onCash={(v) => { setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { edited(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} before={paidBefore} />}
+                <div data-k="cashDiscount">
+                  <Field label={m("cashDiscount")} htmlFor="cashDiscount">
+                    <HmDiscountBox tr={tr} may={mayDiscount(me!)} kind={kind} disc={disc} lockedValue={made ? (made.totals.discount ?? 0) : undefined} onKind={setKind} onDisc={setDisc}
+                      help={m("cashDiscountHint", { max: piastresText(base) })} error={d.tooBig ? errLine(m("cashDiscountAbove", { max: piastresText(base) })) : d.invalid ? errLine(m("cashDiscountInvalid")) : errs.cashDiscount ? errLine(errs.cashDiscount) : null} />
+                  </Field>
+                </div>
+              </div>
+            </Group>
+            <HmTotals tr={tr} bar={tot} />
+            <div id="payMsg" className="empty:hidden">
+              {short && tot.left !== 0 ? errLine(tot.left > 0 ? m("paidShort", { left: piastresText(tot.left) }) : m("paidOver", { over: piastresText(-tot.left) }))
+                : payRefusal ? warn(<b>{made ? m("reservationPaymentsMismatch", { remaining: piastresText(payRefusal.total), paid: piastresText(payRefusal.paid) }) : errorText({ message: "paymentsMismatch", values: { total: piastresText(payRefusal.total), paid: piastresText(payRefusal.paid) } })}</b>) : null}
+            </div>
+          </div>
+        )}
+      </div>
 
       {showPayment && open && (
-        <div className="formbar" id="sec-save">
-          <Button variant="primary" type="submit" aria-disabled={!may} style={may ? undefined : { opacity: 0.6 }}><Icon name="check" />{saving ? t("common", "saving") : t("common", "save")}</Button>
-          <Button id="cancelInv" onClick={close}>{t("common", "cancel")}</Button>
-          {!may && <span className="help" role="status">{status}</span>}
-        </div>
+        <ActionBar label={L("الإجمالي والحفظ", "Total and save")}
+          summary={<span className="flex items-baseline gap-1.5"><span className="meta">{L("الإجمالي", "Total")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{piastresText(tot.total)}<small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b></span>}>
+          {!may && <span className="meta max-w-56" role="status">{status}</span>}
+          <Button id="cancelInv" variant="soft" onClick={close}>{t("common", "cancel")}</Button>
+          <Button id="sec-save" variant="primary" type="submit" pending={saving} aria-disabled={!may} className={may ? undefined : "opacity-60"} icon={<Icons.Check aria-hidden />}>{saving ? t("common", "saving") : t("common", "save")}</Button>
+        </ActionBar>
       )}
     </form>
   );
 }
-
-const FragmentRow = ({ children }: { children: ReactNode }) => <>{children}</>;

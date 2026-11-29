@@ -5,12 +5,15 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-const API = "http://localhost:8104", ORIGIN = "http://localhost:3104";
+// E2E_API / E2E_ORIGIN / E2E_DB_URL point it at another stack (native Postgres through psql.exe), e.g. the dashboard e2e copy.
+const API = process.env.E2E_API ?? "http://localhost:8104", ORIGIN = process.env.E2E_ORIGIN ?? "http://localhost:3104";
 const PASSWORD = "Correct-Horse-9", DESK = "gold-sales/sales-desk", SELL = 512_550, UNIT = 1_000_000;
 const root = { username: "superadmin", email: "superadmin@example.com", password: "E2e-Local-Pass-1234" };
 
 const sql = (q) => {
-  const r = spawnSync("wsl", ["-d", "Ubuntu", "-u", "postgres", "--", "psql", "-p", "5433", "-d", "ge_erp_sd", "-tA", "-c", q], { windowsHide: true, encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+  const r = process.env.E2E_DB_URL
+    ? spawnSync("C:/Program Files/PostgreSQL/18/bin/psql.exe", [process.env.E2E_DB_URL, "-tA", "-c", q], { windowsHide: true, encoding: "utf8" })
+    : spawnSync("wsl", ["-d", "Ubuntu", "-u", "postgres", "--", "psql", "-p", "5433", "-d", "ge_erp_sd", "-tA", "-c", q], { windowsHide: true, encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
   if (r.status !== 0) throw new Error(r.stderr);
   return r.stdout.trim();
 };
@@ -38,7 +41,7 @@ const makeUser = async (username, firstName, extra) => {
 let branchId = sql(`SELECT id FROM branch WHERE branch_name='Desk branch' AND deleted_at IS NULL LIMIT 1`);
 if (!branchId) {
   // the backend's own command line makes the first Admin (a user needs a branch, a branch needs an Admin), as scripts/seed-users.mjs does
-  const cli = spawnSync(process.execPath, ["dist/modules/access/create-user.cli.js", "deskfull", "deskfull@example.com", PASSWORD, "Desk full"], { windowsHide: true, cwd: new URL("../../../worktrees/sd-backend", import.meta.url), encoding: "utf8", env: { ...process.env, DATABASE_URL: "postgresql://ge:ge_e2e@localhost:5433/ge_erp_sd", REDIS_URL: "redis://localhost:6391", BETTER_AUTH_SECRET: "e2e-local-secret-e2e-local-secret-0123456789", ALLOWED_EMAIL_DOMAIN: "example.com", API_PUBLIC_URL: API, DASHBOARD_ORIGIN: ORIGIN, PORT: "8104", SUPER_ADMIN_USERNAME: root.username, SUPER_ADMIN_EMAIL: root.email, SUPER_ADMIN_PASSWORD: root.password } });
+  const cli = spawnSync(process.execPath, ["dist/modules/access/create-user.cli.js", "deskfull", "deskfull@example.com", PASSWORD, "Desk full"], { windowsHide: true, cwd: process.env.E2E_BACKEND_DIR ?? new URL("../../../worktrees/sd-backend", import.meta.url), encoding: "utf8", env: { ...process.env, DATABASE_URL: process.env.E2E_DB_URL ?? "postgresql://ge:ge_e2e@localhost:5433/ge_erp_sd", REDIS_URL: "redis://localhost:6391", BETTER_AUTH_SECRET: "e2e-local-secret-e2e-local-secret-0123456789", ALLOWED_EMAIL_DOMAIN: "example.com", API_PUBLIC_URL: API, DASHBOARD_ORIGIN: ORIGIN, PORT: "8104", SUPER_ADMIN_USERNAME: root.username, SUPER_ADMIN_EMAIL: root.email, SUPER_ADMIN_PASSWORD: root.password } });
   if (cli.status !== 0) throw new Error(cli.stderr);
   sql(`UPDATE "user" SET user_type='admin', must_change_password=false WHERE username='deskfull'`);
   const adminId = sql(`SELECT id FROM "user" WHERE username='deskfull'`);
@@ -48,6 +51,10 @@ if (!branchId) {
 await makeUser("agent1", "Agent One", { userType: "user", branchId, screens: [DESK], canGiveCashDiscount: true });
 await makeUser("agent2", "Agent Two", { userType: "user", branchId, screens: [DESK] });
 await makeUser("deskadmin", "Desk Admin", { userType: "admin", branchId, screens: [DESK] });
+// A User sees the Sales desk only with an allowed sales channel, and a draft needs a seller (a call center or branch sales role).
+// shortcut: SQL as the other seed steps here; the Users form sets both.
+sql(`UPDATE "user" SET business_role='branch_sales' WHERE username IN ('agent1','agent2')`);
+sql(`INSERT INTO user_sales_channel (user_id, sales_channel_id, allowed, updated_at) SELECT u.id, (SELECT id FROM sales_channel WHERE deleted_at IS NULL ORDER BY 1 LIMIT 1), true, now() FROM "user" u WHERE u.username IN ('agent1','agent2') ON CONFLICT DO NOTHING`);
 
 const admin = await signIn("deskfull@example.com", PASSWORD);
 // gold price for today (the latest saved set is the one in force)
@@ -56,9 +63,10 @@ if (!sql(`SELECT 1 FROM gold_price_set WHERE date='${today}' LIMIT 1`)) must(awa
 
 let category = (await list("/categories?search=Desk%20category", admin)).find((c) => c.categoryName === "Desk category")?.id;
 category ??= must(await call("POST", "/categories", admin, { categoryName: "Desk category" }), "category").id;
+const brandId = (await list("/brands", admin))[0]?.id; // an item needs a brand (backend rule)
 const item = async (name, karat, mg) => {
   let id = (await list(`/items?search=${encodeURIComponent(name)}`, admin)).find((i) => i.itemName === name)?.id;
-  id ??= must(await call("POST", "/items", admin, { itemName: name, isCoded: true, itemType: "gold", categoryId: category, karat, weight: mg, workmanshipMode: "per_gram", workmanshipValue: "300.00", cashbackMode: "per_gram", cashbackValue: "10.00" }), name).id;
+  id ??= must(await call("POST", "/items", admin, { itemName: name, isCoded: true, brandId, itemType: "gold", categoryId: category, karat, weight: mg, workmanshipMode: "per_gram", workmanshipValue: "300.00", cashbackMode: "per_gram", cashbackValue: "10.00" }), name).id;
   return id;
 };
 const ring = await item("Desk ring", "21", 5000), chain = await item("Desk chain 18", "18", 3000);

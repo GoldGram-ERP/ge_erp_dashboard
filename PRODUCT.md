@@ -16,7 +16,7 @@ A rebuild of the company's retail ERP: one Next.js web app (the dashboard) on a 
 Built for gold retail, which a general ERP could not copy truthfully: exact gold weight and price rules (karats, workmanship and cashback per gram, whole-pound rounding, a small piece charged as one gram, Visa uplift), piece-by-piece stock with QR labels, and one pricing function behind the quote, the WhatsApp text and the invoice. Arabic first, with Egyptian colloquial (masri) copy.
 
 ## Operating Context
-Sales desk quotes with a live gold price and a WhatsApp message to the customer; sales invoices, reservations, returns and gifts; purchases and coding of pieces; stock count with a live board; treasury, banks and expenses; reports and prints. Several branches and roles (User, Admin, Super admin). Times are a 12-hour clock in the Cairo time zone.
+Sales desk quotes with a live gold price and a WhatsApp message to the customer; sales invoices, reservations, returns and gifts; purchases and coding of pieces; stock count with a live board; treasury, banks and expenses; reports and prints. Several branches and roles (User, Admin, Super admin). Times are a 12-hour clock in the Cairo time zone, marked AM / PM in both languages.
 
 ## Capabilities and Constraints
 - Money and gold weight use exact decimal types (piastres, milligrams), never floating point.
@@ -26,7 +26,7 @@ Sales desk quotes with a live gold price and a WhatsApp message to the customer;
 - One component library (Animate UI as the main library) and one size scale from global CSS variables; no raw HTML controls.
 
 ## Brand Commitments
-Arabic-first, RTL and masri voice; the app's own warm cream and gold look; small calm controls from one scale; library components only; exact decimals and no hard deletes; no customer, employee or merchant personal data in the repository.
+Arabic-first, RTL and masri voice; part of the GoldGram brand, sharing the GoldGram store dashboard's identity (owner, 2026-11-26); small calm controls from one scale; library components only; exact decimals and no hard deletes; no customer, employee or merchant personal data in the repository.
 
 ## Evidence on Hand
 The repository's `CLAUDE.md` and the running dashboard (src/things, src/components/ui, src/app/globals.css). No testimonials, benchmarks or customer data exist or may be invented.

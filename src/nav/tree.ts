@@ -271,6 +271,14 @@ export const NAV: NavGroup[] = [
      "administration/settings"
     ]
    },
+   // Price protection: the two windows and the tolerance. Admin and Super admin edit (the backend refuses anyone else); the same screen key as Settings.
+   {
+    "id": "price-protection",
+    "route": "/setup/price-protection",
+    "screens": [
+     "administration/settings"
+    ]
+   },
    // Test printer: label printer tests (size, orientation, layout, rotation). Admin and Super admin only, the same screen key as Settings.
    {
     "id": "test-printer",

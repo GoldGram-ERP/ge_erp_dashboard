@@ -4,13 +4,13 @@
 // and GET /stock-counts/:id/pieces (counted, remaining, no longer in stock; paged, searched on the server).
 // Live: every few seconds while the page is visible and online (react-query pauses the interval when the tab is hidden and
 // when offline), and at once after each scan (the scan invalidates ["stock-count", id]). A closed count is frozen: no polling.
-import { Button, DataTable, Input, Seg, SortedTable, Td, Toggle, Tr } from "@/components/ui";
+// Rendered on the Hallmark kit (inset groups, chips, big tabular numbers, like the desk's quote column).
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { milligramsText, timeText } from "@/lib/format";
 import { useT } from "@/lib/t";
-import { Icon } from "@/components/engine";
+import { Button, Checkbox, Chip, Group, Icons, Progress, SearchPill, Segmented, Table, Td } from "@/components/hallmark";
 import { CopyButton } from "@/components/shell/copy-button";
 
 export const LIVE_EVERY_MS = 5000;
@@ -34,8 +34,28 @@ export function useLive(id: string, open: boolean) {
 
 function Grams({ mg }: { mg: number }) {
   const { m } = useM();
-  return <span dir="ltr" className="sc-grams">{m("grams", { w: milligramsText(mg) })}</span>;
+  return <span dir="ltr" className="tabular-nums [unicode-bidi:isolate]">{m("grams", { w: milligramsText(mg) })}</span>;
 }
+
+const NUM = "text-end tabular-nums";
+const SUB = "mb-1.5 px-3 text-[0.75rem] font-semibold text-secondary";
+
+function Pager({ prefix, page, pages, setPage }: { prefix: string; page: number; pages: number; setPage: (n: number) => void }) {
+  const { m } = useM();
+  if (pages <= 1) return null;
+  return (
+    <div className="mt-2 flex items-center justify-between gap-2 px-1">
+      <span className="meta tabular-nums">{m("pageOf", { page, pages })}</span>
+      <span className="flex gap-1.5">
+        <Button size="sm" variant="soft" id={`${prefix}-prev`} disabled={page <= 1} onClick={() => setPage(page - 1)}>{m("prevPage")}</Button>
+        <Button size="sm" variant="soft" id={`${prefix}-next`} disabled={page >= pages} onClick={() => setPage(page + 1)}>{m("nextPage")}</Button>
+      </span>
+    </div>
+  );
+}
+const CodeCell = ({ p }: { p: BoardPiece }) => <span className="inline-flex items-center gap-0.5 font-mono"><span dir="ltr">{p.pieceCode}</span><CopyButton text={p.pieceCode} size={16} /></span>;
+const ItemCell = ({ p }: { p: BoardPiece }) => <><span dir="ltr" className="text-tertiary tabular-nums">{p.itemCode}</span> {p.itemName}</>;
+const Wt = ({ mg }: { mg: number }) => <span dir="ltr" className="whitespace-nowrap">{milligramsText(mg)}</span>;
 
 // ───── Summary: progress, and expected / counted / remaining in pieces, grams and 24K grams ─────
 export function Summary({ live, updatedAt, paused }: { live: Live; updatedAt: number; paused: boolean }) {
@@ -44,39 +64,39 @@ export function Summary({ live, updatedAt, paused }: { live: Live; updatedAt: nu
   const { totals } = live;
   const pct = live.progressPercent;
   const tile = (key: string, label: string, tally: Tally, tone: "" | "good" | "warn" = "") => (
-    <div className={`sc-tile ${tone}`} id={`sc-sum-${key}`}>
-      <span className="sc-tile-k">{label}</span>
-      <strong className="sc-tile-n" dir="ltr">{tally.pieces.toLocaleString("en-US")}</strong>
-      <Grams mg={tally.weightMg} />
-      {tally.weight24Mg > 0 && <small dir="ltr">{m("grams24", { w: milligramsText(tally.weight24Mg) })}</small>}
+    <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5" id={`sc-sum-${key}`}>
+      <span className="text-meta font-semibold text-tertiary">{label}</span>
+      <strong className={`text-[1.75rem] font-bold leading-tight tracking-[-0.02em] tabular-nums ${tone === "good" ? "text-malachite" : tone === "warn" ? "text-amber" : "text-label"}`}>{tally.pieces.toLocaleString("en-US")}</strong>
+      <span className="text-meta text-secondary"><Grams mg={tally.weightMg} /></span>
+      {tally.weight24Mg > 0 && <small dir="ltr" className="text-meta text-tertiary tabular-nums">{m("grams24", { w: milligramsText(tally.weight24Mg) })}</small>}
     </div>
   );
   const left = totals.remaining.pieces;
+  const when = m("liveUpdated", { time: `⁦${timeText(updatedAt, locale, true)}⁩` });   // isolated so "4:06 PM" keeps its order inside Arabic
   return (
-    <section className="sc-summary" aria-labelledby="sc-sum-title" id="sc-summary">
-      <div className="sc-sum-head">
-        <h3 id="sc-sum-title" className="grp-title">{m("liveTitle")}</h3>
-        <span className={`sc-live ${paused ? "off" : closed ? "frozen" : ""}`} role="status" id="sc-updated">
-          <i />{paused ? m("livePaused") : m("liveUpdated", { time: timeText(updatedAt, locale, true) })}
-        </span>
-      </div>
-      {pct === null ? <p className="help">{m("noneExpected")}</p> : (
-        <div className="sc-progress">
-          <div className="sc-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={m("progress", { percent: pct })}>
-            <span style={{ transform: `scaleX(${pct / 100})` }} />
+    <Group title={<span id="sc-sum-title">{m("liveTitle")}</span>} action={
+      <span role="status" id="sc-updated">
+        {paused ? <Chip tone="amber" icon={<Icons.WifiOff aria-hidden />}>{m("livePaused")}</Chip>
+          : closed ? <Chip tone="neutral" icon={<Icons.Lock aria-hidden />}>{when}</Chip>
+          : <Chip tone="malachite" icon={<span className="size-1.5 rounded-full bg-current" aria-hidden />}>{when}</Chip>}
+      </span>
+    }>
+      <section id="sc-summary" aria-labelledby="sc-sum-title">
+        {pct === null ? <p className="meta px-3 py-2.5">{m("noneExpected")}</p> : (
+          <div className="flex items-center gap-3 border-b border-line px-3 py-2.5">
+            <div className="flex-1"><Progress value={pct} label={m("progress", { percent: pct })} /></div>
+            <span className="text-body font-bold tabular-nums" id="sc-pct">{m("progress", { percent: pct })}</span>
           </div>
-          <span className="sc-pct" id="sc-pct">{m("progress", { percent: pct })}</span>
+        )}
+        <div className="grid grid-cols-3 [&>*+*]:border-s [&>*+*]:border-line">
+          {tile("expected", m("actual"), totals.expected)}
+          {tile("counted", m("counted"), totals.counted, "good")}
+          {tile("remaining", closed ? m("missing") : m("remaining"), totals.remaining, left > 0 ? "warn" : "good")}
         </div>
-      )}
-      <div className="sc-tiles">
-        {tile("expected", m("actual"), totals.expected)}
-        {tile("counted", m("counted"), totals.counted, "good")}
-        {tile("remaining", closed ? m("missing") : m("remaining"), totals.remaining, left > 0 ? "warn" : "good")}
-        {totals.outside.pieces > 0 && tile("outside", m("outside"), totals.outside, "warn")}
-      </div>
-      {!closed && pct !== null && left === 0 && <p className="sc-alldone" role="status"><Icon name="check" size={16} />{m("allDone")}</p>}
-      {totals.outside.pieces > 0 && <p className="help">{m("outsideHelp")}</p>}
-    </section>
+        {totals.outside.pieces > 0 && <div className="border-t border-line">{tile("outside", m("outside"), totals.outside, "warn")}<p className="meta px-3 pb-2.5">{m("outsideHelp")}</p></div>}
+        {!closed && pct !== null && left === 0 && <p className="flex items-center gap-1.5 border-t border-line px-3 py-2.5 font-semibold text-malachite" role="status"><Icons.Check className="size-4" aria-hidden />{m("allDone")}</p>}
+      </section>
+    </Group>
   );
 }
 
@@ -101,46 +121,38 @@ export function Breakdown({ id, live }: { id: string; live: Live }) {
   const { totals } = live;
   return (
     <section aria-labelledby="sc-bd-title" id="sc-breakdown">
-      <h3 id="sc-bd-title" className="grp-title">{m("breakdown")}</h3>
-      <div className="sc-tools">
-        <label className="search sc-search"><Icon name="search" size={16} />
-          <Input id="sc-bd-search" type="search" value={typed} placeholder={m("searchPieces")} aria-label={m("searchPieces")} onChange={(e) => setTyped(e.target.value)} />
-        </label>
-        <Toggle id="sc-bd-notdone" className="sc-check" checked={notDoneFirst} onChange={(v) => { setNotDoneFirst(v); setPage(1); }}>{m("notDoneFirst")}</Toggle>
+      <h3 id="sc-bd-title" className={SUB}>{m("breakdown")}</h3>
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <SearchPill id="sc-bd-search" value={typed} onChange={setTyped} placeholder={m("searchPieces")} label={m("searchPieces")} />
+        <Checkbox id="sc-bd-notdone" checked={notDoneFirst} onChange={(v) => { setNotDoneFirst(v); setPage(1); }} label={m("notDoneFirst")} />
       </div>
-      {/* fixedOrder: a server-paged list whose order is the list itself (the remaining first, or by code) and the backend takes no sort */}
-      <DataTable fixedOrder className="sc-table" tableId="sc-bd-table" aria-busy={q.isFetching}
-        head={[m("pieceCode"), m("item"), m("category"), m("karat"), { label: m("weight"), num: true }, m("status"), m("scannedAt"), m("scannedBy")]}
-        foot={data && data.items.length > 0 ? (
-          <Tr className="foot">
-            <Td colSpan={4}>{m("actual")}: {totals.expected.pieces.toLocaleString("en-US")}</Td>
-            <Td num dir="ltr">{milligramsText(totals.expected.weightMg)}</Td>
-            <Td colSpan={3}>{m("counted")}: {totals.counted.pieces.toLocaleString("en-US")} · {leftLabel}: {totals.remaining.pieces.toLocaleString("en-US")}</Td>
-          </Tr>
-        ) : undefined}>
-        {data && data.items.length === 0 && <Tr><Td colSpan={8} className="help">{m("noPieces")}</Td></Tr>}
-        {data?.items.map((p) => (
-          <Tr key={p.pieceCode}>
-            <Td><span className="sc-code"><span dir="ltr">{p.pieceCode}</span><CopyButton text={p.pieceCode} size={16} /></span></Td>
-            <Td><span dir="ltr" className="sc-mute">{p.itemCode}</span> {p.itemName}</Td>
-            <Td>{p.categoryName}</Td>
-            <Td dir="ltr">{p.karat}</Td>
-            <Td num dir="ltr">{milligramsText(p.weightMg)}</Td>
-            <Td>{p.scannedAt ? m("counted") : leftLabel}</Td>
-            <Td dir="ltr">{p.scannedAt ? timeText(p.scannedAt, locale, true) : "—"}</Td>
-            <Td>{p.scannedByName ?? "—"}</Td>
-          </Tr>
-        ))}
-      </DataTable>
-      {pages > 1 && (
-        <div className="pager">
-          <span>{m("pageOf", { page, pages })}</span>
-          <span>
-            <Button id="sc-bd-prev" disabled={page <= 1} onClick={() => setPage(page - 1)}>{m("prevPage")}</Button>
-            <Button id="sc-bd-next" disabled={page >= pages} onClick={() => setPage(page + 1)}>{m("nextPage")}</Button>
-          </span>
-        </div>
-      )}
+      {/* a server-paged list whose order is the list itself (the remaining first, or by code) and the backend takes no sort */}
+      <div id="sc-bd-table" aria-busy={q.isFetching}>
+        <Table head={[m("pieceCode"), m("item"), m("category"), m("karat"), <span key="w" className="block text-end">{m("weight")}</span>, m("status"), m("scannedAt"), m("scannedBy")]}>
+          {!data && <tr><Td colSpan={8}><span className="block h-3 w-1/2 animate-pulse rounded-full bg-fill-strong motion-reduce:animate-none" /></Td></tr>}
+          {data && data.items.length === 0 && <tr><Td colSpan={8}><span className="meta">{m("noPieces")}</span></Td></tr>}
+          {data?.items.map((p) => (
+            <tr key={p.pieceCode}>
+              <Td><CodeCell p={p} /></Td>
+              <Td><ItemCell p={p} /></Td>
+              <Td>{p.categoryName}</Td>
+              <Td><span dir="ltr">{p.karat}</span></Td>
+              <Td className={NUM}><Wt mg={p.weightMg} /></Td>
+              <Td>{p.scannedAt ? <Chip tone="malachite">{m("counted")}</Chip> : <Chip tone={closed ? "carnelian" : "amber"}>{leftLabel}</Chip>}</Td>
+              <Td><span dir="ltr" className="whitespace-nowrap tabular-nums">{p.scannedAt ? timeText(p.scannedAt, locale, true) : "—"}</span></Td>
+              <Td>{p.scannedByName ?? "—"}</Td>
+            </tr>
+          ))}
+          {data && data.items.length > 0 && (
+            <tr className="bg-fill font-semibold">
+              <Td colSpan={4}>{m("actual")}: <span className="tabular-nums">{totals.expected.pieces.toLocaleString("en-US")}</span></Td>
+              <Td className={NUM}><Wt mg={totals.expected.weightMg} /></Td>
+              <Td colSpan={3}>{m("counted")}: <span className="tabular-nums">{totals.counted.pieces.toLocaleString("en-US")}</span> · {leftLabel}: <span className="tabular-nums">{totals.remaining.pieces.toLocaleString("en-US")}</span></Td>
+            </tr>
+          )}
+        </Table>
+      </div>
+      <Pager prefix="sc-bd" page={page} pages={pages} setPage={setPage} />
     </section>
   );
 }
@@ -171,40 +183,32 @@ export function PieceLists({ id, live }: { id: string; live: Live }) {
   const data = q.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const scanned = list !== "remaining";
+  const span = scanned ? 7 : 5;
   return (
     <section aria-labelledby="sc-pl-title" id="sc-pieces">
-      <h3 id="sc-pl-title" className="grp-title">{m("piecesTitle")}</h3>
-      <div className="sc-tools">
-        <Seg label={m("piecesTitle")} value={list} onChange={(k) => { setList(k); setPage(1); }}
-          items={tabs.map(([k, label]) => ({ id: k, label, attrs: { id: `sc-pl-${k}` } }))} />
-        <label className="search sc-search"><Icon name="search" size={16} />
-          <Input id="sc-pl-search" type="search" value={typed} placeholder={m("searchPieces")} aria-label={m("searchPieces")} onChange={(e) => setTyped(e.target.value)} />
-        </label>
+      <h3 id="sc-pl-title" className={SUB}>{m("piecesTitle")}</h3>
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <Segmented size="sm" label={m("piecesTitle")} value={list} onChange={(k) => { setList(k); setPage(1); }} options={tabs.map(([k, label]) => ({ value: k, label: <span id={`sc-pl-${k}`}>{label}</span> }))} />
+        <SearchPill id="sc-pl-search" value={typed} onChange={setTyped} placeholder={m("searchPieces")} label={m("searchPieces")} />
       </div>
-      {/* fixedOrder: a server-paged list whose order is the list itself (newest scan / by code) and the backend takes no sort */}
-      <DataTable fixedOrder id="sc-pl-table" className="sc-table" aria-busy={q.isFetching}
-        head={[m("pieceCode"), m("item"), m("category"), m("karat"), { label: m("weight"), num: true }, ...(scanned ? [m("scannedAt"), m("scannedBy")] : [])]}>
-        {data && data.items.length === 0 && <Tr><Td colSpan={scanned ? 7 : 5} className="help">{m("noPieces")}</Td></Tr>}
-        {data?.items.map((p) => (
-          <Tr key={p.pieceCode}>
-            <Td><span className="sc-code"><span dir="ltr">{p.pieceCode}</span><CopyButton text={p.pieceCode} size={16} /></span></Td>
-            <Td><span dir="ltr" className="sc-mute">{p.itemCode}</span> {p.itemName}</Td>
-            <Td>{p.categoryName}</Td>
-            <Td dir="ltr">{p.karat}</Td>
-            <Td num dir="ltr">{milligramsText(p.weightMg)}</Td>
-            {scanned && <><Td dir="ltr">{timeText(p.scannedAt, locale, true)}</Td><Td>{p.scannedByName ?? "—"}</Td></>}
-          </Tr>
-        ))}
-      </DataTable>
-      {pages > 1 && (
-        <div className="pager">
-          <span>{m("pageOf", { page, pages })}</span>
-          <span>
-            <Button id="sc-pl-prev" disabled={page <= 1} onClick={() => setPage(page - 1)}>{m("prevPage")}</Button>
-            <Button id="sc-pl-next" disabled={page >= pages} onClick={() => setPage(page + 1)}>{m("nextPage")}</Button>
-          </span>
-        </div>
-      )}
+      {/* a server-paged list whose order is the list itself (newest scan / by code) and the backend takes no sort */}
+      <div id="sc-pl-table" aria-busy={q.isFetching}>
+        <Table head={[m("pieceCode"), m("item"), m("category"), m("karat"), <span key="w" className="block text-end">{m("weight")}</span>, ...(scanned ? [m("scannedAt"), m("scannedBy")] : [])]}>
+          {!data && <tr><Td colSpan={span}><span className="block h-3 w-1/2 animate-pulse rounded-full bg-fill-strong motion-reduce:animate-none" /></Td></tr>}
+          {data && data.items.length === 0 && <tr><Td colSpan={span}><span className="meta">{m("noPieces")}</span></Td></tr>}
+          {data?.items.map((p) => (
+            <tr key={p.pieceCode}>
+              <Td><CodeCell p={p} /></Td>
+              <Td><ItemCell p={p} /></Td>
+              <Td>{p.categoryName}</Td>
+              <Td><span dir="ltr">{p.karat}</span></Td>
+              <Td className={NUM}><Wt mg={p.weightMg} /></Td>
+              {scanned && <><Td><span dir="ltr" className="whitespace-nowrap tabular-nums">{timeText(p.scannedAt, locale, true)}</span></Td><Td>{p.scannedByName ?? "—"}</Td></>}
+            </tr>
+          ))}
+        </Table>
+      </div>
+      <Pager prefix="sc-pl" page={page} pages={pages} setPage={setPage} />
     </section>
   );
 }
@@ -216,15 +220,16 @@ export function ScanFeedback({ last }: { last: LastScan }) {
   const { m, locale } = useM();
   const title = last.kind === "ok" ? m("scanOk") : last.kind === "already" ? m("scanAlready") : m("scanRefused");
   const p = last.piece;
+  const tone = last.kind === "ok" ? "bg-malachite-b text-malachite" : last.kind === "already" ? "bg-lapis-b text-lapis" : "bg-carnelian-b text-carnelian";
   return (
-    <div key={last.at} className={`sc-last ${last.kind}`} id="sc-last" role="status" aria-live="polite">
-      <Icon name={last.kind === "ok" ? "check" : "alert"} size={18} />
-      <div>
-        <span className="sc-last-k">{m("lastScan")} · {title}</span>
-        <strong dir="ltr" className="sc-last-code">{last.code}</strong>
-        {p && <span className="sc-last-d">{p.itemName} · {p.categoryName} · <span dir="ltr">{p.karat}</span> · <Grams mg={p.weightMg} /></span>}
-        {last.kind === "already" && p?.scannedAt && <span className="sc-last-d">{m("scanAlreadyAt", { time: timeText(p.scannedAt, locale), name: p.scannedByName ?? "—" })}</span>}
-        {last.reason && <span className="sc-last-d">{last.reason}</span>}
+    <div key={last.at} className={`flex items-start gap-3 rounded-2xl px-4 py-3 ${tone}`} id="sc-last" role="status" aria-live="polite">
+      {last.kind === "ok" ? <Icons.CircleCheck className="mt-0.5 size-5 shrink-0" aria-hidden /> : <Icons.CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-meta font-semibold">{m("lastScan")} · {title}</span>
+        <strong dir="ltr" className="self-start font-mono text-[1.5rem] font-bold leading-tight text-label">{last.code}</strong>
+        {p && <span className="text-meta text-secondary">{p.itemName} · {p.categoryName} · <span dir="ltr">{p.karat}</span> · <Grams mg={p.weightMg} /></span>}
+        {last.kind === "already" && p?.scannedAt && <span className="text-meta text-secondary">{m("scanAlreadyAt", { time: timeText(p.scannedAt, locale), name: p.scannedByName ?? "—" })}</span>}
+        {last.reason && <span className="text-meta font-medium">{last.reason}</span>}
       </div>
     </div>
   );
@@ -237,19 +242,17 @@ export function MissingPreview({ live }: { live: Live }) {
   if (left.pieces === 0) return <p id="sc-save-none">{m("saveNothingMissing")}</p>;
   const karats = live.byKarat.filter((l) => l.remaining.pieces > 0);
   const items = live.byItem.filter((l) => l.remaining.pieces > 0);
+  const end = (k: string, label: string) => <span key={k} className="block text-end">{label}</span>;
   return (
-    <div id="sc-save-preview" className="sc-preview">
+    <div id="sc-save-preview" className="hallmark flex flex-col gap-3">
       <p><strong>{m("saveMissing", { count: m("scannedCount", { count: left.pieces }), w: milligramsText(left.weightMg) })}</strong></p>
-      <SortedTable className="sc-table" rows={karats} rowKey={(l) => l.karat} cols={[
-        { key: "karat", label: m("karat"), kind: "text", get: (l) => l.karat, show: (l) => l.karat, ltr: true },
-        { key: "pieces", label: m("piecesCol"), kind: "number", get: (l) => l.remaining.pieces, show: (l) => l.remaining.pieces, num: true },
-        { key: "grams", label: m("gramsCol"), kind: "number", get: (l) => l.remaining.weightMg, show: (l) => milligramsText(l.remaining.weightMg), num: true, ltr: true }]} />
-      <SortedTable className="sc-table sc-preview-items" rows={items} rowKey={(l) => `${l.itemId}:${l.karat}`} cols={[
-        { key: "item", label: m("item"), kind: "text", get: (l) => l.itemName, show: (l) => <><span dir="ltr" className="sc-mute">{l.itemCode}</span> {l.itemName}</> },
-        { key: "karat", label: m("karat"), kind: "text", get: (l) => l.karat, show: (l) => l.karat, ltr: true },
-        { key: "pieces", label: m("piecesCol"), kind: "number", get: (l) => l.remaining.pieces, show: (l) => l.remaining.pieces, num: true },
-        { key: "grams", label: m("gramsCol"), kind: "number", get: (l) => l.remaining.weightMg, show: (l) => milligramsText(l.remaining.weightMg), num: true, ltr: true }]} />
-      <p className="help">{m("saveFinal")}</p>
+      <Table head={[m("karat"), end("p", m("piecesCol")), end("g", m("gramsCol"))]}>
+        {karats.map((l) => <tr key={l.karat}><Td><span dir="ltr">{l.karat}</span></Td><Td className={NUM}>{l.remaining.pieces}</Td><Td className={NUM}><Wt mg={l.remaining.weightMg} /></Td></tr>)}
+      </Table>
+      <Table className="max-h-64 overflow-y-auto" head={[m("item"), m("karat"), end("p", m("piecesCol")), end("g", m("gramsCol"))]}>
+        {items.map((l) => <tr key={`${l.itemId}:${l.karat}`}><Td><span dir="ltr" className="text-tertiary tabular-nums">{l.itemCode}</span> {l.itemName}</Td><Td><span dir="ltr">{l.karat}</span></Td><Td className={NUM}>{l.remaining.pieces}</Td><Td className={NUM}><Wt mg={l.remaining.weightMg} /></Td></tr>)}
+      </Table>
+      <p className="meta">{m("saveFinal")}</p>
     </div>
   );
 }

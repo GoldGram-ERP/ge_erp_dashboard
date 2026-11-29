@@ -1,0 +1,131 @@
+/* The engine's pages on the Hallmark kit (owner, 2026-11-26): list = title · count, one row of filter pills, rows in one inset
+   white group; record and form sheets are glass; form fields sit in white cards with a group label; Save lives in the ActionBar.
+   Everything is scoped under `.hallmark` so legacy screens outside the engine keep their look. */
+
+/* ───── List page ───── */
+.hallmark.eng { gap: 0.75rem; padding-bottom: 1.5rem; }
+.hallmark .eng-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.hallmark .eng-title { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; color: var(--label); }
+.hallmark .eng-sub { font-weight: 500; color: var(--tertiary); }
+.hallmark .eng-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.hallmark .eng-views { display: flex; }
+.hallmark .eng-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.hallmark .eng-sum { display: inline-flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
+.hallmark .eng-sum .fb-chip { display: inline-flex; gap: 0.25rem; align-items: center; min-height: 1.75rem; padding: 0 0.625rem; border-radius: 999px; background: var(--fill); font-size: 0.75rem; }
+.hallmark .eng-sum .fb-chip b { font-weight: 500; color: var(--tertiary); }
+.hallmark .eng-sum .fb-none { font-size: 0.75rem; color: var(--tertiary); }
+
+/* Non-select filters (dates, numbers, text, ticks) use the shared field component; here it becomes a compact 32 px pill with
+   the label inside as a prefix and the value in its own white well (the RangePill look). One ring: only the focused well. */
+.hallmark .eng-fields { display: contents; }
+.hallmark .eng-fields .field { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding-inline: 0.75rem 0.25rem; border-radius: 999px; background: var(--fill); flex: none; min-width: 0; margin: 0; }
+.hallmark .eng-fields .field > label { font-size: 0.8125rem; font-weight: 400; color: var(--tertiary); white-space: nowrap; margin: 0; }
+.hallmark .eng-fields .field input:not([type=checkbox]):not([type=radio]) { height: 1.5rem; min-height: 1.5rem; width: 7.5rem; border-radius: 999px; border: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); padding-inline: 0.625rem; font-size: 0.8125rem; outline: none; }
+.hallmark .eng-fields .field input:not([type=checkbox]):not([type=radio]):focus { box-shadow: inset 0 0 0 1.5px var(--tint); }
+.hallmark .eng-fields .field :is(.dp-btn, .sel-btn) { height: 1.5rem; min-height: 1.5rem; border-radius: 999px; border: 0; background: var(--field); box-shadow: inset 0 0 0 1px var(--field-line); font-size: 0.8125rem; }
+.hallmark .eng-fields .field :is(.dp-btn, .sel-btn):focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--tint); }
+.hallmark .eng-fields .field:has(input[type=checkbox]) { padding-inline: 0.75rem; flex-direction: row-reverse; }
+
+/* Rows: one inset white group; aligned columns on wide screens */
+.hallmark .eng-table { overflow-x: auto; }
+.hallmark .eng-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.hallmark .eng-table th { background: transparent; height: 2.25rem; padding: 0 0.875rem; font-size: 0.75rem; font-weight: 600; color: var(--tertiary); border-bottom: 1px solid var(--line); }
+.hallmark .eng-table td { height: 2.5rem; padding: 0 0.875rem; font-size: 0.8125rem; color: var(--label); border-bottom: 1px solid var(--line); }
+.hallmark .eng-table tbody tr:last-child td { border-bottom: 0; }
+.hallmark .eng-table tr.row { transition: background-color 100ms; }
+.hallmark .eng-table tr.row:hover td { background: var(--fill); }
+.hallmark .eng-table tr.row:active td { background: var(--fill-strong); }
+.hallmark .eng-table tr.row:focus-visible { outline: none; }
+.hallmark .eng-table tr.row:focus-visible td { box-shadow: inset 0 1.5px 0 var(--tint), inset 0 -1.5px 0 var(--tint); }
+.hallmark .eng-table tr.row[aria-selected=true] td { background: var(--fill); }
+.hallmark .eng-table .id { color: var(--label); font-weight: 600; }
+.hallmark .eng-table .sort-arrow[data-dir=asc], .hallmark .eng-table .sort-arrow[data-dir=desc] { color: var(--label); }
+.hallmark .eng-table .th-sort:focus-visible { outline: none; box-shadow: 0 0 0 1.5px var(--tint); }
+.hallmark .eng-table tr.grp td { background: var(--grouped); color: var(--secondary); font-size: 0.75rem; height: 2rem; }
+.hallmark .eng-table tr.foot td { background: var(--grouped); font-weight: 700; }
+.hallmark .eng-table .st { gap: 0.375rem; }
+.hallmark .eng-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.hallmark .eng-pages { display: inline-flex; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
+
+/* Phones: each row stacks as label → value lines inside the same group */
+@media (max-width: 640px) {
+  .hallmark .eng-table:not(.narrow) thead { display: none; }
+  .hallmark .eng-table:not(.narrow) tr.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0.75rem; padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--line); }
+  .hallmark .eng-table:not(.narrow) tbody tr:last-child { border-bottom: 0; }
+  .hallmark .eng-table:not(.narrow) tr.row td { display: contents; }
+  .hallmark .eng-table:not(.narrow) tr.row td::before { content: attr(data-label); color: var(--tertiary); font-size: 0.75rem; align-self: center; }
+  .hallmark .eng-table:not(.narrow) tr.row td > * , .hallmark .eng-table:not(.narrow) tr.row td { white-space: normal; }
+  .hallmark .eng-table:not(.narrow) tr.row:hover { background: var(--fill); }
+  .hallmark .eng-table:not(.narrow) tr.grp td, .hallmark .eng-table:not(.narrow) tr.foot td { display: block; height: auto; padding: 0.5rem 0.875rem; }
+}
+
+/* ───── Sheets (record and form): glass sliding from the side ───── */
+.hallmark .sheet.eng-sheet {
+  background: color-mix(in srgb, var(--content) 84%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px var(--line), 0 2px 6px rgb(0 0 0 / 0.06), 0 24px 48px -12px rgb(0 0 0 / 0.24);
+}
+@media (prefers-reduced-transparency: reduce) { .hallmark .sheet.eng-sheet { background: var(--content); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+.hallmark .sheet.eng-sheet h2 { font-size: 1.0625rem; font-weight: 700; color: var(--label); }
+.hallmark .sheet.eng-sheet .body { padding-bottom: 0; }
+.hallmark .sheet.eng-sheet .ic-btn { width: 2rem; height: 2rem; border-radius: 999px; background: var(--fill); display: inline-grid; place-items: center; }
+.hallmark .sheet.eng-sheet .ic-btn:hover { background: var(--fill-strong); }
+
+/* Groups (record facts and form fields): a group label over one white card */
+.hallmark :is(.sheet, .eng-form) .grp-title { margin: 0 0 0.375rem; padding-inline: 0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--secondary); background: none; }
+.hallmark :is(.sheet, .eng-form) .grp-panel { background: var(--content); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); padding: 0 0.875rem; margin: 0; column-gap: 1.5rem; }
+.hallmark :is(.sheet, .eng-form) .grp-panel .kv span { padding: 0.5625rem 0; font-size: 0.8125rem; }
+.hallmark :is(.sheet, .eng-form) .grp-panel .kv span:first-child { color: var(--tertiary); font-weight: 400; }
+.hallmark :is(.sheet, .eng-form) .grp-panel .kv span:last-child { color: var(--label); font-weight: 600; }
+.hallmark :is(.sheet, .eng-form) .grp-panel .kv:not(:first-child) span { border-top: 1px solid var(--line); }
+.hallmark :is(.sheet, .eng-form) .grp-panel.formgrid { padding: 0.875rem; gap: 0.75rem 1rem; }
+.hallmark :is(.sheet, .eng-form) .sections { display: flex; flex-direction: column; gap: 1rem; }
+.hallmark :is(.sheet, .eng-form) .field > label { font-size: 0.75rem; font-weight: 500; color: var(--secondary); }
+.hallmark :is(.sheet, .eng-form) .field :is(.sel-btn, .dp-btn) { min-height: 2rem; height: 2rem; border-radius: 10px; }
+.hallmark :is(.sheet, .eng-form) .note { border-radius: 12px; background: var(--lapis-b, var(--fill)); color: var(--label); padding: 0.625rem 0.875rem; font-size: 0.8125rem; }
+
+/* Form page */
+.hallmark .eng-form { max-width: 56rem; }
+.hallmark .eng-state { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+
+/* The back pill points toward the list: ← in English, → in Arabic */
+.hallmark .back { background: var(--fill); color: var(--label); }
+.hallmark .back:hover { background: var(--fill-strong); }
+[dir=rtl] .hallmark .back svg, .hallmark[dir=rtl] .back svg { transform: scaleX(-1); }
+
+/* The sheet is sized to its content (owner, 2026-11-26: a short form sat in a full-width sheet with empty space): at most 40rem,
+   anchored to the edge it slides in from; phones keep the full width. */
+.hallmark .sheet.eng-sheet { inset-inline-start: auto; inset-inline-end: var(--gap, 16px); width: min(40rem, calc(100% - 2 * var(--gap, 16px))); }
+.hallmark .sheet.eng-sheet .body { max-width: none; }
+.hallmark .sheet.eng-sheet .grp-panel.formgrid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.hallmark .sheet.eng-sheet :is(.sections, .sections > *, .grp, .grp-panel, form) { width: 100%; max-width: none; }
+/* Forms fill their column (owner eyes pass, 2026-11-26: a narrow card beside a big empty gap); fields flow two-up when there is room. */
+.hallmark .eng-form { width: 100%; }
+.hallmark .eng-form :is(.sections, .sections > *, .grp, .grp-panel) { width: 100%; max-width: none; }
+.hallmark .eng-form .grp-panel.formgrid { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+
+/* Tables inside sheets and forms (owner, 2026-11-26: "this table doesn't follow the new theme"): the same white card with hairline rows as the
+   list tables, not the old cream tray with white pill rows. */
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel:has(> .table:only-child),
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel:has(> div:only-child > .table:only-child) { background: transparent; box-shadow: none; padding: 0; }
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel .table { background: var(--content); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); padding: 0; margin-block: 0; overflow-x: auto; }
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel .table th { background: transparent; height: 2.25rem; padding: 0 0.875rem; font-size: 0.75rem; font-weight: 600; color: var(--tertiary); border-bottom: 1px solid var(--line); }
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel .table td { background: transparent; height: 2.5rem; padding: 0 0.875rem; font-size: 0.8125rem; color: var(--label); border-bottom: 1px solid var(--line); border-radius: 0; }
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel .table tbody tr:last-child td { border-bottom: 0; }
+.hallmark :is(.sheet, .eng-form, .eng-body) .grp-panel .table tr.row:hover td { background: var(--fill); }
+/* Header and cells share one edge (owner, 2026-11-26: "doesn't follow the line"): number cells carry dir="ltr", so `start` meant the
+   left edge for them while the header's start was the right edge in Arabic. Align by the page's direction, not the cell's. */
+html[dir=rtl] .hallmark :is(.eng-table, .grp-panel .table) :is(th, td) { text-align: right; }
+html[dir=ltr] .hallmark :is(.eng-table, .grp-panel .table) :is(th, td) { text-align: left; }
+/* A view whose one column is a rich card (e.g. the piece look-up, owner 2026-11-26): no table chrome, the card drawn like the sheet's facts. */
+.hallmark .eng-table:has(thead th:only-child) { background: transparent; box-shadow: none; }
+.hallmark .eng-table table:has(thead th:only-child) thead { display: none; }
+.hallmark .eng-table table:has(thead th:only-child) td { height: auto; padding: 0; border: 0; white-space: normal; max-width: none; background: transparent !important; }
+.hallmark .eng-table .grp-title { margin: 0 0 0.375rem; padding: 0 0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--secondary); background: none; border-radius: 0; height: auto; }
+.hallmark .eng-table .grp-panel { background: var(--content); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); padding: 0 0.875rem; }
+.hallmark .eng-table .grp-panel .kv span { padding: 0.5625rem 0; font-size: 0.8125rem; }
+.hallmark .eng-table .grp-panel .kv span:first-child { color: var(--tertiary); font-weight: 400; }
+.hallmark .eng-table .grp-panel .kv span:last-child { color: var(--label); font-weight: 600; }
+.hallmark .eng-table .grp-panel .kv:not(:first-child) span { border-top: 1px solid var(--line); }
+.hallmark .eng-table .grp-block + .grp-block { margin-top: 1rem; }

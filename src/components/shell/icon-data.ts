@@ -12,6 +12,7 @@ export const ICON_DATA: Record<string, string> = {
  "download": "<path d=\"M12 3v12m0 0 4-4m-4 4-4-4\"/><path d=\"M4 21h16\"/>",
  "refresh": "<path d=\"M3 12a9 9 0 0 1 15-6.7L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-15 6.7L3 16\"/><path d=\"M3 21v-5h5\"/>",
  "back": "<path d=\"m9 18 6-6-6-6\"/>",
+ "arrow-back": "<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>",
  "out": "<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5M21 12H9\"/>",
  "lock": "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>",
  "key": "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"m10.8 12.2 9-9M17 6l3 3M14 9l2 2\"/>",

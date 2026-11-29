@@ -1,11 +1,11 @@
 import { test as base } from '@e2e-dev/web';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { NAV, canOpen } from '../../src/nav/tree.ts';
+import { NAV, canOpen, leafShown } from '../../src/nav/tree.ts';
 
-export { NAV, canOpen };
+export { NAV, canOpen, leafShown };
 const require = createRequire(import.meta.url);
-export const WEB = `http://localhost:${process.env.E2E_PORT ?? '3100'}`;
+export const WEB = process.env.APP_URL ?? `http://localhost:${process.env.E2E_PORT ?? '3100'}`;
 export const API = process.env.E2E_API ?? 'http://localhost:8100';
 export const PASSWORD = process.env.E2E_PASSWORD ?? 'E2e-Local-Pass-1234'; // local test accounts only (seeded by scripts/seed-users.mjs)
 export type Role = 'superadmin' | 'e2eadmin' | 'e2euser';
@@ -89,8 +89,9 @@ export async function seed(tag = stamp()) {
   const must = async (p: Promise<{ status: number; body: any }>) => { const r = await p; if (r.status >= 300) throw new Error(`seed failed ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
   const cat = await must(api('POST', '/categories', { categoryName: `E2E Cat ${tag}`, qrLabel: false }));
   // the name is typed with the item (the backend adds it to the category), as the item form does
+  const brandId = (await must(api('GET', '/brands'))).items[0].id as string; // an item needs a brand now (backend rule)
   const itemForm = {
-    itemName: `E2E Ring ${tag}`, isCoded: true, itemType: 'gold', categoryId: cat.id, karat: '21', weight: 5000,
+    itemName: `E2E Ring ${tag}`, isCoded: true, brandId, itemType: 'gold', categoryId: cat.id, karat: '21', weight: 5000,
     workmanshipMode: 'per_gram', workmanshipValue: '50.00', cashbackMode: 'per_gram', cashbackValue: '0.00',
   };
   const item = await must(api('POST', '/items', itemForm));

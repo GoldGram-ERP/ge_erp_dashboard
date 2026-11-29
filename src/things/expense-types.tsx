@@ -1,4 +1,5 @@
 "use client";
+import { Banner, Icons } from "@/components/hallmark";
 // أنواع المصروفات: expenses/expense-types, expense-types-list. Ported from docs/nav-preview/app/things/expense-types.js.
 // List sends only: search, page, order=newest, deleted=only (Super admin). Create POST {expenseTypeName}; edit PATCH the same; delete = soft delete.
 import type { FieldConfig, MakeConfig, ThingConfig } from "@/lib/engine-types";
@@ -42,7 +43,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
       endpoint: (r) => `/expense-types/${r.id}`,
       render: (r) => (
         <>
-          {r.deletedAt && <div className="note warn">{m("deletedBadge")}</div>}
+          {r.deletedAt && <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{m("deletedBadge")}</Banner>}
           <Section title={m("details")}>
             <Kv k={m("expenseCode")}><Ltr>{code6(r.expenseCode)}</Ltr></Kv>
             <Kv k={m("expenseTypeName")}><bdi dir="auto">{r.expenseTypeName}</bdi></Kv>

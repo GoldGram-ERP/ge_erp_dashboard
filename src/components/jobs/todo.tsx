@@ -2,9 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { api } from "@/lib/api";
-import { Link } from "@/i18n/navigation";
-import { Icon } from "@/components/shell/icon";
-import { Button } from "@/components/ui";
+import { Button, ButtonLink, Group, Icons, Skeleton } from "@/components/hallmark";
 import { findJob, firstShownStep, isVisible, jobName, runHref, type Lang } from "@/nav/jobs";
 import { handOverDone } from "@/lib/jobs/hand-over";
 import type { Me } from "@/stores/ui";
@@ -41,30 +39,29 @@ export function TodoPanel({ me, always }: { me: Me; always?: boolean }) {
   const lang = useLocale() as Lang;
   const q = useQuery({ queryKey: ["todo", me.id], queryFn: () => loadTodo(me), staleTime: 30_000 });
   const data = q.data;
-  if (!data) return always ? <div className="skeleton" aria-busy="true"><i /><i /></div> : null;
+  if (!data) return always ? <div className="hallmark" aria-busy="true"><Group><div className="p-3"><Skeleton lines={2} /></div></Group></div> : null;
   if (!data.hasData && data.alerts.length === 0 && !always) return null;
   const empty = !data.lines.length && !data.alerts.length && !data.handOvers.length;
   const done = async (id: string) => { await handOverDone(id).catch(() => {}); q.refetch(); };
+  const go = (href: string, text: string) => <ButtonLink size="sm" variant="soft" href={href} className="shrink-0">{text}<Icons.ChevronLeft aria-hidden className="ltr:rotate-180" /></ButtonLink>;
   return (
-    <section className="bubble b-todo" aria-labelledby="todo-title">
-      <h2 className="pill" id="todo-title">{t("todo.title")}</h2>
-      {empty ? <p className="quiet-note" data-todo-empty>{t("todo.empty")}</p> : (
-        <ul className="jt-list">
-          {data.alerts.map((a) => (
-            <li className="jt-row warn" key={a.key} data-alert={a.key}><span className="jt-ico"><Icon name="alert" size={18} /></span><span className="jt-text">{home("alertLocked", { count: a.count })}</span>
-              <Link className="jt-go" href={a.href}>{home("alertLockedAction")}<span className="jt-arrow"><Icon name="back" size={16} /></span></Link></li>
-          ))}
-          {data.lines.map((l) => (
-            <li className="jt-row" key={l.key} data-todo={l.key}><span className="jt-text">{t(`todo.${l.key}`, { count: l.count })}</span>
-              <Link className="jt-go" href={l.href}>{jobName(findJob(l.jobId), lang)}<span className="jt-arrow"><Icon name="back" size={16} /></span></Link></li>
-          ))}
-          {data.handOvers.map(({ row, jobId, href }) => (
-            <li className="jt-row" key={row.id} data-hand-over={jobId}><span className="jt-text">{t("todo.handOver", { job: jobName(findJob(jobId), lang), from: row.from })}</span>
-              <Link className="jt-go" href={href}>{jobName(findJob(jobId), lang)}<span className="jt-arrow"><Icon name="back" size={16} /></span></Link>
-              <Button size="sm" onClick={() => done(row.id)}>{t("todo.handOverDone")}</Button></li>
-          ))}
-        </ul>
-      )}
+    <section className="hallmark" aria-labelledby="todo-title">
+      <Group title={<span id="todo-title">{t("todo.title")}</span>}>
+        {empty ? <p className="meta p-3" data-todo-empty>{t("todo.empty")}</p> : null}
+        {data.alerts.map((a) => (
+          <div className="flex min-h-[2.375rem] items-center gap-3 px-3 py-1.5" key={a.key} data-alert={a.key}><Icons.TriangleAlert aria-hidden className="size-4 shrink-0 text-amber" /><span className="min-w-0 flex-1 text-body text-label">{home("alertLocked", { count: a.count })}</span>
+            {go(a.href, home("alertLockedAction"))}</div>
+        ))}
+        {data.lines.map((l) => (
+          <div className="flex min-h-[2.375rem] items-center gap-3 px-3 py-1.5" key={l.key} data-todo={l.key}><span className="min-w-0 flex-1 text-body text-label">{t(`todo.${l.key}`, { count: l.count })}</span>
+            {go(l.href, jobName(findJob(l.jobId), lang))}</div>
+        ))}
+        {data.handOvers.map(({ row, jobId, href }) => (
+          <div className="flex min-h-[2.375rem] flex-wrap items-center gap-2 px-3 py-1.5" key={row.id} data-hand-over={jobId}><span className="min-w-0 flex-1 text-body text-label">{t("todo.handOver", { job: jobName(findJob(jobId), lang), from: row.from })}</span>
+            {go(href, jobName(findJob(jobId), lang))}
+            <Button size="sm" variant="soft" onClick={() => done(row.id)}>{t("todo.handOverDone")}</Button></div>
+        ))}
+      </Group>
     </section>
   );
 }

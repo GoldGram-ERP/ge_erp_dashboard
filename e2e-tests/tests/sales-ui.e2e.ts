@@ -15,14 +15,18 @@ async function openForm(go: any, browser: any, screen: any, lang: 'en' | 'ar', c
   }
   await go('superadmin', '/sales/invoices?new=create', lang);
   await browser.locator('#ws [data-type=sale]').tap(); // the sidebar language switch is also a .seg
-  await browser.locator('#ws [data-k=branchId] [role=combobox]').tap();
-  await screen.getByRole('option', 'Main branch').tap();
+  await expect.poll(() => browser.evaluate(() => Boolean(document.querySelector('#ws [data-k=branchId] button[aria-haspopup], #pc')))).toBe(true); // one branch: the form takes it, no picker
+  if (await browser.evaluate(() => Boolean(document.querySelector('#ws [data-k=branchId] button[aria-haspopup]')))) {
+    await browser.locator('#ws [data-k=branchId] button[aria-haspopup]').tap();
+    await screen.getByRole('option', 'Main branch').tap();
+  }
   await expect(browser.locator('#pc')).toBeVisible();
   await browser.locator('#pc').fill(code);
   await browser.locator('#addPiece').tap();
-  await expect(browser.locator('#lineRows tr').first()).toBeVisible();
+  await expect(browser.locator('#lineRows [data-line]').first()).toBeVisible();
   await browser.locator('#f-customerPhone').fill('01012345678');
   await browser.locator('#f-customerName').fill('E2E Customer');
+  await browser.locator('#f-nationalId').fill('29001010123456'); // the customer block now needs the National ID (14 digits)
   await shot(`${label}-1-piece-added`);
   return money(await browser.evaluate(() => document.querySelector('#tot [data-cell=gross] b')?.textContent ?? ''));   // the total with workmanship
 }
@@ -37,7 +41,7 @@ for (const [i, kind] of (['cash', 'bank', 'mixed'] as const).entries()) {
       const total = await openForm(go, browser, screen, lang, code, shot, `sales-${kind}-${lang}`);
       const bankPay = async (amount: number, idx = 0) => {
         await browser.locator('[data-addbank]').tap();
-        await browser.locator(`#ws [data-k=bank${idx}Account] [role=combobox]`).tap();
+        await browser.locator(`#ws #ba${idx}-btn`).tap();
         await screen.getByRole('option', acc.label!).tap();
         await browser.locator(`#bm${idx}`).fill((amount / 100).toFixed(2));
       };
@@ -46,7 +50,7 @@ for (const [i, kind] of (['cash', 'bank', 'mixed'] as const).entries()) {
       const half = Math.floor(total / 2);   // whatever the day's gold price
       if (kind === 'mixed') { await browser.locator('#f-cash').fill((half / 100).toFixed(2)); await bankPay(total - half); }
       await shot(`sales-${kind}-${lang}-2-paid`);
-      await browser.locator('#sec-save button[type=submit]').tap();
+      await browser.locator('#sec-save').tap();
       await expect.poll(() => seen.length).toBe(1);
       const b = seen[0].body;
       expect(b).toMatchObject({ invoiceType: 'sale', customerPhone: '01012345678', customerName: 'E2E Customer', lines: [{ pieceCode: code }] });
@@ -55,7 +59,8 @@ for (const [i, kind] of (['cash', 'bank', 'mixed'] as const).entries()) {
       if (kind === 'mixed') { expect(b.cash).toBe(half); expect(b.bankPayments).toEqual([{ bankAccountId: acc.acc, amount: total - half }]); }
       await shot(`sales-${kind}-${lang}-3-saved`);
       const list = (await S.api('GET', '/sales-invoices?search=01012345678')).body.items as any[];
-      const mine = list.find((x) => x.lines?.some?.((l: any) => l.pieceCode === code) || true);
+      const full = await Promise.all(list.map(async (x) => (await S.api('GET', `/sales-invoices/${x.id}`)).body)); // the list has no lines: read each invoice
+      const mine = full.find((x: any) => x.lines?.some((l: any) => l.pieceCode === code));
       for (const inv of list) if (!S.created.invoices.includes(inv.id)) S.created.invoices.push(inv.id);
       expect(mine).toBeTruthy();
     });

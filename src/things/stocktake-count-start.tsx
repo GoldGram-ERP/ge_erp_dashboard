@@ -12,11 +12,9 @@ import { useItems } from "@/lib/items";
 import { backendFieldErrors } from "@/lib/fields";
 import { today } from "@/lib/format";
 import { useMe } from "@/lib/session";
-import { FieldError } from "@/components/fields/FieldError";
 import { revealFirstError } from "@/lib/submit-guard";
 import { toast } from "@/components/engine";
-import { Button, Input } from "@/components/ui";
-import { Select } from "@/components/fields/Select";
+import { ActionBar, Button, Field, Group, Input, Select } from "@/components/hallmark";
 import { code6, type Lists } from "./stocktake-shared";
 
 export function StartForm({ tr, close, lists, onStarted }: CustomFormProps & { lists: Lists; onStarted: (count: Row) => void }) {
@@ -54,40 +52,46 @@ export function StartForm({ tr, close, lists, onStarted }: CustomFormProps & { l
     } finally { setSaving(false); }
   }
 
-  const field = (id: string, label: string, control: React.ReactNode, help?: string, error?: string, required?: boolean) => (
-    <div className="field" data-k={id} data-err={error ? "" : undefined}>
-      <label htmlFor={`f-${id}-btn`}>{label}{required && <> <span className="req" aria-hidden="true">*</span></>}</label>
-      {control}
-      {help && <div className="help">{help}</div>}
-      {error && <FieldError>{error}</FieldError>}
-    </div>
-  );
+  const opts = (o: [string, string][]) => o.map(([value, label]) => ({ value, label }));
   return (
-    <>
-      <form id="form" className="card" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <div className="formgrid">
-          <div className="field" data-k="countNumber">
-            <label htmlFor="f-countNumber">{m("countNumber")}</label>
-            <Input id="f-countNumber" className="code-box" disabled readOnly dir="ltr" style={{ textAlign: "start" }} value={next.data ? code6(next.data.next) : ""} aria-describedby="f-countNumber-help" />
-            <div className="help" id="f-countNumber-help">{numberHelp}</div>
+    <div className="hallmark">
+      <form id="form" noValidate className="flex max-w-[40rem] flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <Group>
+          <div className="grid gap-4 p-4 sm:grid-cols-2">
+            <Field label={m("countNumber")} htmlFor="f-countNumber" hint={<span id="f-countNumber-help">{numberHelp}</span>}>
+              <Input id="f-countNumber" disabled readOnly dir="ltr" className="!w-32 text-start font-mono tabular-nums" value={next.data ? code6(next.data.next) : ""} aria-describedby="f-countNumber-help" />
+            </Field>
+            <Field label={m("countDate")} htmlFor="f-countDate" hint={m("filledBySystem")}>
+              <Input id="f-countDate" disabled dir="ltr" className="!w-36 text-start tabular-nums" value={today()} />
+            </Field>
+            <div data-k="branchId" data-err={err ? "" : undefined} className="sm:col-span-2">
+              <Field label={m("branch")} htmlFor="f-branchId" required error={err || undefined}>
+                <Select id="f-branchId" value={branchId} onChange={(v) => { setBranchId(v); setErr(""); }} options={opts(branches as [string, string][])} invalid={!!err} placeholder={m("branch")} />
+              </Field>
+            </div>
           </div>
-          {field("branchId", m("branch"), <Select id="f-branchId" name="branchId" value={branchId} onChange={(v) => { setBranchId(v); setErr(""); }} options={branches} invalid={!!err} />, undefined, err, true)}
-          <div className="field" data-k="countDate">
-            <label htmlFor="f-countDate">{m("countDate")}</label>
-            <Input id="f-countDate" disabled dir="ltr" style={{ textAlign: "start" }} value={today()} />
-            <div className="help">{m("filledBySystem")}</div>
-          </div>
-          {branchId && <>
-            {field("categoryId", m("category"), <Select id="f-categoryId" name="categoryId" value={categoryId} onChange={(v) => { setCategoryId(v); setItemId(""); }} options={categories} placeholder={m("allCategories")} />)}
-            {field("itemId", m("item"), <ItemPicker id="f-itemId" name="itemId" value={itemId} onChange={setItemId} items={items ?? []} placeholder={m("anyItem")} />)}
-            {field("karat", m("karat"), <Select id="f-karat" name="karat" value={karat} onChange={setKarat} options={["18", "21", "24", "999"].map((k) => [k, k])} placeholder={m("anyKarat")} searchable={false} />)}
-          </>}
-        </div>
+        </Group>
+        {branchId && (
+          <Group>
+            <div className="grid gap-4 p-4 sm:grid-cols-2">
+              <Field label={m("category")} htmlFor="f-categoryId">
+                <Select id="f-categoryId" value={categoryId} onChange={(v) => { setCategoryId(v); setItemId(""); }} options={[{ value: "", label: m("allCategories") }, ...opts(categories as [string, string][])]} placeholder={m("allCategories")} />
+              </Field>
+              <Field label={m("karat")} htmlFor="f-karat">
+                <Select id="f-karat" value={karat} onChange={setKarat} options={[{ value: "", label: m("anyKarat") }, ...["18", "21", "24", "999"].map((k) => ({ value: k, label: k }))]} placeholder={m("anyKarat")} />
+              </Field>
+              <div data-k="itemId" className="field sm:col-span-2">
+                <label htmlFor="f-itemId-btn">{m("item")}</label>
+                <ItemPicker id="f-itemId" name="itemId" value={itemId} onChange={setItemId} items={items ?? []} placeholder={m("anyItem")} />
+              </div>
+            </div>
+          </Group>
+        )}
       </form>
-      <div className="formbar">
-        <Button variant="primary" id="save" disabled={saving} onClick={save}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ", "Save")}</Button>
-        <Button id="cancel" onClick={close}>{L("إلغاء", "Cancel")}</Button>
-      </div>
-    </>
+      <ActionBar label={m("add")}>
+        <Button id="cancel" variant="soft" onClick={close}>{L("إلغاء", "Cancel")}</Button>
+        <Button variant="primary" id="save" pending={saving} disabled={saving} onClick={save}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("ابدأ الجرد", "Start the count")}</Button>
+      </ActionBar>
+    </div>
   );
 }

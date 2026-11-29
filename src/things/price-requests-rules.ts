@@ -117,3 +117,6 @@ export function readOutcomeForm(tr: Tr, form: OutcomeForm): { errors: Record<str
   if (Object.keys(errors).length > 0) return { errors };
   return { errors, payload: { outcome: form.outcome, customerName: name, customerPhone: phone, ...(note ? { note } : {}) } };
 }
+
+// "name × count" per line, for a request's items in one line (board requests, approval lists).
+export const requestLinesSummary = (lines: readonly { itemName: string; quantity: number }[] | undefined, sep = "، "): string => (lines ?? []).map((l) => `${l.itemName} × ${l.quantity}`).join(sep);

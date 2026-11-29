@@ -5,7 +5,7 @@
 // (GET /reservations/line-price, the same formula as a sale: issue #166), read only here; the Save prices it again and refuses a typed price.
 // Money is whole piastres. Cash discount: base = the lines' workmanship; sent only when typed.
 // With a `row` (issue #175) it is the EDIT of that reservation: the branch, date and number are shown and stay; the rest is filled in and saved with PUT.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps, Row } from "@/lib/engine-types";
 import { ItemPicker } from "@/components/fields/ItemPicker";
@@ -14,11 +14,14 @@ import { latinNumber, piastresInput, piastresText, today, typedPiastres } from "
 import { useMe } from "@/lib/session";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { toast } from "@/components/engine";
-import { Button, Input } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as ListRow, Select, Skeleton } from "@/components/hallmark";
+import { HmTotals } from "@/components/ui/HmTotals";
+import { HmBreakdown, HmDiscountBox, HmPaymentBlock, HmPriceButton } from "@/components/ui/HmPaymentBlock";
+import { HmCustomerBoxes } from "@/components/ui/HmCustomerBoxes";
 import { LINES_MAX, makingBase, paymentErrors, paymentKeyOf, readDiscount, sentBanks, totalsOf, type Bank } from "./sales-invoices-math";
-import { Choice, CustomerBoxes, DiscountBox, ErrBox, allPages, code6, customerRules, fe, latestPrice, ltrStyle, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
+import { allPages, code6, customerRules, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
 import { revealFirstError } from "@/lib/submit-guard";
-import { Breakdown, PaymentBlock, PriceButton, TotalsBar, accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
+import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { pricePerGram, typedHundredths } from "./item-math";
 
 const PIECES_MAX = 100;       // pieces on one reservation, all items together (dashboard and backend agree)
@@ -186,71 +189,112 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     if (pay || Object.keys(e).some((k) => k.startsWith("line"))) setPriced({});   // the item or the gold price may have changed: ask the prices again
   }
 
-  const err = (k: string) => errs[k] && <ErrBox>{errs[k]}</ErrBox>;
+  // ── draw (Hallmark kit, the sales invoice's pattern: white cards with group labels, facts as rows, Save in the floating bar) ──
+  const errLine = (x: ReactNode) => <p role="alert" data-field-error className="text-meta font-medium text-danger">{x}</p>;
+  const warn = (body: ReactNode) => <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{body}</Banner></div>;
+  const fact = (k: string, v: string) => <ListRow key={k} label={k}><span dir="ltr" className="block text-end tabular-nums text-label">{v || "—"}</span></ListRow>;
+  const branchName = branches.find((b) => b.id === branchId)?.branchName ?? "";
+  const saveStatus = saving ? t("common", "savingNote") : rm("saveWaits");
 
   return (
-    <form id="rsv" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }} onInput={() => { saveKey.current = newSaveKey(); }}>
-      <div id="banners">{general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}</div>
-      <div className="card"><h3>{edit ? `${t("common", "edit")} · ${code6(edit.reservationNumber)}` : rm("new")}</h3>
-        {price === null && <div className="note warn">{sg(tr, "noGoldPriceForDay")}</div>}
-        {([[rm("reservationNumber"), edit ? code6(edit.reservationNumber) : next !== undefined ? code6(next) : chooseBranch ? t("common", "chooseBranchForNumber") : ""], [sg(tr, "priceKarat"), price ? "21" : ""], [sg(tr, "priceDate"), price ? String(price.date).slice(0, 10) : ""], [sg(tr, "goldPrice21k"), price ? piastresText(price.sellPrice) : ""]] as const)
-          .map(([k, v]) => <div className="kv" key={k}><span>{k}</span><span dir="ltr">{v}</span></div>)}
-      </div>
-      <div className="card" id="sec-details"><h3>{rm("details")}</h3>
-        <div className="formgrid">
-          <div className="field" data-k="branchId"><label htmlFor="branchId">{sg(tr, "branch")} *</label>
-            <Choice tr={tr} id="branchId" options={branches.map((b) => [b.id, b.branchName])} value={branchId} disabled={Boolean(edit)} onChange={(v) => { touch(); setBranchId(v); }} />{err("branchId")}</div>
-          <div className="field" data-k="date"><label htmlFor="f-date">{rm("date")} *</label>
-            <DatePicker id="f-date" name="date" value={date} onChange={(v) => { touch(); setHow(-1); setDate(v || date); }} disabled={isUser || Boolean(edit)} required />{err("date")}</div>
-          <div className="field" data-k="employeeId"><label htmlFor="employeeId">{rm("employee")} *</label>
-            {isUser ? <Input disabled value={me?.name ?? ""} readOnly />
-              : <Choice tr={tr} id="employeeId" options={users.map((u) => [u.id, u.name ?? u.username ?? u.id])} value={employeeId} onChange={(v) => { touch(); setEmployeeId(v); }} />}{err("employeeId")}</div>
-        </div>
-      </div>
-      {shown.customer && <div className="card" id="sec-customer"><h3>{sg(tr, "customer")}</h3>
-        <CustomerBoxes tr={tr} v={cust} set={(k, val) => { touch(); setCust((c) => ({ ...c, [k]: val })); }} errors={errs} /></div>}
-      {shown.items && <div className="card" id="sec-items"><h3>{rm("items")}</h3><div className="help">{rm("itemsNote")}</div>
-        <div className="field" data-k="lines"><div id="lineRows" style={{ marginTop: 10 }}>
-          {lines.map((l, i) => {
-            const it = itemOf(l.itemId), p = lineOf(l), ok = okOf(l);
-            const parts = ok && it ? { perGram: pricePerGram({ sellPrice: ok.goldPrice21k, silverSellPrice: null }, String(it.karat)), weightMg: Number(it.weight ?? 0), workPerGram: typedHundredths(it.workmanshipValue) ?? BigInt(0), count: qOf(l) ?? 1 } : null;
-            return (
-              <div className="formgrid" data-line={i} key={i} style={{ marginBottom: 10 }}>
-                <div className="field" data-k={`line${i}Item`} data-err={errs[`line${i}Item`] ? "" : undefined}><label htmlFor={`it${i}`}>{rm("itemNumber", { number: String(i + 1) })} *</label>
-                  <ItemPicker id={`it${i}`} name={`it${i}`} items={items} value={l.itemId} placeholder={sg(tr, "choose")} onChange={(v) => setLine(i, { itemId: v })} />
-                  <div className="help" data-karat={i}>{it?.karat ? sg(tr, "karatOf", { karat: it.karat }) : ""}</div>{err(`line${i}Item`)}</div>
-                <div className="field" data-k={`line${i}Quantity`} data-err={errs[`line${i}Quantity`] ? "" : undefined}><label htmlFor={`iq${i}`}>{rm("quantity")} *</label>
-                  <Input id={`iq${i}`} data-q={i} dir="ltr" inputMode="numeric" maxLength={3} autoComplete="off" value={l.quantity} style={ltrStyle} onChange={(e) => setLine(i, { quantity: e.target.value })} />{err(`line${i}Quantity`)}</div>
-                <div className="field" data-k={`line${i}Price`}><span className="flabel" id={`ipl${i}`}>{rm("linePrice")}</span>
-                  <output id={`ip${i}`} data-p={i} className="price-out" aria-labelledby={`ipl${i}`} aria-live="polite">
-                    {ok && parts ? <PriceButton tr={tr} id={`l${i}`} price={ok.linePrice} parts={parts} open={how === i} onToggle={() => setHow(how === i ? -1 : i)} />
-                      : <span className="mute">{p && "loading" in p ? t("common", "loading") : "—"}</span>}
-                  </output>
-                  {ok ? <div className="help">{rm("priceOfDay", { date: String(ok.priceDate).slice(0, 10) })}</div>
-                    : p && "why" in p ? <ErrBox>{whyText(p.why)}</ErrBox> : <div className="help">{rm("priceBySystem")}</div>}
-                  {how === i && ok && parts && <Breakdown tr={tr} id={`l${i}`} parts={parts} price={ok.linePrice} />}
+    <form id="rsv" className="hallmark" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }} onInput={() => { saveKey.current = newSaveKey(); }}>
+      <div id="banners" className="mb-3 grid gap-2 empty:hidden">{general && warn(<b>{general}</b>)}</div>
+      <div className="grid max-w-[920px] gap-4 pb-4">
+        <Group title={edit ? <span className="flex items-center gap-2">{t("common", "edit")} <Chip><span dir="ltr">{code6(edit.reservationNumber)}</span></Chip></span> : L("الرقم وسعر الدهب", "Number and gold price")}>
+          {price === null && <div className="p-3"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{sg(tr, "noGoldPriceForDay")}</Banner></div>}
+          {price === undefined && <div className="p-3"><Skeleton lines={2} /></div>}
+          {fact(rm("reservationNumber"), edit ? code6(edit.reservationNumber) : next !== undefined ? code6(next) : chooseBranch ? t("common", "chooseBranchForNumber") : "")}
+          {fact(sg(tr, "priceKarat"), price ? "21" : "")}{fact(sg(tr, "priceDate"), price ? String(price.date).slice(0, 10) : "")}{fact(sg(tr, "goldPrice21k"), price ? piastresText(price.sellPrice) : "")}
+        </Group>
+
+        <div id="sec-details"><Group title={rm("details")}>
+          <div className="flex flex-wrap items-start gap-4 p-3">
+            <div className="w-56 max-w-full" data-k="branchId" data-err={errs.branchId ? "" : undefined}>
+              <Field label={`${sg(tr, "branch")} *`} htmlFor="branchId" error={errs.branchId}>
+                {edit ? <Chip>{branchName || "—"}</Chip>
+                  : <Select id="branchId" options={branches.map((b) => ({ value: String(b.id), label: b.branchName }))} value={branchId} invalid={!!errs.branchId} placeholder={L("اختار الفرع", "Choose the branch")} onChange={(v) => { touch(); setBranchId(v); }} />}
+              </Field></div>
+            <div className="w-44 max-w-full [&_input]:h-8 [&_input]:rounded-full [&_input]:bg-fill [&_input]:px-3.5" data-k="date" data-err={errs.date ? "" : undefined}>
+              <Field label={`${rm("date")} *`} htmlFor="f-date" error={errs.date}>
+                <DatePicker id="f-date" name="date" value={date} onChange={(v) => { touch(); setHow(-1); setDate(v || date); }} disabled={isUser || Boolean(edit)} required />
+              </Field></div>
+            <div className="w-56 max-w-full" data-k="employeeId" data-err={errs.employeeId ? "" : undefined}>
+              <Field label={`${rm("employee")} *`} htmlFor="employeeId" error={errs.employeeId}>
+                {isUser ? <Chip>{me?.name ?? "—"}</Chip>
+                  : <Select id="employeeId" options={users.map((u) => ({ value: String(u.id), label: String(u.name ?? u.username ?? u.id) }))} value={employeeId} invalid={!!errs.employeeId} placeholder={L("اختار البائع", "Choose the seller")} onChange={(v) => { touch(); setEmployeeId(v); }} />}
+              </Field></div>
+          </div>
+        </Group></div>
+
+        {shown.customer && <div id="sec-customer"><Group title={sg(tr, "customer")}>
+          <div className="p-3"><HmCustomerBoxes tr={tr} v={cust} set={(k, val) => { touch(); setCust((c) => ({ ...c, [k]: val })); }} errors={errs} /></div>
+        </Group></div>}
+
+        {shown.items && <div id="sec-items"><Group title={rm("items")}
+          action={<Button size="sm" variant="soft" data-addline icon={<Icons.Plus aria-hidden />} aria-disabled={lines.length >= LINES_MAX} className={lines.length >= LINES_MAX ? "opacity-60" : undefined} onClick={() => { if (lines.length < LINES_MAX) setLines((ls) => [...ls, blankLine()]); }}>{rm("addItem")}</Button>}>
+          <p className="meta px-3 pt-3">{rm("itemsNote")}</p>
+          <div data-k="lines"><div id="lineRows">
+            {lines.map((l, i) => {
+              const it = itemOf(l.itemId), p = lineOf(l), ok = okOf(l);
+              const parts = ok && it ? { perGram: pricePerGram({ sellPrice: ok.goldPrice21k, silverSellPrice: null }, String(it.karat)), weightMg: Number(it.weight ?? 0), workPerGram: typedHundredths(it.workmanshipValue) ?? BigInt(0), count: qOf(l) ?? 1 } : null;
+              return (
+                <div data-line={i} key={i} className="grid gap-2 border-t border-line px-3 py-3 first:border-t-0">
+                  <div className="flex flex-wrap items-start gap-3">
+                    <div className="w-64 max-w-full" data-k={`line${i}Item`} data-err={errs[`line${i}Item`] ? "" : undefined}>
+                      <Field label={`${rm("itemNumber", { number: String(i + 1) })} *`} htmlFor={`it${i}`} error={errs[`line${i}Item`]}>
+                        <ItemPicker id={`it${i}`} name={`it${i}`} items={items} value={l.itemId} placeholder={sg(tr, "choose")} onChange={(v) => setLine(i, { itemId: v })} />
+                      </Field>
+                      {it?.karat && <div className="mt-1" data-karat={i}><Chip><span dir="ltr">{it.karat}</span></Chip></div>}
+                    </div>
+                    <div data-k={`line${i}Quantity`} data-err={errs[`line${i}Quantity`] ? "" : undefined}>
+                      <Field label={`${rm("quantity")} *`} htmlFor={`iq${i}`} error={errs[`line${i}Quantity`]}>
+                        <Input id={`iq${i}`} data-q={i} dir="ltr" inputMode="numeric" maxLength={3} autoComplete="off" value={l.quantity} aria-invalid={!!errs[`line${i}Quantity`]} className="!w-20 text-end tabular-nums" onChange={(e) => setLine(i, { quantity: e.target.value })} />
+                      </Field>
+                    </div>
+                    <div className="grid gap-1" data-k={`line${i}Price`}>
+                      <span className="text-meta font-medium text-secondary" id={`ipl${i}`}>{rm("linePrice")}</span>
+                      <output id={`ip${i}`} data-p={i} aria-labelledby={`ipl${i}`} aria-live="polite" className="flex min-h-8 items-center">
+                        {ok && parts ? <HmPriceButton tr={tr} id={`l${i}`} price={ok.linePrice} parts={parts} open={how === i} onToggle={() => setHow(how === i ? -1 : i)} />
+                          : p && "loading" in p ? <Chip>{t("common", "loading")}</Chip> : <span className="meta">—</span>}
+                      </output>
+                      {ok ? <span className="meta">{rm("priceOfDay", { date: String(ok.priceDate).slice(0, 10) })}</span>
+                        : p && "why" in p ? errLine(whyText(p.why)) : <span className="meta">{rm("priceBySystem")}</span>}
+                    </div>
+                    {lines.length > 1 && <div className="ms-auto self-center"><Button size="sm" variant="quiet" iconOnly data-rmline={i} label={rm("removeItem", { number: String(i + 1) })} icon={<Icons.Trash2 aria-hidden />} onClick={() => { touch(); setErrs({}); setHow(-1); setLines((ls) => ls.filter((_, j) => j !== i)); }} /></div>}
+                  </div>
+                  {how === i && ok && parts && <HmBreakdown tr={tr} id={`l${i}`} parts={parts} price={ok.linePrice} />}
                 </div>
-                {lines.length > 1 && <div style={{ alignSelf: "end" }}><Button size="sm" danger data-rmline={i} aria-label={rm("removeItem", { number: String(i + 1) })} onClick={() => { touch(); setErrs({}); setHow(-1); setLines((ls) => ls.filter((_, j) => j !== i)); }}>{rm("remove")}</Button></div>}
+              );
+            })}
+          </div>{rootErr && <div className="px-3 pb-3">{errLine(rootErr)}</div>}</div>
+        </Group></div>}
+
+        {shown.payment && <div id="sec-payment" className="grid gap-4">
+          <Group title={<span>{rm("payment")} <span className="meta">{rm("paymentNote")}</span></span>}>
+            <div className="grid gap-4 p-3">
+              <HmPaymentBlock tr={tr} total={tot.total} cash={cash} onCash={(v) => { touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { touch(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
+              <div data-k="cashDiscount">
+                <Field label={sg(tr, "cashDiscount")} htmlFor="cashDiscount">
+                  <HmDiscountBox tr={tr} may={may} kind={kind} disc={disc} onKind={(k) => { touch(); setKind(k); }} onDisc={(v) => { touch(); setDisc(v); }}
+                    help={sg(tr, "cashDiscountHint", { max: piastresText(base) })} error={d.tooBig ? errLine(sg(tr, "cashDiscountAbove", { max: piastresText(base) })) : d.invalid ? errLine(sg(tr, "cashDiscountInvalid")) : null} />
+                </Field>
               </div>
-            );
-          })}
-        </div>{rootErr && <ErrBox>{rootErr}</ErrBox>}</div>
-        <Button size="sm" data-addline aria-disabled={lines.length >= LINES_MAX} onClick={() => { if (lines.length < LINES_MAX) setLines((ls) => [...ls, blankLine()]); }}>{rm("addItem")}</Button>
-      </div>}
-      {shown.payment && <div className="card" id="sec-payment"><h3>{rm("payment")} <small>{rm("paymentNote")}</small></h3>
-        <PaymentBlock tr={tr} cash={cash} onCash={(v) => { touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { touch(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
-        <div className="field" data-k="cashDiscount" style={{ maxWidth: 420, marginTop: 14 }}><label htmlFor="cashDiscount">{sg(tr, "cashDiscount")}</label>
-          <DiscountBox tr={tr} may={may} kind={kind} disc={disc} onKind={(k) => { touch(); setKind(k); }} onDisc={(v) => { touch(); setDisc(v); }}
-            help={sg(tr, "cashDiscountHint", { max: piastresText(base) })} error={d.tooBig ? <ErrBox>{sg(tr, "cashDiscountAbove", { max: piastresText(base) })}</ErrBox> : d.invalid ? <ErrBox>{sg(tr, "cashDiscountInvalid")}</ErrBox> : null} /></div>
-        <TotalsBar tr={tr} bar={tot} />
-        <div id="payMsg">{short && tot.left !== 0 ? <ErrBox>{tot.left > 0 ? sg(tr, "paidShort", { left: piastresText(tot.left) }) : sg(tr, "paidOver", { over: piastresText(-tot.left) })}</ErrBox>
-          : payRefusal ? <div className="note warn" role="alert" data-field-error><b>{rm("paidInvalid", { paid: piastresText(payRefusal.paid), total: piastresText(payRefusal.total) })}</b></div> : null}</div>
-      </div>}
-      {shown.payment && <div className="formbar" id="sec-save">
-        <Button type="submit" variant="primary" aria-disabled={!valid || saving} style={{ opacity: valid && !saving ? undefined : 0.6 }}>{saving ? t("common", "saving") : t("common", "save")}</Button>
-        <Button id="cancelRsv" onClick={close}>{t("common", "cancel")}</Button>
-        {!(valid && !saving) && <span className="help" role="status">{saving ? t("common", "savingNote") : rm("saveWaits")}</span>}
-      </div>}
+            </div>
+          </Group>
+          <HmTotals tr={tr} bar={tot} />
+          <div id="payMsg" className="empty:hidden">{short && tot.left !== 0 ? errLine(tot.left > 0 ? sg(tr, "paidShort", { left: piastresText(tot.left) }) : sg(tr, "paidOver", { over: piastresText(-tot.left) }))
+            : payRefusal ? warn(<b>{rm("paidInvalid", { paid: piastresText(payRefusal.paid), total: piastresText(payRefusal.total) })}</b>) : null}</div>
+        </div>}
+      </div>
+
+      {shown.payment && (
+        <ActionBar label={L("الإجمالي والحفظ", "Total and save")}
+          summary={<span className="flex items-baseline gap-1.5"><span className="meta">{L("الإجمالي", "Total")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{piastresText(tot.total)}<small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b></span>}>
+          {!(valid && !saving) && <span className="meta max-w-56" role="status">{saveStatus}</span>}
+          <Button id="cancelRsv" variant="soft" onClick={close}>{t("common", "cancel")}</Button>
+          <Button id="sec-save" variant="primary" type="submit" pending={saving} aria-disabled={!valid || saving} className={valid && !saving ? undefined : "opacity-60"} icon={<Icons.Check aria-hidden />}>{saving ? t("common", "saving") : t("common", "save")}</Button>
+        </ActionBar>
+      )}
     </form>
   );
 }

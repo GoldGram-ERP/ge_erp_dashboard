@@ -9,6 +9,7 @@ import { isPhone, PHONE_LENGTH } from "@/lib/phone";
 import type { Tr } from "@/lib/t";
 import { revealFirstError } from "@/lib/submit-guard";
 import { Section } from "@/components/engine";
+import { Field, Input, Switch } from "@/components/hallmark";
 import { TextBox, fe, sg } from "./sales-form-parts";
 import { openPrint } from "./sales-invoices-print";
 
@@ -42,6 +43,29 @@ export function GiftFields({ tr, on, onToggle, value, onChange, errors }: { tr: 
         <div className="formgrid" id="giftRecipient" style={{ marginTop: 8 }}>
           <TextBox name="giftRecipientPhone" label={`${sg(tr, "recipientPhone")} *`} value={value.phone} maxLength={PHONE_LENGTH} ltr error={errors.phone} help={sg(tr, "phoneHint")} onChange={(phone) => onChange({ ...value, phone })} />
           <TextBox name="giftRecipientName" label={`${sg(tr, "recipientName")} *`} value={value.name} maxLength={100} error={errors.name} onChange={(name) => onChange({ ...value, name })} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** GiftFields on the Hallmark kit (inside a `.hallmark` root): the same switch and recipient, the same rules. */
+export function HmGiftFields({ tr, on, onToggle, value, onChange, errors, disabled }: { tr: Tr; on: boolean; onToggle: (v: boolean) => void; value: Recipient; onChange: (v: Recipient) => void; errors: RecipientErrors; disabled?: boolean }) {
+  return (
+    <div id="gift" className="grid gap-3" data-k="isGift">
+      <Switch id="f-isGift" checked={on} onChange={onToggle} disabled={disabled} label={sg(tr, "giftSwitch")} hint={sg(tr, "giftSwitchHint")} />
+      {on && (
+        <div className="flex flex-wrap items-start gap-3" id="giftRecipient">
+          <div data-k="giftRecipientPhone" data-err={errors.phone ? "" : undefined}>
+            <Field label={`${sg(tr, "recipientPhone")} *`} htmlFor="f-giftRecipientPhone" hint={sg(tr, "phoneHint")} error={errors.phone}>
+              <Input id="f-giftRecipientPhone" name="giftRecipientPhone" dir="ltr" maxLength={PHONE_LENGTH} autoComplete="off" value={value.phone} disabled={disabled} aria-invalid={!!errors.phone} className="!w-40 text-end tabular-nums" onChange={(e) => onChange({ ...value, phone: e.target.value })} />
+            </Field>
+          </div>
+          <div data-k="giftRecipientName" data-err={errors.name ? "" : undefined}>
+            <Field label={`${sg(tr, "recipientName")} *`} htmlFor="f-giftRecipientName" error={errors.name}>
+              <Input id="f-giftRecipientName" name="giftRecipientName" maxLength={100} autoComplete="off" value={value.name} disabled={disabled} aria-invalid={!!errors.name} className="!w-56" onChange={(e) => onChange({ ...value, name: e.target.value })} />
+            </Field>
+          </div>
         </div>
       )}
     </div>

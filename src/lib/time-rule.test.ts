@@ -10,7 +10,7 @@ describe("12-hour clock everywhere", () => {
   it("formats the Cairo clock with AM/PM, with and without seconds", () => {
     expect(timeText("2026-11-02T11:51:00Z", "en")).toBe("1:51 PM");
     expect(timeText("2026-11-02T22:07:09Z", "en", true)).toBe("12:07:09 AM");
-    expect(timeText(Date.UTC(2026, 10, 2, 15, 5, 0), "ar")).toBe("5:05 م");
+    expect(timeText(Date.UTC(2026, 10, 2, 15, 5, 0), "ar")).toBe("5:05 PM");
     expect(dateTimeText("2026-11-02T11:51:00Z", "en")).toBe("2026-11-02 1:51 PM");
   });
   it("no source file asks for a 24-hour clock", () => {

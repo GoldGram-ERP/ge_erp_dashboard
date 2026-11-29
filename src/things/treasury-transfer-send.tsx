@@ -9,11 +9,9 @@ import type { CustomFormProps, Option, Row } from "@/lib/engine-types";
 import { milligramsText, piastresText, typedMilligrams, typedPiastres } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { Icon, toast } from "@/components/engine";
-import { FieldError } from "@/components/fields/FieldError";
+import { toast } from "@/components/engine";
 import { revealFirstError } from "@/lib/submit-guard";
-import { Select } from "@/components/fields/Select";
-import { Button, Input } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, ErrorState, Field, Group, Icons, Input, Row as ListRow, Segmented, Select, Skeleton } from "@/components/hallmark";
 import { code6 } from "./money-shared";
 
 const KARATS = ["18", "21", "24", "999"];
@@ -142,60 +140,88 @@ export function SendTransferForm({ tr }: CustomFormProps) {
 
   const per = KARATS.map((kt) => ({ kt, mg: draft.pieces.filter((p) => p.karat === kt).reduce((s, p) => s + p.weightMg, 0) + (draft.gold.find((g) => g.karat === kt)?.weightMg ?? 0) })).filter((x) => x.mg > 0);
   const amt = draft.amount.trim() === "" ? 0 : typedPiastres(draft.amount);
-  const fld = (id: string, label: string, body: React.ReactNode, help?: string) => (
-    <div className="field" data-k={id}><label htmlFor={`f-${id}${["kind", "from", "to", "goldKarat"].includes(id) ? "-btn" : ""}`}>{label}</label>{body}{help && <div className="help">{help}</div>}</div>
+  // Kit render (Hallmark, like the purchase invoice): from/to, the amount or the pieces and bulk gold as white groups, kit fields and
+  // Pickers, pieces as rows with weight chips, the totals and Send in the floating ActionBar. The rules above are unchanged.
+  const fld = (id: string, label: string, body: React.ReactNode, help?: string, cls = "w-64") => (
+    <div className={`${cls} max-w-full`} data-k={id}><Field label={label} hint={help} htmlFor={`f-${id}${["kind", "from", "to", "goldKarat"].includes(id) ? "-btn" : ""}`}>{body}</Field></div>
   );
+  const none = !mine.isLoading && !items.length ? m("noTreasuries") : from && targetsQ.data && !targets.length ? m("noTargets") : "";
+  const opts = (o: Option[]) => o.map(([value, label]) => ({ value: String(value), label: String(label) }));
 
   return (
     <>
-      <form className="card" id="sx" noValidate onSubmit={(e) => e.preventDefault()}>
-        {held.length > 1 && <div id="sx-kind">{fld("kind", kc("label"), <Select id="f-kind" name="kind" value={kind} onChange={pickKind} options={["egp", "gold"].map((x) => [x, kc(x)] as Option)} searchable={false} />)}</div>}
-        <div className="formgrid">
-          {fld("from", m("from"), <Select id="f-from" name="from" value={from} onChange={pickFrom} options={fromOptions(kind)} placeholder={kind ? chooseTreasury : kc("first")} disabled={!kind} />)}
-          {fld("to", m("to"), <Select id="f-to" name="to" value={toValue} onChange={(v) => change({ toTreasuryId: v })} options={targets.map((x) => [x.id, choiceText(x)] as Option)} placeholder={chooseTreasury} />)}
-        </div>
-        <div className="help" id="sx-none">{!mine.isLoading && !items.length ? m("noTreasuries") : from && targetsQ.data && !targets.length ? m("noTargets") : ""}</div>
-        {k === "egp" && <div id="sx-egp">{fld("amount", m("amount"), <Input id="f-amount" type="text" inputMode="decimal" dir="ltr" autoComplete="off" value={draft.amount} onChange={(e) => change({ amount: e.target.value })} />, "0.00")}</div>}
-        {k === "gold" && (
-          <div id="sx-gold">
-            {fld("pieceCode", m("pieceCode"), <Input id="f-pieceCode" type="text" autoComplete="off" placeholder={m("pieceCodePlaceholder")} value={code} onChange={(e) => setCode(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); takeCode(); } }} />, m("pieceCodeHint"))}
-            <Button id="sx-addpiece" onClick={takeCode}><Icon name="plus" />{m("addPiece")}</Button>
-            <p id="sx-scan" role="status" aria-live="polite" className={scan.ok ? "ok" : "err"}>{scan.text}</p>
-            <div id="sx-pieces">
-              {draft.pieces.length > 0 && (
-                <ul aria-label={m("piecesList")}>
-                  {draft.pieces.map((p, i) => (
-                    <li key={p.pieceCode}>
-                      <span dir="ltr"><strong>{p.pieceCode}</strong></span> {p.itemName} · {p.karat}K · {milligramsText(p.weightMg)} {m("grams")}
-                      {p.refused && <FieldError>{p.refused}</FieldError>}{" "}
-                      <Button size="sm" aria-label={m("removePiece", { code: p.pieceCode })} onClick={() => change({ pieces: draft.pieces.filter((_, j) => j !== i) })}><Icon name="trash" /></Button>
-                    </li>
+      <form id="sx" noValidate aria-busy={sending || undefined} onSubmit={(e) => e.preventDefault()}>
+        <div className="grid max-w-[920px] gap-4 pb-4">
+          {err && <div id="sx-err" role="alert" data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{err}</Banner></div>}
+          {mine.isLoading ? <Skeleton lines={3} /> : mine.isError ? <ErrorState onRetry={() => mine.refetch()} /> : (
+            <Group title={L("من خزنة لخزنة", "From one treasury to another")}>
+              {held.length > 1 && <div id="sx-kind" className="flex flex-wrap items-center gap-3 border-b border-line p-3">
+                <span className="meta">{kc("label")}</span>
+                <Segmented size="sm" label={kc("label")} value={kind as "egp" | "gold"} onChange={pickKind} options={(["egp", "gold"] as const).map((x) => ({ value: x, label: <span id={`f-kind-${x}`}>{kc(x)}</span> }))} />
+              </div>}
+              <div className="flex flex-wrap items-start gap-4 p-3">
+                {fld("from", m("from"), <Select id="f-from-btn" value={from} onChange={pickFrom} options={opts(fromOptions(kind))} placeholder={kind ? chooseTreasury : kc("first")} disabled={!kind} />)}
+                {fld("to", m("to"), <Select id="f-to-btn" value={toValue} onChange={(v) => change({ toTreasuryId: v })} options={opts(targets.map((x) => [x.id, choiceText(x)] as Option))} placeholder={chooseTreasury} disabled={!from} />)}
+              </div>
+              <div id="sx-none" className="empty:hidden">{none && <div className="border-t border-line px-3 py-2"><span className="meta">{none}</span></div>}</div>
+            </Group>
+          )}
+
+          {k === "egp" && <div id="sx-egp"><Group title={m("amount")}>
+            <div className="p-3">{fld("amount", m("amount"), <Input id="f-amount" type="text" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="0.00" value={draft.amount} className="!w-40 text-end tabular-nums" onChange={(e) => change({ amount: e.target.value })} />, undefined, "w-auto")}</div>
+          </Group></div>}
+
+          {k === "gold" && (
+            <div id="sx-gold" className="grid gap-4">
+              <Group title={<span>{m("piecesList")} <span className="meta">{m("totalPieces", { count: String(draft.pieces.length) })}</span></span>}>
+                <div className="flex flex-wrap items-end gap-2 p-3">
+                  {fld("pieceCode", m("pieceCode"), <Input id="f-pieceCode" type="text" dir="ltr" autoComplete="off" placeholder={m("pieceCodePlaceholder")} value={code} onChange={(e) => setCode(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); takeCode(); } }} />, m("pieceCodeHint"))}
+                  <Button id="sx-addpiece" variant="soft" icon={<Icons.Plus aria-hidden />} onClick={takeCode}>{m("addPiece")}</Button>
+                </div>
+                <p id="sx-scan" role="status" aria-live="polite" className={`px-3 pb-2 text-meta font-medium empty:hidden ${scan.ok ? "text-malachite" : "text-danger"}`}>{scan.text}</p>
+                <div id="sx-pieces">
+                  {draft.pieces.length > 0 && (
+                    <ul aria-label={m("piecesList")}>
+                      {draft.pieces.map((p, i) => (
+                        <li key={p.pieceCode} className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+                          <b dir="ltr" className="font-semibold tabular-nums">{p.pieceCode}</b>
+                          <span className="min-w-0 flex-1 truncate" title={p.itemName}>{p.itemName || "—"}</span>
+                          <Chip>{p.karat}K</Chip>
+                          <Chip><span dir="ltr" className="tabular-nums">{milligramsText(p.weightMg)}</span> {m("grams")}</Chip>
+                          <Button size="sm" variant="quiet" iconOnly icon={<Icons.Trash2 aria-hidden />} label={m("removePiece", { code: p.pieceCode })} onClick={() => change({ pieces: draft.pieces.filter((_, j) => j !== i) })} />
+                          {p.refused && <p role="alert" data-field-error className="basis-full text-meta font-medium text-danger">{p.refused}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </Group>
+              <Group title={m("bulkGold")}>
+                <div className="flex flex-wrap items-end gap-2 p-3">
+                  {fld("goldKarat", m("karat"), <Select id="f-goldKarat-btn" value={goldKarat} onChange={setGoldKarat} options={KARATS.map((x) => ({ value: x, label: `${x}K` }))} placeholder={m("choose")} />, undefined, "w-32")}
+                  {fld("goldWeight", m("weightGrams"), <Input id="f-goldWeight" type="text" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="0.000" value={goldWeight} className="!w-32 text-end tabular-nums" onChange={(e) => setGoldWeight(e.target.value)} />, undefined, "w-auto")}
+                  <Button id="sx-addgold" variant="soft" icon={<Icons.Plus aria-hidden />} onClick={addGold}>{m("addGold")}</Button>
+                </div>
+                {goldErr && <p id="sx-gold-err" role="alert" data-field-error className="px-3 pb-2 text-meta font-medium text-danger">{goldErr}</p>}
+                <div id="sx-golds">
+                  {draft.gold.map((g, i) => (
+                    <ListRow key={g.karat} className="border-t border-line"><span className="flex items-center justify-between gap-2"><span><Chip>{g.karat}K</Chip> <span dir="ltr" className="font-semibold tabular-nums">{milligramsText(g.weightMg)}</span> {m("grams")}</span>
+                      <Button size="sm" variant="quiet" iconOnly icon={<Icons.Trash2 aria-hidden />} label={m("removeGold", { karat: g.karat })} onClick={() => change({ gold: draft.gold.filter((_, j) => j !== i) })} /></span></ListRow>
                   ))}
-                </ul>
-              )}
+                </div>
+              </Group>
             </div>
-            <h3 className="grp-title">{m("bulkGold")}</h3>
-            <div className="formgrid">
-              {fld("goldKarat", m("karat"), <Select id="f-goldKarat" name="goldKarat" value={goldKarat} onChange={setGoldKarat} options={KARATS.map((x) => [x, `${x}K`] as Option)} placeholder={m("choose")} searchable={false} />)}
-              {fld("goldWeight", m("weightGrams"), <Input id="f-goldWeight" type="text" inputMode="decimal" dir="ltr" autoComplete="off" value={goldWeight} onChange={(e) => setGoldWeight(e.target.value)} />, "0.000")}
-            </div>
-            <Button id="sx-addgold" onClick={addGold}><Icon name="plus" />{m("addGold")}</Button>
-            {goldErr && <FieldError id="sx-gold-err">{goldErr}</FieldError>}
-            <div id="sx-golds">
-              {draft.gold.map((g, i) => (
-                <div className="kv" key={g.karat}><span>{g.karat}K · {milligramsText(g.weightMg)} {m("grams")}</span>
-                  <Button size="sm" aria-label={m("removeGold", { karat: g.karat })} onClick={() => change({ gold: draft.gold.filter((_, j) => j !== i) })}><Icon name="trash" /></Button></div>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="note" id="sx-total" data-testid="send-totals">
-          {k === "egp" ? `EGP ${piastresText(amt ?? 0)}` : <>{m("totalPieces", { count: String(draft.pieces.length) })}{per.map((x) => <span key={x.kt} dir="ltr"> {x.kt}K: {milligramsText(x.mg)} {m("grams")}</span>)}</>}
+          )}
         </div>
-        {err && <FieldError id="sx-err">{err}</FieldError>}
-        <div className="formbar"><Button variant="primary" id="sx-send" disabled={sending} onClick={send}>{sending ? m("sending") : m("send")}</Button></div>
       </form>
+      <ActionBar label={L("الإجمالي والإرسال", "Total and send")}
+        summary={<span id="sx-total" data-testid="send-totals" className="flex flex-wrap items-baseline gap-x-2">
+          {k === "egp" ? <b dir="ltr" className="text-title font-bold tabular-nums">EGP {piastresText(amt ?? 0)}</b>
+            : <><span className="meta">{m("totalPieces", { count: String(draft.pieces.length) })}</span>{per.map((x) => <b key={x.kt} dir="ltr" className="font-semibold tabular-nums">{x.kt}K: {milligramsText(x.mg)}</b>)}</>}
+        </span>}>
+        <Button variant="primary" id="sx-send" pending={sending} disabled={sending} aria-busy={sending || undefined} icon={<Icons.Send aria-hidden />} onClick={send}>{sending ? m("sending") : m("send")}</Button>
+      </ActionBar>
     </>
   );
 }

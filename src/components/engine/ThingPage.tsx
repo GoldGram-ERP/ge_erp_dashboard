@@ -13,15 +13,17 @@ import { otherLayout } from "@/lib/search";
 import { buildQuery, initialViewState, rawValues, readFields, rowsOf, type ViewState } from "@/lib/fields";
 import { useT } from "@/lib/t";
 import { parseDeepLink, pruneParams, withParams } from "./query";
-import { Select } from "../fields/Select";
 import { FilterFields, useFieldsForm } from "../fields/useFieldsForm";
+import { useLookup } from "../fields/useLookup";
+import type { FilterConfig } from "@/lib/engine-types";
 import { FilterSummary } from "./FilterSummary";
 import { FormPage, FormSheet } from "./FormView";
 import { RecordSheet } from "./RecordSheet";
 import { Table, sortKeysOf } from "./Table";
 import { exportActions } from "@/things/report-export";
-import { Button, Input } from "@/components/ui";
-import { EmptyState, Icon, Seg, Skeleton, ToastHost, toast, useConfirm } from "./ui";
+import { Banner, Button, Chip, EmptyState, Icons, Picker, SearchPill, Segmented } from "@/components/hallmark";
+import { Icon, ToastHost, toast, useConfirm } from "./ui";
+import "./engine.css";
 
 export type Access = { canOpen?: (keys?: string[]) => boolean; isSuper?: boolean };
 type Memory = { view: string; per: Record<string, ViewState>; applied?: string };
@@ -138,24 +140,29 @@ function Engine({ cfg, access, initial }: { cfg: ThingConfig; access?: Access; i
   }, [recFailed]);
   const opened = openRow && recQ.data ? { row: openRow, full: recQ.data } : null;
 
-  if (!view || !vs) return <EmptyState title={L("لا تملك صلاحية هذه الصفحة", "You do not have access to this page")} />;
+  if (!view || !vs) return <div className="hallmark"><EmptyState icon={<Icons.Lock aria-hidden />} title={L("مش معاك صلاحية للصفحة دي", "You do not have access to this page")} /></div>;
 
   // A page-display form takes the whole workspace
   const pageForm = form && cfg.forms?.[form.id]?.display === "page" ? cfg.forms[form.id] : null;
   if (pageForm) {
-    return <div className="thing-root"><FormPage thingTitle={cfg.title} form={pageForm} row={form!.row} onClose={closeForm} onOpen={openRecord} onSaved={() => { set({ page: 1 }); reload(); }} /><ToastHost /></div>;
+    return <div className="thing-root hallmark"><FormPage thingTitle={cfg.title} form={pageForm} row={form!.row} onClose={closeForm} onOpen={openRecord} onSaved={() => { set({ page: 1 }); reload(); }} /><ToastHost /></div>;
   }
 
   const actions = [...(view.actions ?? []), ...exportActions(view, tr)].filter((a) => seen(a.keys ?? view.keys ?? cfg.keys));
   const chips = (view.chips ?? []).filter((c) => seen(c.keys) && (!c.superOnly || isSuper));
   const sheetForm = form && !pageForm ? cfg.forms![form.id] : null;
+  const jumpTo = (j: RowJump) => go({ view: j.view, ...Object.fromEntries(Object.entries(j.filters ?? {}).map(([k, v]) => [k, v === undefined || v === null ? null : String(v)])) }, true);
 
   return (
-    <div className="thing-root" style={{ display: "flex", flexDirection: "column" }}>   {/* NOT position:relative: a sheet is placed against .main (the whole page height), never against this short wrapper, or it stops growing at the list height and scrolls with room to spare. A column that takes its content's height: the page (.ws) scrolls, not the table */}
+    <div className="thing-root hallmark eng" style={{ display: "flex", flexDirection: "column" }}>   {/* NOT position:relative: a sheet is placed against .main (the whole page height), never against this short wrapper, or it stops growing at the list height and scrolls with room to spare. A column that takes its content's height: the page (.ws) scrolls, not the table */}
+      {cfg.list ? (
+        <cfg.list key={view.id + rel} cfgId={cfg.id} view={view} vs={vs} set={set} sortToUrl={(k, d) => go({ sort: k, dir: d })} chips={chips} unit={unit} flashId={flashId} creates={creates} onCreate={(id) => openForm(id)}
+          onRow={(r) => { if (typeof view.onRow !== "function") return openRecord(r); const j = view.onRow(r, { open: openRecord, openForm, filters: vs!.filters }); if (j && typeof j === "object" && j.view) jumpTo(j); }} />
+      ) : (<>
       <Header cfg={cfg} creates={creates} actions={actions} view={view} vs={vs} onCreate={(id) => openForm(id)} reload={reload} />
-      {views.length > 1 && <Seg className="page" label={L("العرض", "View")} items={views.map((v) => ({ id: v.id, label: v.label }))} value={view.id} onChange={(id) => { pickView(cfg.id, id); bump((n) => n + 1); go({ view: id }, true); }} />}
-      <ViewBody key={view.id + rel} cfg={cfg} view={view} vs={vs} set={set} sortToUrl={(k, d) => go({ sort: k, dir: d })} chips={chips} unit={unit} flashId={flashId} onRow={openRecord} openForm={openForm}
-        jump={(j) => go({ view: j.view, ...Object.fromEntries(Object.entries(j.filters ?? {}).map(([k, v]) => [k, v === undefined || v === null ? null : String(v)])) }, true)} />
+      {views.length > 1 && <div className="eng-views"><Segmented label={L("العرض", "View")} options={views.map((v) => ({ value: v.id, label: v.label }))} value={view.id} onChange={(id) => { pickView(cfg.id, id); bump((n) => n + 1); go({ view: id }, true); }} /></div>}
+      <ViewBody key={view.id + rel} creates={creates} onCreate={(id) => openForm(id)} cfg={cfg} view={view} vs={vs} set={set} sortToUrl={(k, d) => go({ sort: k, dir: d })} chips={chips} unit={unit} flashId={flashId} onRow={openRecord} openForm={openForm} jump={jumpTo} />
+      </>)}
       {opened && rec && (
         <RecordSheet rec={rec} full={opened.full} row={opened.row} onClose={closeRecord} reload={reload} openForm={openForm} />
       )}
@@ -173,32 +180,39 @@ function Engine({ cfg, access, initial }: { cfg: ThingConfig; access?: Access; i
 }
 
 function Header({ cfg, creates, actions, view, vs, onCreate, reload }: { cfg: ThingConfig; creates: { form: string; label: string }[]; actions: NonNullable<ViewConfig["actions"]>; view: ViewConfig; vs: ViewState; onCreate: (id: string) => void; reload: () => void }) {
-  const sub = useRef<HTMLDivElement>(null);
   const [confirm, confirmDialog] = useConfirm();
+  // «title · count» (the view body writes the count into #sub); ONE navy primary: the first create, the rest soft pills
   return (
-    <div className="head">
-      <div><h1>{cfg.title}</h1><div className="sub" id="sub" ref={sub} aria-live="polite">&nbsp;</div></div>
-      <div className="actions">
-        {creates.map((c) => <Button key={c.form + c.label} variant="primary" onClick={() => onCreate(c.form)}><Icon name="plus" />{c.label}</Button>)}
+    <div className="eng-head">
+      <h1 className="eng-title">{cfg.title}<span className="eng-sub" id="sub" aria-live="polite">&nbsp;</span></h1>
+      <div className="eng-actions">
         {actions.map((a) => (
-          <Button key={a.label} onClick={() => a.run({ query: buildQuery(view, vs), rows: [], reload, toast, confirm })}>{a.icon && <Icon name={a.icon} />}{a.label}</Button>
+          <Button key={a.label} variant="soft" icon={a.icon ? <Icon name={a.icon} size={16} /> : undefined} onClick={() => a.run({ query: buildQuery(view, vs), rows: [], reload, toast, confirm })}>{a.label}</Button>
         ))}
+        {creates.map((c, i) => <Button key={c.form + c.label} variant={i === 0 ? "primary" : "soft"} icon={<Icons.Plus aria-hidden />} onClick={() => onCreate(c.form)}>{c.label}</Button>)}
         {confirmDialog}
       </div>
     </div>
   );
 }
 
-function ViewBody({ cfg, view, vs, set, sortToUrl, chips, unit, flashId, onRow, openForm, jump }: {
-  cfg: ThingConfig; view: ViewConfig; vs: ViewState; set: (p: Partial<ViewState>) => void; sortToUrl: (key: string, dir: "asc" | "desc") => void; chips: NonNullable<ViewConfig["chips"]>;
-  unit: string; flashId: string | null; onRow: (row: Row) => void; openForm: (id: string, row?: Row | null) => void; jump: (j: RowJump) => void;
-}) {
-  const tr = useT();
-  const { L, errorText } = tr;
+/** A select filter as the kit's Picker pill («الفرع · الكل»): it writes the filter form's value, so a plain list applies it on change (the form's watch) and a report on Run. */
+function PickerFilter({ form, f }: { form: ReturnType<typeof useFieldsForm>; f: FilterConfig }) {
+  const { L } = useT();
+  const looked = useLookup(f.options ? undefined : f.optionsFrom).options;
+  const opts = (f.options ?? looked ?? []).map((o) => ({ value: String(o[0]), label: String(o[1]) }));
+  const options = opts.some((o) => o.value === "") ? opts : [{ value: "", label: L("الكل", "All") }, ...opts];
+  const v = form.watch(f.name);
+  return <Picker id={`f-${f.name}-btn`} prefix={f.label} ariaLabel={f.label} value={v === undefined || v === null ? "" : String(v)} options={options}
+    onChange={(nv) => form.setValue(f.name, nv, { shouldDirty: true })} />;
+}
+
+/** The rows of a view on live data: the same TanStack query (key, params, other-keyboard retry) the engine's table reads; a `list` slot uses it too. */
+export function useViewRows(cfgId: string, view: ViewConfig, vs: ViewState) {
   const [manyPages, setManyPages] = useState(false);   // known from the first answer; only a serverSort that is ON reads it
   const query = buildQuery(view, vs, { manyPages });
   const q = useQuery({
-    queryKey: ["thing", cfg.id, view.id, query],
+    queryKey: ["thing", cfgId, view.id, query],
     enabled: vs.ran,
     placeholderData: keepPreviousData,
     // A search that finds nothing is tried once more as the same keys on the other language's keyboard ("lfduhj" is "مبيعات").
@@ -218,18 +232,37 @@ function ViewBody({ cfg, view, vs, set, sortToUrl, chips, unit, flashId, onRow, 
   if (answer && view.transform) rows = view.transform(rows, answer);
   const total = answer ? (view.totalPath ? Number(view.totalPath.split(".").reduce((o: any, k) => o?.[k], answer)) : (answer.total ?? answer.count ?? rows.length)) : NaN;
 
+  const many = !!view.paging && Number.isFinite(total) && (total > rows.length || vs.page > 1);
+  useEffect(() => { if (answer && view.serverSort?.on) setManyPages(many); }, [answer, many, view.serverSort?.on]);
+  const paging = view.paging || null;
+  const pageSize = paging ? (paging.sizeParam === null ? (paging.size ?? 20) : vs.size) : 0;   // fixed-size lists page at the backend's own size
+  const pages = Number.isFinite(total) && pageSize ? Math.max(1, Math.ceil(total / pageSize)) : 1;
+  const filtered = !!vs.q || (!!view.chips && vs.chip !== view.chips[0].id) || Object.values(vs.filters).some((v) => v && v !== true);
+  const whole = !paging || (Number.isFinite(total) && total <= rows.length && vs.page === 1);
+  return { q, answer, rows, total, many, pages, filtered, whole };
+}
+
+function ViewBody({ cfg, view, vs, set, sortToUrl, chips, unit, flashId, onRow, openForm, jump, creates, onCreate }: {
+  creates: { form: string; label: string }[]; onCreate: (id: string) => void;
+  cfg: ThingConfig; view: ViewConfig; vs: ViewState; set: (p: Partial<ViewState>) => void; sortToUrl: (key: string, dir: "asc" | "desc") => void; chips: NonNullable<ViewConfig["chips"]>;
+  unit: string; flashId: string | null; onRow: (row: Row) => void; openForm: (id: string, row?: Row | null) => void; jump: (j: RowJump) => void;
+}) {
+  const tr = useT();
+  const { L, errorText } = tr;
+  const { q, answer, rows, total, pages, filtered, whole } = useViewRows(cfg.id, view, vs);
   // the sub line under the title: count, sum, extra
   let sub = " ";
   if (answer) {
-    sub = `${intText(Number.isFinite(total) ? total : rows.length)} ${unit}`;
+    sub = ` · ${intText(Number.isFinite(total) ? total : rows.length)} ${unit}`;
     if (view.sum) {
       const s = rows.reduce((a, r) => a + Number(r[view.sum!.key] ?? 0), 0), t = view.sum.type;
       sub += ` · ${view.sum.label} ${t === "weight" ? milligramsText(s) : t === "int" ? intText(s) : piastresText(s)}${t === "money" ? L(" ج.م", " EGP") : t === "weight" ? L(" جم", " g") : ""}${view.paging ? L(" (هذه الصفحة)", " (this page)") : ""}`;
     }
-    if (view.answerExtra) sub += ` · ${view.answerExtra(answer)}`;
+    // a page's extra that only repeats the count («الفواتير 24» beside «24 فاتورة») is left out: one count per title
+    const countText = intText(Number.isFinite(total) ? total : rows.length);
+    const extra = view.answerExtra?.(answer);
+    if (extra && extra.replace(/[^\d,]/g, "") !== countText) sub += ` · ${extra}`;
   }
-  const many = !!view.paging && Number.isFinite(total) && (total > rows.length || vs.page > 1);
-  useEffect(() => { if (answer && view.serverSort?.on) setManyPages(many); }, [answer, many, view.serverSort?.on]);
   useEffect(() => { const el = document.getElementById("sub"); if (el) el.textContent = sub; }, [sub]);
 
   // search, debounced
@@ -258,9 +291,6 @@ function ViewBody({ cfg, view, vs, set, sortToUrl, chips, unit, flashId, onRow, 
   });
 
   const paging = view.paging || null;
-  const pageSize = paging ? (paging.sizeParam === null ? (paging.size ?? 20) : vs.size) : 0;   // fixed-size lists page at the backend's own size
-  const pages = Number.isFinite(total) && pageSize ? Math.max(1, Math.ceil(total / pageSize)) : 1;
-  const filtered = !!vs.q || (view.chips && vs.chip !== view.chips[0].id) || Object.values(vs.filters).some((v) => v && v !== true);
 
   const clear = () => {
     const s = initialViewState(view);
@@ -268,49 +298,62 @@ function ViewBody({ cfg, view, vs, set, sortToUrl, chips, unit, flashId, onRow, 
     set({ q: "", chip: s.chip, filters: s.filters, page: 1 });
   };
 
+  const pickers = filters.filter((f) => f.type === "select" && (!f.when || f.when(ff.getValues())));
+  const others = filters.filter((f) => f.type !== "select");
+  const errMsg = (q.error as any)?.error ? errorText((q.error as any).error) : L("ماعرفناش نجيب البيانات.", "Couldn't load the data.");
+  const first = creates[0];
+  const bar = !folded || !!view.search || chips.length > 1 || !!view.groupBy?.length;
+
   return (
     <>
       {folded && (
-        <div className="filters-bar" id="filters-bar">
-          <span className="fb-sum" id="filters-summary"><FilterSummary filters={filters} values={vs.filters} none={L("بدون فلاتر", "No filters")} /></span>
-          <Button id="edit-filters" onClick={() => setOpen(true)}><Icon name="edit" />{L("تعديل الفلاتر", "Edit filters")}</Button>
+        <div className="eng-bar" id="filters-bar">
+          <span className="fb-sum eng-sum" id="filters-summary"><FilterSummary filters={filters} values={vs.filters} none={L("من غير فلاتر", "No filters")} /></span>
+          <Button size="sm" variant="soft" id="edit-filters" icon={<Icon name="edit" size={14} />} onClick={() => setOpen(true)}>{L("عدّل الفلاتر", "Edit filters")}</Button>
         </div>
       )}
-      {!folded && (filters.length > 0 || view.runLabel) && (
-        <div className="filters" id="filters" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).matches("input")) { e.preventDefault(); apply(true); } }}>
-          <FilterFields form={ff} fields={filters} />
-          {view.runLabel && <Button variant="primary" id="run" onClick={() => apply(true)}>{view.runLabel}</Button>}
+      {bar && (
+        <div className="eng-bar" id="filters" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).matches("input")) { e.preventDefault(); apply(true); } }}>
+          {view.search && <SearchPill id="q" value={qText} onChange={setQText} label={L("دوّر", "Search")} placeholder={view.search.placeholder ?? L("دوّر", "Search")} />}
+          {!folded && pickers.map((f) => <PickerFilter key={f.name} form={ff} f={f} />)}
+          {!folded && others.length > 0 && <span className="eng-fields"><FilterFields form={ff} fields={others} /></span>}
+          {chips.length > 1 && <Segmented size="sm" label={L("الحالة", "Status")} value={vs.chip} onChange={(id) => set({ chip: id, page: 1 })} options={chips.map((c) => ({ value: c.id, label: c.label }))} />}
+          {view.groupBy?.length ? (
+            <Picker id="group" prefix={L("قسّم حسب", "Group by")} value={vs.group} onChange={(id) => set({ group: id })}
+              options={[{ value: "", label: L("من غير", "None") }, ...view.groupBy.map((g, i) => ({ value: String(i), label: g.label }))]} />
+          ) : null}
+          {!folded && view.runLabel && <Button variant="primary" id="run" onClick={() => apply(true)}>{view.runLabel}</Button>}
+          {answer && q.isFetching && <Chip icon={<Icons.LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />}>{L("بيتحدّث", "Updating")}</Chip>}
         </div>
       )}
-      <div className="tools">
-        {view.search && (
-          <label className="search">
-            <Icon name="search" />
-            <Input id="q" placeholder={view.search.placeholder ?? L("بحث", "Search")} value={qText} aria-label={L("بحث", "Search")} autoComplete="off" onChange={(e) => setQText(e.target.value)} />
-          </label>
-        )}
-        {chips.length > 1 && <Seg label={L("تصفية", "Filter")} items={chips} value={vs.chip} onChange={(id) => set({ chip: id, page: 1 })} />}
-        {view.groupBy?.length ? (
-          <>
-            <span className="lbl">{L("قسّم حسب", "Group by")}</span>
-            <Seg label={L("قسّم حسب", "Group by")} items={[{ id: "", label: L("بدون", "None") }, ...view.groupBy.map((g, i) => ({ id: String(i), label: g.label }))]} value={vs.group} onChange={(id) => set({ group: id })} />
-          </>
-        ) : null}
-      </div>
 
-      <div className={view.narrow ? "table narrow" : "table"} id="tbl">
-        {!vs.ran ? <EmptyState title={L("اختر الفلاتر ثم اضغط «" + view.runLabel + "»", "Pick the filters, then press “" + view.runLabel + "”")} />
+      <div className="eng-body" id="tbl">
+        {!vs.ran ? <EmptyState icon={<Icons.SlidersHorizontal aria-hidden />} title={L("اختار الفلاتر ودوس «" + view.runLabel + "»", "Pick the filters, then press “" + view.runLabel + "”")} />
           : q.isError ? (
-            <div className="empty"><Icon name="alert" size={20} /><strong>{(q.error as any)?.error ? errorText((q.error as any).error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")}</strong>
+            <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live
+              action={<Button size="sm" variant="soft" id="retry" className="bg-content" icon={<Icons.RotateCw aria-hidden />} pending={q.isFetching} onClick={() => q.refetch()}>{L("حاول تاني", "Try again")}</Button>}>
+              {errMsg}
               {/* what the server answered, so a failure can be told apart without opening the network tab */}
-              {(q.error as any)?.status !== undefined && <span className="help" dir="ltr" id="list-error-detail">{`HTTP ${(q.error as any).status} · ${(q.error as any).error?.message ?? ""}`}</span>}
-              <Button id="retry" onClick={() => q.refetch()}><Icon name="refresh" />{L("إعادة المحاولة", "Try again")}</Button></div>
-          ) : !answer ? <Skeleton />
-          : !rows.length ? (
-            <EmptyState title={filtered ? L("لا توجد نتائج", "No results") : L("لا توجد سجلات بعد", "No records yet")} text={filtered ? L("جرّب كلمة أخرى أو غيّر الفلاتر.", "Try another word or change the filters.") : ""}>
-              {filtered && <Button id="clear" onClick={clear}>{L("مسح البحث والفلاتر", "Clear search and filters")}</Button>}
-            </EmptyState>
-          ) : <Table view={view} rows={rows} vs={vs} answer={answer} unit={unit} flashId={flashId} whole={!paging || (Number.isFinite(total) && total <= rows.length && vs.page === 1)}
+              {(q.error as any)?.status !== undefined && <span className="meta block" dir="ltr" id="list-error-detail">{`HTTP ${(q.error as any).status} · ${(q.error as any).error?.message ?? ""}`}</span>}
+            </Banner>
+          ) : !answer ? (
+            <div className="hm-grp" role="status" aria-busy="true" aria-label={L("بيحمّل", "Loading")}>
+              {["w-2/3", "w-1/2", "w-3/4", "w-3/5", "w-2/5", "w-3/5"].map((w, i) => (
+                <div key={i} className="flex min-h-[2.375rem] items-center gap-3 px-3.5 py-2">
+                  <span className={`h-3 animate-pulse rounded-full bg-fill-strong motion-reduce:animate-none ${w}`} />
+                  <span className="ms-auto h-3 w-16 animate-pulse rounded-full bg-fill motion-reduce:animate-none" />
+                </div>
+              ))}
+            </div>
+          ) : !rows.length ? (
+            filtered ? (
+              <EmptyState icon={<Icons.SearchX aria-hidden />} title={L("مفيش نتايج بالفلتر ده", "No results for this filter")} body={L("جرّب كلمة تانية أو امسح الفلتر.", "Try another word or clear the filter.")}
+                action={<Button variant="soft" id="clear" icon={<Icons.X aria-hidden />} onClick={clear}>{L("امسح الفلتر", "Clear the filter")}</Button>} />
+            ) : (
+              <EmptyState icon={<Icons.Inbox aria-hidden />} title={L("لسه مفيش حاجة هنا", "Nothing here yet")}
+                action={first && <Button variant="primary" icon={<Icons.Plus aria-hidden />} onClick={() => onCreate(first.form)}>{first.label}</Button>} />
+            )
+          ) : <Table view={view} rows={rows} vs={vs} answer={answer} unit={unit} flashId={flashId} whole={whole}
               onSort={(k, dir) => { set({ sort: { key: k, dir }, page: 1 }); sortToUrl(k, dir); }}
               onRow={(r) => {
                 if (typeof view.onRow !== "function") return onRow(r);
@@ -320,17 +363,15 @@ function ViewBody({ cfg, view, vs, set, sortToUrl, chips, unit, flashId, onRow, 
       </div>
 
       {paging && answer && rows.length > 0 && Number.isFinite(total) && (
-        <div className="pager" id="pager">
-          <span>{L("الصفحة", "Page")} {intText(vs.page)} {L("من", "of")} {intText(pages)}</span>
-          <span className="actions">
-            {paging.sizeParam !== null && (
-              <label className="lbl">{L("في الصفحة", "Per page")}{" "}
-                <Select id="size" name="size" className="sm" searchable={false} value={String(vs.size)} onChange={(v) => v && set({ size: +v, page: 1 })}
-                  options={(paging.sizes ?? [25, 50, 100]).map((n) => [String(n), String(n)] as [string, string])} />
-              </label>
-            )}
-            <Button size="sm" id="prev" disabled={vs.page <= 1} onClick={() => set({ page: vs.page - 1 })}>{L("السابق", "Previous")}</Button>
-            <Button size="sm" id="next" disabled={vs.page >= pages} onClick={() => set({ page: vs.page + 1 })}>{L("التالي", "Next")}</Button>
+        <div className="eng-pager" id="pager">
+          {paging.sizeParam !== null && (
+            <Picker id="size" prefix={L("في الصفحة", "Per page")} value={String(vs.size)} onChange={(v) => v && set({ size: +v, page: 1 })}
+              options={(paging.sizes ?? [25, 50, 100]).map((n) => ({ value: String(n), label: String(n) }))} />
+          )}
+          <span className="eng-pages">
+            <Button size="sm" variant="soft" id="prev" disabled={vs.page <= 1} icon={<Icons.ChevronLeft aria-hidden className="rtl:rotate-180" />} onClick={() => set({ page: vs.page - 1 })}>{L("اللي قبلها", "Previous")}</Button>
+            <Chip>{L("صفحة", "Page")} {intText(vs.page)} {L("من", "of")} {intText(pages)}</Chip>
+            <Button size="sm" variant="soft" id="next" disabled={vs.page >= pages} onClick={() => set({ page: vs.page + 1 })}>{L("اللي بعدها", "Next")}<Icons.ChevronRight aria-hidden className="rtl:rotate-180" /></Button>
           </span>
         </div>
       )}

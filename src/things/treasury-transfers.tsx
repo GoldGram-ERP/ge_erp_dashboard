@@ -1,5 +1,6 @@
 "use client";
-import { DataTable, Input, SortedTable, Status, Td, Tr as TRow } from "@/components/ui";
+import { DataTable, SortedTable, Status, Td, Tr as TRow } from "@/components/ui";
+import { Chip, Field, Icons, Input as HmInput } from "@/components/hallmark";
 // تحويلات الخزن: money/transfers = treasuries/{treasury-transfers, in-transit}. Ported from docs/nav-preview/app/things/treasury-transfers.js.
 // Views: transfers by box (incoming, sent, all) and status, the in-transit report. A row opens the transfer with its pieces, gold lines and state.
 // State machine: sent -> accepted | refused | cancelled, final after that. Accept / refuse / cancel are the record's actions; Send is its own page.
@@ -36,20 +37,19 @@ function CheckBox({ r, m }: { r: Row; m: (k: string, v?: Record<string, string>)
     setTicked(next);
     setNote(`${m("checked", { code: p.pieceCode })} ${m("checkedCount", { count: String(next.length), total: String(r.pieces.length) })}`);
   };
+  // Kit render: the check box as a kit field, ticked pieces as chips with a word.
   return (
-    <>
-      <div className="field" data-k="chk">
-        <label htmlFor="chk">{m("checkPiece")}</label>
-        <Input id="chk" autoComplete="off" onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); const el = e.currentTarget; const v = el.value.trim(); el.value = ""; take(v); }} />
-        <div className="help" id="chk-note" role="status" aria-live="polite">{note}</div>
-      </div>
+    <div className="grid gap-2" data-k="chk">
+      <Field label={m("checkPiece")} htmlFor="chk" hint={<span id="chk-note" role="status" aria-live="polite">{note}</span>}>
+        <HmInput id="chk" dir="ltr" autoComplete="off" className="!w-56" onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); const el = e.currentTarget; const v = el.value.trim(); el.value = ""; take(v); }} />
+      </Field>
       <PieceTicks r={r} ticked={ticked} m={m} />
-    </>
+    </div>
   );
 }
 function PieceTicks({ r, ticked, m }: { r: Row; ticked: string[]; m: (k: string) => string }) {
   if (!ticked.length) return null;
-  return <div>{ticked.map((c) => <Status key={c} tone="good" data-checked={c}>{c} {m("checkedMark")}</Status>)}</div>;
+  return <div className="flex flex-wrap gap-1.5">{ticked.map((c) => <span key={c} data-checked={c}><Chip tone="malachite" icon={<Icons.Check aria-hidden />}><span dir="ltr">{c}</span> {m("checkedMark")}</Chip></span>)}</div>;
 }
 
 export const makeConfig: MakeConfig = (tr: Tr): ThingConfig => {

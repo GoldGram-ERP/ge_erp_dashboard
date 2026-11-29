@@ -1,33 +1,39 @@
 @import "tailwindcss";
+@import "../components/hallmark/hallmark.css";
 
 /* Ported from docs/nav-preview/app/style.css + jobs/jobs.css. Class names and custom properties are the contract for src/components/engine, fields and things. */
 /* GE ERP: design mockup. Operate surface: beige neutrals, gold only for the current item and the main action.
    Arabic: letter-spacing stays 0 (it breaks the joins); leading is taller than Latin. */
 :root{
-  --bg:#faf8f3; --side:#f2ede1; --surface:#fff; --bubble:#eee8d6;
-  --line:#e8e1d0; --line-soft:#f0ebdd; --line-strong:#d9cfb4;
-  --ink:#2b2519; --ink-2:#4a4232; --mute:#6b6149;
-  --gold:#6f5110; --gold-ink:#fff; --gold-tint:#efe6cf; --gold-wash:#f6f0df;
-  --good:#2a6f45; --warn:#a63a25; --off:#9a917b; --info:#2c5d8a;
+  --bg:#f7f4ef; --side:#f1ece3; --nav:#12244b; --surface:#fff; --bubble:#f1ebdf;
+  --line:#e8e1d6; --line-soft:#f1ece3; --line-strong:#d9cfbe;
+  --ink:#20242e; --ink-2:#3d4250; --mute:#5e6472;
+  --gold:#8a6a2f; --gold-ink:#fff; --gold-tint:#f6eedc; --gold-wash:#faf5ea;
+  --good:#2f7d4f; --warn:#b6483a; --off:#9a917b; --info:#19558b;
   --bad:rgb(192 38 45); --bad-wash:rgb(253 240 240);         /* a field that refused what was typed: a clear red, readable on white and on its wash */
   --ease:cubic-bezier(.32,.72,0,1);          /* sheets */
   --calm:cubic-bezier(.23,1,.32,1);          /* the dashboard's Animate UI easing: ease-out, no overshoot */
   --font:"Segoe UI",system-ui,"Noto Sans Arabic",Tahoma,sans-serif;
 }
+/* Element resets live in the base layer (under Tailwind utilities, like Tailwind's own preflight), so a kit component's utility classes win; the ERP's class rules below stay unlayered. */
+@layer base{
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{font:var(--fs-base)/1.7 var(--font);background:var(--bg);color:var(--ink);display:flex;overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
 button:disabled{cursor:not-allowed;opacity:.5}
+}
+html,body{height:100%}
+body{font:var(--fs-base)/1.7 var(--font);background:var(--bg);color:var(--ink);display:flex;overflow:hidden;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--gold-tint);color:var(--ink)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+/* One focus ring, never two (owner, 2026-11-26: "prohibit double border"): a Hallmark field draws its own tint ring, so the outlines above and in the kit stay off it. Unlayered on purpose: it must beat the unlayered rule above. */
+.hallmark :is(input,textarea,select):focus-visible,.hallmark :is(input,textarea,select):focus{outline:none}
 svg{flex-shrink:0}
 *{scrollbar-width:thin;scrollbar-color:#d9d0b8 transparent}
 [hidden]{display:none!important}
 
 /* ───── Sidebar ───── */
-aside{width:268px;background:var(--side);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:width .24s var(--calm)}
+aside{width:268px;background:var(--nav);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:width .24s var(--calm)}
 .side-head{display:flex;align-items:center;gap:4px;padding:14px 12px 6px 12px;min-height:56px}
 .brand{flex:1;padding:0 6px;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden}
 .brand-mark{display:inline-block;width:2rem;height:auto;vertical-align:middle;margin-inline-end:.5rem}
@@ -57,9 +63,23 @@ nav::-webkit-scrollbar{width:6px} nav::-webkit-scrollbar-thumb{background:transp
 .me small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
 .me .ic-btn{color:var(--mute)}
 
+/* Navy sidebar, gold current item (GoldGram store palette, owner 2026-11-26). */
+aside{color:#c9d1e4}
+aside .brand{color:#fff}
+aside .sec-head{color:#e6eaf3}
+aside .sec-head:hover,aside .thing:hover{background:rgba(255,255,255,.07);color:#fff}
+aside .sec-head .ico,aside .chev,aside .me small,aside .me .ic-btn{color:#8e9bb8}
+aside .sec.has-active .sec-head .ico{color:#c6a362}
+aside .things ul{border-inline-start-color:rgba(255,255,255,.14)}
+aside .thing{color:#c9d1e4}
+aside .thing[aria-current=page]{background:rgb(231 210 160 / .14);color:#f0ddb0}
+aside .divider{background:rgba(255,255,255,.12)}
+aside .me{border-top-color:rgba(255,255,255,.08)}
+aside nav:hover::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18)}
+
 /* ───── Main ───── */
 .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
-.topbar{display:flex;align-items:center;gap:16px;padding:10px 28px;position:sticky;top:0;z-index:3;background:rgba(250,248,243,.78);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%)}
+.topbar{display:flex;align-items:center;gap:16px;padding:10px 28px;position:sticky;top:0;z-index:3;background:rgba(247,244,239,.78);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%)}
 .ws{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 28px 24px;overflow:auto}
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}
 h1{font-size:24px;line-height:1.3;font-weight:700;text-wrap:balance}
@@ -67,7 +87,7 @@ h1{font-size:24px;line-height:1.3;font-weight:700;text-wrap:balance}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--h-btn);padding:0 16px;border-radius:10px;font-weight:600;transition:transform .1s ease-out,background .15s,box-shadow .15s;white-space:nowrap}
 .btn:active:not(:disabled){transform:scale(.97)}
-.btn.primary{background:var(--gold);color:var(--gold-ink)}
+.btn.primary{background:#192e5d;color:#fff}
 .btn.primary:hover:not(:disabled){background:#5d430c}
 .btn.quiet{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 .btn.quiet:hover:not(:disabled){background:var(--gold-wash)}
@@ -143,15 +163,15 @@ tr.flash td{animation:flash 1.6s ease-out}
 .field label,.field .flabel{display:block;font-size:12.5px;color:var(--mute);margin-bottom:5px;font-weight:600}
 .field input:not([type=checkbox]):not([type=radio]),.field select,.field textarea{width:100%;height:var(--h-field);padding:0 12px;border-radius:10px;border:0;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);outline:0;transition:box-shadow .15s}
 .field textarea{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
-.field input:focus,.field select:focus,.field textarea:focus{box-shadow:inset 0 0 0 2px var(--gold)}
+.field input:not([type=checkbox]):not([type=radio]):focus,.field select:focus,.field textarea:focus{box-shadow:inset 0 0 0 1.5px var(--gold)}
 /* one disabled look for every control: faded, like the disabled select. The :not() chain gives the input rule the same weight as the base input rule above, which used to win and left a disabled input (an item code, a next number) white */
 .field input:not([type=checkbox]):not([type=radio]):disabled,.field select:disabled,.field textarea:disabled{background:#f3efe3;color:var(--mute);opacity:.5;cursor:not-allowed}
 /* read only (a weight from the item): full-contrast text on the sidebar beige, so it reads as shown, not typed */
 .field input[readonly]:not([type=hidden]):not(:disabled){background:var(--side);color:var(--ink);cursor:default}
 /* A refused field (data-err) reads as red at a glance: the box gets a red border and a pale red fill (kept while focused, with a soft red ring),
    its label turns red, and the message under it starts with a round "!" badge, so colour is never the only signal. */
-.field[data-err] input,.field[data-err] select,.field[data-err] textarea{box-shadow:inset 0 0 0 .125rem var(--bad);background:var(--bad-wash)}
-.field[data-err] input:focus,.field[data-err] select:focus,.field[data-err] textarea:focus{box-shadow:inset 0 0 0 .125rem var(--bad),0 0 0 .1875rem rgba(192,38,45,.16)}
+.field[data-err] input:not([type=checkbox]):not([type=radio]),.field[data-err] select,.field[data-err] textarea{box-shadow:inset 0 0 0 .125rem var(--bad);background:var(--bad-wash)}
+.field[data-err] input:not([type=checkbox]):not([type=radio]):focus,.field[data-err] select:focus,.field[data-err] textarea:focus{box-shadow:inset 0 0 0 .125rem var(--bad)}
 .field[data-err]>label,.field[data-err] .flabel{color:var(--bad)}
 .err{color:var(--bad);font-size:.78rem;margin-top:.25rem}
 .field .err{color:var(--bad);font-size:.78rem;font-weight:600;line-height:1.45;margin-top:.3125rem;display:flex;align-items:flex-start;gap:.375rem}
@@ -178,8 +198,11 @@ tr.flash td{animation:flash 1.6s ease-out}
 .totals .kv{border-bottom:0;padding:4px 0}
 .totals .kv.big{font-size:17px;font-weight:700;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .formbar{position:sticky;bottom:0;display:flex;gap:8px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%)}
-.back{display:inline-flex;align-items:center;gap:6px;color:var(--mute);margin-bottom:10px}
-.back:hover{color:var(--ink)}
+/* Back: a soft pill with an arrow toward the list, like the desk's «→ المسودات» (owner, 2026-11-26), on every page. */
+.back{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px 0 12px;border-radius:999px;background:rgba(25,46,93,.06);color:var(--ink);font-size:13px;font-weight:500;margin-bottom:12px;align-self:flex-start;transition:background .15s,transform .1s}
+.back:hover{background:rgba(25,46,93,.1)}
+.back:active{transform:scale(.97)}
+.back svg{width:16px;height:16px}
 .kv{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line-soft)}
 .kv span:first-child{color:var(--mute)}
 .kv span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:end}
@@ -211,6 +234,9 @@ dialog p{color:var(--ink-2);margin-bottom:18px}
 dialog .row{display:flex;gap:8px;justify-content:flex-start}
 .toast{position:fixed;inset-inline:0;bottom:22px;margin-inline:auto;width:max-content;max-width:90vw;z-index:20;display:flex;align-items:center;gap:14px;background:#2b2519;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25);opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .28s var(--ease)}
 .toast.show{opacity:1;transform:none;pointer-events:auto}
+/* a page with the floating ActionBar: the toast sits above the bar, never behind it */
+body:has([data-action-bar]) .toast{bottom:calc(22px + 64px);z-index:40}
+body:has([data-action-bar]) .hm-toasts{bottom:calc(1rem + 64px)}
 .toast.error{background:#6b2616}
 .toast button{color:#f1d98a;font-weight:600}
 
@@ -224,7 +250,8 @@ dialog .row{display:flex;gap:8px;justify-content:flex-start}
 /* ───── Jobs ───── */
 .jobs-title{font-size:26px;margin-bottom:6px}
 .grp-title{font-size:13px;font-weight:600;color:var(--mute);margin:26px 0 10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+/* never inside the Hallmark kit, where `grid` is Tailwind's display utility */
+.grid:not(.hallmark *){display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .tile{display:flex;align-items:center;gap:14px;text-align:start;padding:14px 16px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line);transition:background .15s,box-shadow .15s,transform .1s;min-height:68px}
 .tile:hover{background:var(--gold-wash);box-shadow:0 0 0 1px var(--line-strong)}
 .tile:active{transform:scale(.98)}
@@ -555,8 +582,8 @@ html[dir=ltr] aside{direction:rtl}
 .side-inner{direction:rtl;display:flex;flex-direction:column;min-height:100%}
 html[dir=ltr] .side-inner{direction:ltr}
 aside nav{flex:1 0 auto;overflow:visible;-webkit-mask-image:none;mask-image:none;padding-bottom:12px}
-.side-head{position:sticky;top:0;z-index:2;background:var(--side)}
-.side-foot{position:sticky;bottom:0;z-index:2;background:var(--side);padding-top:6px}
+.side-head{position:sticky;top:0;z-index:2;background:var(--nav)}
+.side-foot{position:sticky;bottom:0;z-index:2;background:var(--nav);padding-top:6px}
 .side-foot .me{border-top:1px solid #e3dac4}
 aside::-webkit-scrollbar{width:10px}
 aside::-webkit-scrollbar-thumb{background:#cfc4a6;border-radius:10px;border:2px solid var(--side)}
@@ -906,6 +933,7 @@ html:not([data-ready]) #nav,html:not([data-ready]) .side-foot,html:not([data-rea
 .step-btn{flex:none;min-width:44px;height:36px;padding:0 8px;border:0;border-radius:10px;background:var(--gold-wash);color:var(--ink);font:inherit;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s,transform .1s ease-out}
 @media (pointer:coarse){.step-btn{min-width:44px;height:44px}}
 .step-btn:hover{background:var(--gold-tint)}.step-btn:active{transform:scale(.96)}
+.step-btn:disabled{opacity:.4;cursor:default}
 .step-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.step-btn{transition:background .15s!important}.step-btn:active{transform:none}}
 /* What's new (Admin and Super admin): the version label is a link with a dot while a version is unseen; the page lists versions in plain words */
@@ -1040,11 +1068,11 @@ div.table{display:block}
 html[dir=rtl] .bpr.card .kv span:last-child{text-align:right}
 html[dir=ltr] .bpr.card .kv span:last-child{text-align:left}
 
-/* Dropdowns, small and calm (apple-design section 18): compact rows, a 1px ring with a soft halo instead of a heavy 2px border. */
-.sel-btn:focus-visible,.sel-btn[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--gold),0 0 0 3px color-mix(in srgb,var(--gold) 16%,transparent)}
+/* Dropdowns, small and calm (apple-design section 18): compact rows, one 1.5px gold ring (DESIGN.md One Ring Rule). */
+.sel-btn:focus-visible,.sel-btn[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--gold)}
 .sel-search{padding:2px 2px 4px}
 .sel-search input{height:30px;font-size:13px}
-.sel-search input:focus{box-shadow:inset 0 0 0 1px var(--gold),0 0 0 3px color-mix(in srgb,var(--gold) 16%,transparent)}
+.sel-search input:focus{box-shadow:inset 0 0 0 1.5px var(--gold)}
 .sel-pop .sel-item{min-height:30px;padding-block:5px;font-size:13px}
 /* Width: a dropdown is as wide as its value needs, never the whole card (apple-design section 18, max-width slop). */
 
@@ -1381,3 +1409,25 @@ dialog.wide{width:min(56rem,94vw);max-width:none}
 .cp-gift{display:flex;flex-direction:column;gap:.6rem}
 .cp-actions{display:flex;gap:.5rem;justify-content:flex-end}
 
+
+/* Navy sidebar: every text and icon readable (owner, 2026-11-26: "some text and icons aren't visible, like disabled").
+   Muted text #a9b4cc and icons #c2cbe0 keep >= 4.5:1 on #12244b; state chips use light tints, not the dark page colours. Kept last so it wins. */
+aside .ic-btn,aside .side-head .ic-btn,aside .me .ic-btn,aside .chev,aside .sec-head .ico{color:#c2cbe0}
+aside .ic-btn:hover{background:rgba(255,255,255,.08);color:#fff}
+aside .things li.hint,aside .ver,aside .me small,aside .short{color:#a9b4cc}
+aside .ver:hover{color:#e6eaf3}
+aside .status{background:rgba(255,255,255,.06);color:#e6eaf3}
+aside .status.ok{background:rgba(47,125,79,.22);color:#b9e4c8}
+aside .status.bad{background:rgba(182,72,58,.24);color:#ffc9bf}
+aside .status small{color:#a9b4cc}
+aside .side-foot{background:var(--nav)}
+aside .side-foot .me{border-top-color:rgba(255,255,255,.1)}
+aside .notif-badge,aside .dot{box-shadow:0 0 0 2px var(--nav)}
+/* One current-item look in the sidebar (owner, 2026-11-26: a top-level page and a sub-page were highlighted two different ways). */
+aside .sec-head[aria-current=page],aside .thing[aria-current=page]{background:rgb(231 210 160 / .14);color:#f0ddb0;font-weight:700}
+aside .sec-head[aria-current=page] .ico{color:#c6a362}
+/* Language switch on the navy sidebar: the kit's segmented look on a dark track (owner, 2026-11-26). */
+aside .seg{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+aside .seg .thumb{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+aside .seg button{color:#c9d1e4}
+aside .seg button[aria-pressed=true]{color:#12244b;font-weight:600}

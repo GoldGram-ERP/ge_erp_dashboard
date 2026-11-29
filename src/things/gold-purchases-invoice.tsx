@@ -3,8 +3,8 @@
 // The backend gives the number (per branch and year) and the weights. A line's weight is the item weight x the count, read only (one source: the Items screen).
 // An invoice is editable only until one line is coded, and for a normal user only 24 hours after the save (admin: any time): the refusals come back as words.
 // An Admin or Super admin whose account has no branch picks the branch of a new invoice.
-import { useEffect, useRef, useState } from "react";
-import { Button, DataTable, Input, Td, Tr } from "@/components/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as ListRow, Select } from "@/components/hallmark";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps, Option, Row } from "@/lib/engine-types";
@@ -12,11 +12,9 @@ import { ItemPicker } from "@/components/fields/ItemPicker";
 import { useItems } from "@/lib/items";
 import { dateText, milligramsText, today } from "@/lib/format";
 import { useMe } from "@/lib/session";
-import { toast, Icon } from "@/components/engine";
-import { FieldError } from "@/components/fields/FieldError";
+import { toast } from "@/components/engine";
 import { revealFirstError } from "@/lib/submit-guard";
 import { DatePicker } from "@/components/fields/DatePicker";
-import { Select } from "@/components/fields/Select";
 import { loadLookup } from "@/components/fields/useLookup";
 import { LINES_MAX, itemProblem, lineWeightOf, readInvoice, totalsOf } from "./purchases-rules";
 
@@ -74,6 +72,7 @@ export function InvoiceForm({ row, close, reload, tr }: CustomFormProps) {
     if (kind === "itemId" && (key === "inactive" || key === "incomplete")) return m(key === "inactive" ? "itemInactive" : "itemIncomplete", { item: label });
     return t("common", `fieldErrors.${key}`);
   };
+  const unerr = (k: string) => setErrs((e) => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n; }); // a fixed field drops its own error at once
   const lineErr = (i: number, text?: string) => setErrs((e) => { const n = { ...e }; if (text) n[`lines.${i}.itemId`] = text; else delete n[`lines.${i}.itemId`]; return n; });
   // A chosen item fills the line weight; an inactive or incomplete one is not taken and says why.
   const pick = (l: Line, it: Row | undefined): Line => (it && !itemProblem(it) ? { ...l, itemId: it.id, itemWeight: it.weight } : { ...l, itemId: "", itemWeight: null });
@@ -136,57 +135,72 @@ export function InvoiceForm({ row, close, reload, tr }: CustomFormProps) {
     }
   }
 
-  const err = (k: string) => errs[k] && <FieldError>{errs[k]}</FieldError>;
   const numberText = editing ? code6(row!.invoiceNumber) : next.data ? code6(next.data.next) : "";
+  // Kit render (Hallmark, like the reservation form): details and lines as white groups, kit fields and Pickers,
+  // weights as chips, totals as rows, Save in the floating ActionBar with the total weight.
+  const fact = (label: string, v: ReactNode, id?: string) => <ListRow label={label}><span id={id} dir="ltr" className="font-semibold tabular-nums">{v || "—"}</span></ListRow>;
   return (
-    <>
-      <form id="inv" className="card" noValidate onSubmit={(ev) => { ev.preventDefault(); save(); }}>
-        {banner && <div id="inv-alert"><div className="note warn" role="alert" data-field-error>{banner}</div></div>}
-        <h3>{m("details")}</h3>
-        <div className="formgrid">
-          <div className="field"><label htmlFor="inv-no">{m("invoiceNumber")}</label>
-            <Input id="inv-no" disabled dir="ltr" style={{ textAlign: "start" }} value={numberText} readOnly />
-            <div className="help">{editing ? "" : next.data ? c("upcomingNumber") : m("autoHint")}</div></div>
-          {editing ? (
-            <div className="field"><label htmlFor="inv-branch">{m("branch")}</label><Input id="inv-branch" disabled value={branchName.data ?? ""} readOnly /></div>
-          ) : picksBranch ? (
-            <div className="field" data-k="branchId" data-err={errs.branchId ? "" : undefined}><label htmlFor="inv-branch-btn">{m("branch")} *</label>
-              <Select id="inv-branch" name="inv-branch" value={branchId} options={branches} placeholder={c("choose")} onChange={(v) => { touch(); setBranchId(v); }} />{err("branchId")}</div>
-          ) : (
-            <div className="field"><label>{m("branch")}</label><div className="help">{m("yourBranch")}</div></div>
-          )}
-          <div className="field" data-k="date" data-err={errs.date ? "" : undefined}><label htmlFor="inv-date-btn">{m("date")} *</label>
-            <DatePicker id="inv-date" name="inv-date" value={date} required onChange={(v) => { touch(); setDate(v); }} />{err("date")}</div>
-          {isAdmin && <div className="field" data-k="merchantId" data-err={errs.merchantId ? "" : undefined}><label htmlFor="inv-merchant-btn">{tr.L("التاجر (اختياري)", "Merchant (optional)")}</label>
-            <Select id="inv-merchant" name="inv-merchant" value={merchantId} options={[["", tr.L("بدون تاجر", "No merchant")], ...merchants]} placeholder={tr.L("بدون تاجر", "No merchant")} onChange={(v) => { touch(); setMerchantId(v); }} />{err("merchantId")}
-            <div className="help">{tr.L("لو اخترت تاجر، وزن الفاتورة بينزل على رصيد الذهب بتاعه (عيار 21 مكافئ).", "With a merchant, the invoice weight goes on his gold balance (21K equivalent).")}</div></div>}
-        </div>
-      </form>
-      <div className="card">
-        <h3>{m("lines")} <span className="sub">{m("linesOf", { count: lines.length })}</span></h3>
-        <DataTable fixedOrder tableClassName="lines" bodyId="inv-lines" head={[{ label: "#", num: true }, <>{m("item")} *</>, <>{m("quantity")} *</>, m("weight"), ""]}>{lines.map((l, i) => (
-            <Tr key={i} data-i={i}>
-              <Td num>{i + 1}</Td>
-              <Td><div className="field" data-k={`lines.${i}.itemId`} data-err={errs[`lines.${i}.itemId`] ? "" : undefined}>
-                <ItemPicker id={`inv-item-${i}`} name={`inv-item-${i}`} items={offered} label={(it) => itemLabel(it.itemCode, it.itemName)} value={l.itemId} placeholder={m("itemSearchPlaceholder")} invalid={!!errs[`lines.${i}.itemId`]}
-                  extra={l.itemId && !offered.some((it) => it.id === l.itemId) ? [[l.itemId, l.label] as Option] : undefined}
-                  onChange={(id) => { const it = offered.find((x) => x.id === id), label = it ? itemLabel(it.itemCode, it.itemName) : ""; touch(); setLines((ls) => ls.map((x, j) => (j === i ? pick({ ...x, label }, it) : x))); problemText(i, label, it); }} />{err(`lines.${i}.itemId`)}</div></Td>
-              <Td><div className="field" data-k={`lines.${i}.quantity`} data-err={errs[`lines.${i}.quantity`] ? "" : undefined}><Input data-f="quantity" dir="ltr" inputMode="numeric" aria-label={m("quantity")} value={l.quantity} onChange={(ev) => setLine(i, { quantity: ev.target.value })} />{err(`lines.${i}.quantity`)}</div></Td>
-              <Td><div className="field"><Input data-f="weight" dir="ltr" readOnly aria-label={m("weight")} aria-describedby="inv-weight-help" placeholder="—" value={milligramsOrEmpty(lineWeightOf(l.itemWeight, l.quantity))} /></div></Td>
-              <Td><Button size="sm" data-remove={i} disabled={lines.length === 1} aria-label={m("removeLine", { number: i + 1 })} onClick={() => { touch(); setLines((ls) => ls.filter((_, j) => j !== i)); }}>{m("remove")}</Button></Td>
-            </Tr>))}</DataTable>
-        <div className="help" id="inv-weight-help" style={{ marginTop: 8 }}>{m("weightFromItem")}</div>
-        <div style={{ marginTop: 12 }}><Button id="inv-add" disabled={lines.length >= LINES_MAX} onClick={() => { touch(); setLines((ls) => [...ls, blank()]); }}><Icon name="plus" />{m("addLine")}</Button></div>
+    <form id="inv" noValidate onSubmit={(ev) => { ev.preventDefault(); save(); }}>
+      <div className="grid max-w-[920px] gap-4 pb-4">
+        {banner && <div id="inv-alert"><div role="alert" data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{banner}</Banner></div></div>}
+        <Group title={editing ? <span className="flex items-center gap-2">{c("edit")} <Chip><span dir="ltr">{numberText}</span></Chip></span> : m("details")}>
+          <ListRow label={m("invoiceNumber")}><span className="flex flex-wrap items-center gap-2"><b id="inv-no" dir="ltr" className="font-semibold tabular-nums">{numberText || "—"}</b>{!editing && <span className="meta">{next.data ? c("upcomingNumber") : m("autoHint")}</span>}</span></ListRow>
+          {editing ? fact(m("branch"), branchName.data ?? "", "inv-branch") : !picksBranch && <ListRow label={m("branch")}><span className="meta">{m("yourBranch")}</span></ListRow>}
+          <div className="flex flex-wrap items-start gap-4 border-t border-line p-3">
+            {picksBranch && <div className="w-56 max-w-full" data-k="branchId" data-err={errs.branchId ? "" : undefined}>
+              <Field label={`${m("branch")} *`} htmlFor="inv-branch" error={errs.branchId}>
+                <Select id="inv-branch" options={branches.map(([value, label]) => ({ value, label }))} value={branchId} invalid={!!errs.branchId} placeholder={tr.L("اختار الفرع", "Choose the branch")} onChange={(v) => { touch(); unerr("branchId"); setBranchId(v); }} />
+              </Field></div>}
+            <div className="w-44 max-w-full [&_input]:h-8 [&_input]:rounded-full [&_input]:bg-fill [&_input]:px-3.5" data-k="date" data-err={errs.date ? "" : undefined}>
+              <Field label={`${m("date")} *`} htmlFor="inv-date-btn" error={errs.date}>
+                <DatePicker id="inv-date" name="inv-date" value={date} required onChange={(v) => { touch(); unerr("date"); setDate(v); }} />
+              </Field></div>
+            {isAdmin && <div className="w-64 max-w-full" data-k="merchantId" data-err={errs.merchantId ? "" : undefined}>
+              <Field label={tr.L("التاجر", "Merchant")} optional htmlFor="inv-merchant" error={errs.merchantId} hint={tr.L("لو اخترت تاجر، وزن الفاتورة بينزل على رصيد الذهب بتاعه (عيار 21 مكافئ).", "With a merchant, the invoice weight goes on his gold balance (21K equivalent).")}>
+                <Select id="inv-merchant" options={[{ value: "", label: tr.L("بدون تاجر", "No merchant") }, ...merchants.map(([value, label]) => ({ value, label }))]} value={merchantId} placeholder={tr.L("بدون تاجر", "No merchant")} onChange={(v) => { touch(); unerr("merchantId"); setMerchantId(v); }} />
+              </Field></div>}
+          </div>
+        </Group>
+
+        <div id="sec-lines"><Group title={<span>{m("lines")} <span className="meta">{m("linesOf", { count: lines.length })}</span></span>}
+          action={<Button id="inv-add" size="sm" variant="soft" icon={<Icons.Plus aria-hidden />} disabled={lines.length >= LINES_MAX} onClick={() => { touch(); setLines((ls) => [...ls, blank()]); }}>{m("addLine")}</Button>}>
+          <div id="inv-lines">
+            {lines.map((l, i) => {
+              const w = lineWeightOf(l.itemWeight, l.quantity);
+              return (
+                <div key={i} data-i={i} className="flex flex-wrap items-start gap-3 border-t border-line px-3 py-3 first:border-t-0">
+                  <span className="meta mt-8 w-5 tabular-nums">{i + 1}</span>
+                  <div className="w-72 max-w-full" data-k={`lines.${i}.itemId`} data-err={errs[`lines.${i}.itemId`] ? "" : undefined}>
+                    <Field label={`${m("item")} *`} htmlFor={`inv-item-${i}-btn`} error={errs[`lines.${i}.itemId`]}>
+                      <ItemPicker id={`inv-item-${i}`} name={`inv-item-${i}`} items={offered} label={(it) => itemLabel(it.itemCode, it.itemName)} value={l.itemId} placeholder={m("itemSearchPlaceholder")} invalid={!!errs[`lines.${i}.itemId`]}
+                        extra={l.itemId && !offered.some((it) => it.id === l.itemId) ? [[l.itemId, l.label] as Option] : undefined}
+                        onChange={(id) => { const it = offered.find((x) => x.id === id), label = it ? itemLabel(it.itemCode, it.itemName) : ""; touch(); setLines((ls) => ls.map((x, j) => (j === i ? pick({ ...x, label }, it) : x))); problemText(i, label, it); }} />
+                    </Field></div>
+                  <div data-k={`lines.${i}.quantity`} data-err={errs[`lines.${i}.quantity`] ? "" : undefined}>
+                    <Field label={`${m("quantity")} *`} htmlFor={`inv-q-${i}`} error={errs[`lines.${i}.quantity`]}>
+                      <Input id={`inv-q-${i}`} data-f="quantity" dir="ltr" inputMode="numeric" autoComplete="off" value={l.quantity} aria-invalid={!!errs[`lines.${i}.quantity`]} className="!w-20 text-end tabular-nums" onChange={(ev) => setLine(i, { quantity: ev.target.value })} />
+                    </Field></div>
+                  <div className="mt-[1.875rem] flex items-center gap-2">
+                    <span data-f="weight" aria-describedby="inv-weight-help"><Chip>{m("weight")} <span dir="ltr" className="tabular-nums">{milligramsOrEmpty(w) || "—"}</span></Chip></span>
+                    <Button size="sm" variant="soft" iconOnly data-remove={i} disabled={lines.length === 1} aria-label={m("removeLine", { number: i + 1 })} icon={<Icons.Trash aria-hidden />} onClick={() => { touch(); setLines((ls) => ls.filter((_, j) => j !== i)); }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="meta border-t border-line px-3 py-2" id="inv-weight-help">{m("weightFromItem")}</div>
+        </Group></div>
+
+        <div id="inv-totals"><Group title={m("totals")}>
+          {fact(m("totalQuantity"), String(tot.quantity))}
+          {fact(m("totalWeight"), milligramsText(tot.weight))}
+        </Group></div>
       </div>
-      <div className="card"><h3>{m("totals")}</h3>
-        <div className="totals" id="inv-totals">
-          <div className="kv"><span>{m("totalQuantity")}</span><span dir="ltr">{tot.quantity}</span></div>
-          <div className="kv"><span>{m("totalWeight")}</span><span dir="ltr">{milligramsText(tot.weight)}</span></div>
-        </div></div>
-      <div className="formbar">
-        <Button variant="primary" id="inv-save" disabled={saving} onClick={save}>{saving ? c("saving") : editing ? c("saveChanges") : c("save")}</Button>
-        <Button id="inv-cancel" onClick={close}>{c("cancel")}</Button>
-      </div>
-    </>
+      <ActionBar label={tr.L("الإجمالي والحفظ", "Total and save")}
+        summary={<span className="flex items-baseline gap-1.5"><span className="meta">{m("totalWeight")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{milligramsText(tot.weight)}</b></span>}>
+        <Button id="inv-cancel" variant="soft" onClick={close}>{c("cancel")}</Button>
+        <Button id="inv-save" variant="primary" type="submit" pending={saving} disabled={saving} aria-busy={saving || undefined} icon={<Icons.Check aria-hidden />}>{saving ? c("saving") : editing ? c("saveChanges") : c("save")}</Button>
+      </ActionBar>
+    </form>
   );
 }

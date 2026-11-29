@@ -1,5 +1,6 @@
 "use client";
-import { Button, DataTable, Input, Td, Tr } from "@/components/ui";
+import { ActionBar, Banner, Button, Chip, ErrorState, Group, Icons, Input, Skeleton, Table, Td } from "@/components/hallmark";
+import { HmLabelsCard } from "@/components/ui/HmLabelsCard";
 // Purchase coding for one invoice, as a full page (forms.code). Port of gold-purchases-coding.js.
 // Each line not yet coded gets one piece per unit of its quantity. One source (owner, 2026-11-04): a piece takes the item's weight and
 // workmanship per gram, typed on the Items screen only; here they are read only and nothing is typed. The piece code is the system's.
@@ -12,11 +13,11 @@ import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps, Row } from "@/lib/engine-types";
 import { dateText, milligramsText, piastresText, typedPiastres } from "@/lib/format";
 import { comparePieceCodes, unitsBefore } from "@/lib/piece-code";
-import { Icon, toast, useConfirm } from "@/components/engine";
+import { toast, useConfirm } from "@/components/engine";
 import { revealFirstError } from "@/lib/submit-guard";
 import { hasAction } from "@/lib/actions";
 import { useSession } from "@/stores/session";
-import { LabelsCard, labelOf } from "./purchases-labels";
+import { labelOf } from "./purchases-labels";
 import { itemsById } from "./gold-purchases-invoice";
 import { itemProblem } from "./purchases-rules";
 
@@ -55,8 +56,8 @@ export function CodingForm({ row, tr }: CustomFormProps) {
   const offsets = unitsBefore(openLines.map((l) => Number(l.quantity)));
   const nextCode = useQuery({ enabled: openLines.length > 0, retry: false, queryKey: ["next-number", "piece_code"], queryFn: () => api<{ next: number }>("/document-numbers/next", { query: { documentType: "piece_code" } }) });
 
-  if (loadError) return <div className="empty"><Icon name="alert" size={36} /><strong>{loadError}</strong></div>;
-  if (!coding) return <div className="empty" aria-busy="true"><Icon name="refresh" size={28} /><span>{c("loading")}</span></div>;
+  if (loadError) return <ErrorState message={loadError} onRetry={() => { setLoadError(""); read().catch((e) => setLoadError(e instanceof ApiFailure && e.status === 404 ? m("invoiceNotFound") : tr.errorText(e instanceof ApiFailure ? e.error : { message: "unexpected" }))); }} />;
+  if (!coding) return <div className="grid max-w-[920px] gap-4" aria-busy="true"><Skeleton lines={2} /><Skeleton lines={5} /></div>;
 
   async function save() {
     if (busy) return;
@@ -70,6 +71,7 @@ export function CodingForm({ row, tr }: CustomFormProps) {
       const pieces = (data.lines as Row[]).filter((l) => sent.has(l.lineId)).flatMap((l) => l.pieces as Row[]).sort((a, b) => comparePieceCodes(a.pieceCode, b.pieceCode));
       setMade(pieces); setShown([]); saveKey.current = newSaveKey(); start(data);
       qc.invalidateQueries({ queryKey: ["next-number", "piece_code"] });   // the numbers are used: the preview moves on
+      qc.invalidateQueries({ queryKey: ["thing", "purchases"], refetchType: "all" });   // the lists behind this page (coding: Waiting, 0 pieces; piece list) were stale; reload() would close the page and its labels
       toast(`${tr.L("تم الحفظ", "Saved")}: ${m("labelCount", { count: pieces.length })}`);
     } catch (e) {
       setBanner(tr.errorText(e instanceof ApiFailure ? e.error : { message: "serverUnreachable" })); revealFirstError();   // itemInactive, lineCoded, pieceCodeTaken ...
@@ -83,6 +85,7 @@ export function CodingForm({ row, tr }: CustomFormProps) {
       await api(`/pieces/${p.id}`, { method: "DELETE" });   // pieceSold / pieceNotAvailable refuse
       toast(m("pieceDeleted"));
       await read(); setMade([]); setShown([]); qc.invalidateQueries({ queryKey: ["next-number", "piece_code"] });   // a line left with no live piece is open again
+      qc.invalidateQueries({ queryKey: ["thing", "purchases"], refetchType: "all" });
     } catch (e) { toast(tr.errorText(e instanceof ApiFailure ? e.error : { message: "unexpected" }), { error: true }); }
   }
 
@@ -90,19 +93,26 @@ export function CodingForm({ row, tr }: CustomFormProps) {
   const codedLines = lines.filter((l) => l.coded);
   const allPieces = codedLines.flatMap((l) => l.pieces as Row[]);
   const gram = m("gram");
+  const mayDelete = hasAction(useSession.getState().me, "delete-records");
+  // Kit render (Hallmark, like the purchase invoice): the invoice as chips, each open line as a white group with its pieces as rows
+  // of read-only wells, the coded pieces as the kit table with pill actions, Save in the floating ActionBar. The logic above is unchanged.
+  const well = "!h-7 !w-28 !rounded-full text-end tabular-nums";
   return (
-    <>
-      <div className="card"><div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center" }}>
-        <h3 style={{ margin: 0 }}>{m("invoiceNo")} <span dir="ltr">{code6(coding.invoiceNumber)}</span> <span className="sub" dir="ltr">{dateText(coding.date)}</span></h3>
-        <div className="actions"><Button id="cd-pieces" onClick={() => window.location.assign(`/${tr.locale}/buy/purchases?view=pieces&invoiceNumber=${coding.invoiceNumber}`)}>{m("invoicePieces")}</Button></div>
-      </div></div>
-      {made.length > 0 && <div id="cd-made"><LabelsCard tr={tr} title={m("madeLabels")} labels={made.map(labelOf)} /></div>}
+    <div className="grid max-w-[920px] gap-4 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip tone="ink">{m("invoiceNo")} <span dir="ltr" className="tabular-nums">{code6(coding.invoiceNumber)}</span></Chip>
+          <Chip><span dir="ltr">{dateText(coding.date)}</span></Chip>
+          {openLines.length ? <Chip tone="amber">{tr.L(`${openLines.length} سطر مستني التكويد`, `${openLines.length} ${openLines.length === 1 ? "line" : "lines"} to code`)}</Chip> : <Chip tone="malachite" icon={<Icons.Check aria-hidden />}>{tr.L("متكوّدة كلها", "All coded")}</Chip>}
+        </div>
+        <Button id="cd-pieces" size="sm" variant="soft" icon={<Icons.Boxes aria-hidden />} onClick={() => window.location.assign(`/${tr.locale}/buy/purchases?view=pieces&invoiceNumber=${coding.invoiceNumber}`)}>{m("invoicePieces")}</Button>
+      </div>
+      {made.length > 0 && <div id="cd-made"><HmLabelsCard tr={tr} title={m("madeLabels")} labels={made.map(labelOf)} /></div>}
       {openLines.length ? (
         <>
-          <div className="card" id="cd-form">
-            {banner && <div id="cd-alert"><div className="note warn" role="alert" data-field-error>{banner}</div></div>}
-            <h3>{m("toCode")}</h3>
-            <p className="help" style={{ margin: 0 }}>{m("fromItem")}</p>
+          <div id="cd-form" className="grid gap-2">
+            {banner && <div id="cd-alert"><div role="alert" data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{banner}</Banner></div></div>}
+            <p className="meta px-1">{m("toCode")} · {m("fromItem")}</p>
           </div>
           {openLines.map((open, i) => {
             const it = items.get(open.itemId);
@@ -111,52 +121,62 @@ export function CodingForm({ row, tr }: CustomFormProps) {
             const weight = it?.weight ? milligramsText(it.weight) : "";
             const making = it?.workmanshipValue ? piastresText(typedPiastres(it.workmanshipValue)) : "";
             return (
-              <div className="card" data-line={i} key={open.lineId}>
-                <h3>{m("lineNumber", { number: open.lineNumber })} · {open.itemName} <span className="sub" dir="ltr">{code6(open.itemCode)}</span></h3>
-                <p className="sub">{m("lineQuantity", { count: open.quantity })} · {m("lineWeight")} <span dir="ltr">{milligramsText(open.weight)} {gram}</span></p>
-                {problem && <div className="note warn" role="alert" data-field-error data-item-problem={i}>{t("gold-accounts", `purchaseInvoices.${problem === "inactive" ? "itemInactive" : "itemIncomplete"}`, { item: label })}</div>}
-                {/* Every unit is the same piece; past ROWS_SHOWN a line (up to 100,000 units) says so in one sentence instead of drawing thousands of boxes. */}
-                {Array.from({ length: Math.min(open.quantity, ROWS_SHOWN) }, (_, j) => (
-                  <div role="group" className="formgrid" key={j} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 10, marginTop: 10 }} aria-label={m("pieceNumber", { number: j + 1 })}>
-                    <div className="field"><label htmlFor={i === 0 && j === 0 ? "pc-next" : `pc-${i}-${j}`}>{m("pieceCode")}</label>
-                      <Input id={i === 0 && j === 0 ? "pc-next" : `pc-${i}-${j}`} disabled dir="ltr" style={{ textAlign: "start" }} readOnly value={nextCode.data ? String(nextCode.data.next + offsets[i] + j) : m("codeAuto")} />
-                      {!nextCode.data && <div className="help">{m("codeAuto")}</div>}</div>
-                    <div className="field"><label htmlFor={`w-${i}-${j}`}>{m("weight")}</label>
-                      <Input id={`w-${i}-${j}`} data-f="weight" dir="ltr" readOnly placeholder="—" value={weight} /></div>
-                    <div className="field"><label htmlFor={`m-${i}-${j}`}>{m("makingChargePerGram")}</label>
-                      <Input id={`m-${i}-${j}`} data-f="makingChargePerGram" dir="ltr" readOnly placeholder="—" value={making} /></div>
+              <div data-line={i} key={open.lineId}>
+                <Group title={<span className="flex flex-wrap items-center gap-2">{m("lineNumber", { number: open.lineNumber })} · <bdi dir="auto">{open.itemName}</bdi> <Chip><span dir="ltr">{code6(open.itemCode)}</span></Chip></span>}
+                  action={<span className="flex items-center gap-1.5"><Chip>{m("lineQuantity", { count: open.quantity })}</Chip><Chip>{m("lineWeight")} <span dir="ltr" className="tabular-nums">{milligramsText(open.weight)} {gram}</span></Chip></span>}>
+                  {problem && <div className="p-2" role="alert" data-field-error data-item-problem={i}><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{t("gold-accounts", `purchaseInvoices.${problem === "inactive" ? "itemInactive" : "itemIncomplete"}`, { item: label })}</Banner></div>}
+                  <div className="hidden grid-cols-[2.5rem_1fr_1fr_1fr] gap-3 border-b border-line px-3 py-1.5 text-meta font-semibold text-tertiary sm:grid">
+                    <span>#</span><span>{m("pieceCode")}</span><span>{m("weight")}</span><span>{m("makingChargePerGram")}</span>
                   </div>
-                ))}
-                {open.quantity > ROWS_SHOWN && <p className="help" data-more={i}>{nextCode.data ? m("moreUnitsTo", { count: open.quantity - ROWS_SHOWN, last: nextCode.data.next + offsets[i] + open.quantity - 1 }) : m("moreUnits", { count: open.quantity - ROWS_SHOWN })}</p>}
+                  {/* Every unit is the same piece; past ROWS_SHOWN a line (up to 100,000 units) says so in one sentence instead of drawing thousands of boxes. */}
+                  {Array.from({ length: Math.min(open.quantity, ROWS_SHOWN) }, (_, j) => (
+                    <div role="group" key={j} aria-label={m("pieceNumber", { number: j + 1 })} className="grid grid-cols-[2.5rem_1fr] items-center gap-x-3 gap-y-1.5 border-t border-line px-3 py-2 first:border-t-0 sm:grid-cols-[2.5rem_1fr_1fr_1fr]">
+                      <span className="meta tabular-nums">{j + 1}</span>
+                      <label className="flex items-center gap-2"><span className="meta sm:sr-only">{m("pieceCode")}</span>
+                        <Input id={i === 0 && j === 0 ? "pc-next" : `pc-${i}-${j}`} disabled dir="ltr" readOnly className={`${well} !text-start`} value={nextCode.data ? String(nextCode.data.next + offsets[i] + j) : m("codeAuto")} /></label>
+                      <label className="col-start-2 flex items-center gap-2 sm:col-start-auto"><span className="meta sm:sr-only">{m("weight")}</span>
+                        <Input id={`w-${i}-${j}`} data-f="weight" dir="ltr" readOnly placeholder="—" className={well} value={weight} /></label>
+                      <label className="col-start-2 flex items-center gap-2 sm:col-start-auto"><span className="meta sm:sr-only">{m("makingChargePerGram")}</span>
+                        <Input id={`m-${i}-${j}`} data-f="makingChargePerGram" dir="ltr" readOnly placeholder="—" className={well} value={making} /></label>
+                    </div>
+                  ))}
+                  {!nextCode.data && <p className="meta border-t border-line px-3 py-2">{m("codeAuto")}</p>}
+                  {open.quantity > ROWS_SHOWN && <p className="meta border-t border-line px-3 py-2" data-more={i}>{nextCode.data ? m("moreUnitsTo", { count: open.quantity - ROWS_SHOWN, last: nextCode.data.next + offsets[i] + open.quantity - 1 }) : m("moreUnits", { count: open.quantity - ROWS_SHOWN })}</p>}
+                </Group>
               </div>
             );
           })}
-          <div className="formbar"><Button variant="primary" id="cd-save" disabled={busy} onClick={save}><Icon name="plus" />{c("save")}</Button></div>
+          <ActionBar label={tr.L("التكويد", "Coding")} summary={<span className="flex items-baseline gap-1.5"><span className="meta">{tr.L("قطع", "Pieces")}</span><b className="text-title font-bold tabular-nums">{openLines.reduce((n, l) => n + Number(l.quantity), 0)}</b></span>}>
+            <Button variant="primary" id="cd-save" pending={busy} disabled={busy} aria-busy={busy || undefined} icon={<Icons.Check aria-hidden />} onClick={save}>{c("save")}</Button>
+          </ActionBar>
         </>
-      ) : <div className="note">{m("allCoded")}</div>}
-      {shown.length > 0 && <div id="cd-shown"><LabelsCard tr={tr} title={m("pieceLabel")} labels={shown.map(labelOf)} /></div>}
+      ) : <Banner tone="ok" icon={<Icons.CircleCheck aria-hidden />}>{m("allCoded")}</Banner>}
+      {shown.length > 0 && <div id="cd-shown"><HmLabelsCard tr={tr} title={m("pieceLabel")} labels={shown.map(labelOf)} /></div>}
       {codedLines.length > 0 && (
-        <div className="card"><h3>{m("codedLines")}</h3>
+        <section className="grid gap-4">
+          <h3 className="px-1 text-meta font-semibold text-secondary">{m("codedLines")}</h3>
           {codedLines.map((line) => (
-            <div style={{ marginBottom: 14 }} key={line.lineId}>
-              <h3>{m("lineNumber", { number: line.lineNumber })} · {line.itemName} <span className="sub" dir="ltr">{code6(line.itemCode)}</span></h3>
-              <DataTable fixedOrder head={[m("pieceCode"), { label: m("weight"), num: true }, { label: m("makingChargePerGram"), num: true }, { label: m("weight21"), num: true }, { label: m("totalWage"), num: true }, m("actions")]}>
+            <div key={line.lineId} className="grid gap-1.5"><h4 className="flex flex-wrap items-center gap-2 px-3 text-[0.75rem] font-semibold text-secondary">{m("lineNumber", { number: line.lineNumber })} · <bdi dir="auto">{line.itemName}</bdi> <Chip><span dir="ltr">{code6(line.itemCode)}</span></Chip></h4>
+              <Table head={[m("pieceCode"), m("weight"), m("makingChargePerGram"), m("weight21"), m("totalWage"), <span key="a" className="sr-only">{m("actions")}</span>]}>
                 {(line.pieces as Row[]).map((p) => (
-                  <Tr key={p.id} data-piece={p.pieceCode}>
-                    <Td className="id" dir="ltr">{p.pieceCode}</Td><Td num>{milligramsText(p.weight)}</Td>
-                    <Td num>{p.makingChargePerGram == null ? "—" : piastresText(p.makingChargePerGram)}</Td>
-                    <Td num>{p.weight21 == null ? "—" : milligramsText(p.weight21)}</Td>
-                    <Td num>{p.totalWage == null ? "—" : piastresText(p.totalWage)}</Td>
+                  <tr key={p.id} data-piece={p.pieceCode}>
+                    <Td><Chip><span dir="ltr" className="tabular-nums">{p.pieceCode}</span></Chip></Td>
+                    <Td className="tabular-nums"><span dir="ltr">{milligramsText(p.weight)}</span></Td>
+                    <Td className="tabular-nums"><span dir="ltr">{p.makingChargePerGram == null ? "—" : piastresText(p.makingChargePerGram)}</span></Td>
+                    <Td className="tabular-nums"><span dir="ltr">{p.weight21 == null ? "—" : milligramsText(p.weight21)}</span></Td>
+                    <Td className="tabular-nums"><span dir="ltr">{p.totalWage == null ? "—" : piastresText(p.totalWage)}</span></Td>
                     <Td>
-                      <Button size="sm" data-print-piece={p.id} aria-label={m("printPiece", { code: p.pieceCode })} onClick={() => { setShown([allPieces.find((x) => x.id === p.id)!]); setMade([]); }}><Icon name="print" size={15} />{c("print")}</Button>{" "}
-                      {hasAction(useSession.getState().me, "delete-records") && <Button size="sm" danger data-del-piece={p.id} aria-label={m("deletePiece", { code: p.pieceCode })} onClick={() => removePiece(p)}><Icon name="trash" size={15} />{c("delete")}</Button>}
+                      <span className="flex justify-end gap-1.5">
+                        <Button size="sm" variant="soft" data-print-piece={p.id} aria-label={m("printPiece", { code: p.pieceCode })} icon={<Icons.Printer aria-hidden />} onClick={() => { setShown([allPieces.find((x) => x.id === p.id)!]); setMade([]); }}>{c("print")}</Button>
+                        {mayDelete && <Button size="sm" variant="danger" data-del-piece={p.id} aria-label={m("deletePiece", { code: p.pieceCode })} icon={<Icons.Trash aria-hidden />} onClick={() => removePiece(p)}>{c("delete")}</Button>}
+                      </span>
                     </Td>
-                  </Tr>))}
-              </DataTable>
+                  </tr>))}
+              </Table>
             </div>))}
-        </div>
+        </section>
       )}
       {dialog}
-    </>
+    </div>
   );
 }

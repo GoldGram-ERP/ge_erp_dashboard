@@ -10,7 +10,7 @@ import { hasAction } from "@/lib/actions";
 import { useMe } from "@/lib/session";
 import { cellNode } from "./Table";
 import { recordActions } from "./record-actions";
-import { Button } from "@/components/ui";
+import { ActionBar, Button, Chip } from "@/components/hallmark";
 import { Icon, Kv, Section, Sheet, toast, useConfirm } from "./ui";
 
 type Props = {
@@ -27,7 +27,8 @@ export function RecordSheet({ rec, full, row, onClose, reload, openForm }: Props
   const mayDelete = hasAction(me, "delete-records");
   // A deleted record is only read (owner, 2026-11-25): everyone who has the screen may open it, and nobody gets an action on it.
   const { edit, acts, remove } = recordActions(rec, full, mayDelete);
-  const [busy, setBusy] = useState(false);   // one record action at a time: a second click while one runs does nothing
+  const [busy, setBusy] = useState(false);
+  const deleted = !!full.deletedAt || full.status === "deleted";   // one record action at a time: a second click while one runs does nothing
   const del = useMutation({
     mutationFn: () => api(remove!.path(full), { method: "DELETE" }),
     onSuccess: () => { onClose(); toast(L("تم الحذف", "Deleted")); reload(); },
@@ -55,22 +56,23 @@ export function RecordSheet({ rec, full, row, onClose, reload, openForm }: Props
 
   return (
     <>
-      <Sheet title={rec.title(full)} onRequestClose={onClose}
-        footer={<>
-          {edit && <Button variant="primary" data-edit onClick={() => { onClose(); openForm(rec.edit!, full); }}><Icon name="edit" />{L("تعديل", "Edit")}</Button>}
+      <Sheet title={rec.title(full)} onRequestClose={onClose}>
+        {deleted && <div className="eng-state"><Chip tone="carnelian" icon={<Icon name="trash" size={14} />}>{L("محذوف · للقراية بس", "Deleted · read only")}</Chip></div>}
+        <div className="sections">{body}</div>
+        {(edit || acts.length > 0 || remove) && <ActionBar label={L("أوامر السجل", "Record actions")}>
+          {edit && <Button variant="primary" data-edit icon={<Icon name="edit" size={16} />} onClick={() => { onClose(); openForm(rec.edit!, full); }}>{L("تعديل", "Edit")}</Button>}
           {acts.map((a) => (
-            <Button key={a.id} danger={!!a.danger} disabled={busy || del.isPending} onClick={async () => {
+            <Button key={a.id} variant={a.danger ? "danger" : "soft"} icon={a.icon ? <Icon name={a.icon} size={16} /> : undefined} disabled={busy || del.isPending} onClick={async () => {
               if (busy) return;
               setBusy(true);
               try {
                 if (a.confirm && !(await confirm({ ...a.confirm, danger: a.danger }))) return;
                 await a.run(full, { reload, close: onClose, toast, openForm });
               } catch (e: any) { toast(tr.errorText(e?.error ?? { message: "unexpected" }), { error: true }); } finally { setBusy(false); }
-            }}>{a.icon && <Icon name={a.icon} />}{a.label}</Button>
+            }}>{a.label}</Button>
           ))}
-          {remove && <Button danger data-remove disabled={del.isPending || busy} onClick={onDelete}><Icon name="trash" />{L("حذف", "Delete")}</Button>}
-        </>}>
-        <div className="sections">{body}</div>
+          {remove && <Button variant="danger" data-remove icon={<Icon name="trash" size={16} />} pending={del.isPending} disabled={del.isPending || busy} onClick={onDelete}>{L("حذف", "Delete")}</Button>}
+        </ActionBar>}
       </Sheet>
       {dialog}
     </>

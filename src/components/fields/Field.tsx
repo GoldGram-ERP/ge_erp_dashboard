@@ -21,10 +21,11 @@ import { code6 as pad6 } from "@/lib/code6";
 const NUMERIC = ["number", "money", "weight"];
 
 function Label({ f, htmlFor, id }: { f: FieldConfig; htmlFor: string; id: string }) {
+  const { L } = useT();
   return (
     <label id={id} htmlFor={htmlFor}>
       {f.label}
-      {f.required && <> <span className="req" aria-hidden="true">*</span><span className="sr-only">(mandatory)</span></>}
+      {f.required && <> <span className="req" aria-hidden="true">*</span><span className="sr-only">{L("(إجباري)", "(mandatory)")}</span></>}
     </label>
   );
 }
@@ -147,7 +148,9 @@ function StepBtn({ dir, f, value, onChange }: { dir: 1 | -1; f: FieldConfig; val
   const n = f.step ?? 0;
   const label = dir > 0 ? L(`زيادة ${n} جنيهات في ${f.label}`, `Add ${n} pounds to ${f.label}`) : L(`إنقاص ${n} جنيهات من ${f.label}`, `Subtract ${n} pounds from ${f.label}`);
   return (
-    <button type="button" className="step-btn" dir="ltr" aria-label={label} onClick={() => onChange(stepAmount(value, dir * n * 100))}>
+    <button type="button" className="step-btn" dir="ltr" aria-label={label}
+      // an empty price is not 0: a step before the last prices arrive made a 10.00 sell price, so a step needs a value first
+      disabled={String(value ?? "").trim() === ""} onClick={() => onChange(stepAmount(value, dir * n * 100))}>
       {dir > 0 ? "+" : "−"}{n}
     </button>
   );

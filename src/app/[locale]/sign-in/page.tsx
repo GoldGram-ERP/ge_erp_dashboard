@@ -23,6 +23,8 @@ export default function SignInPage() {
   const forget = useForgetMe();
   useEffect(() => { forget(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState("");
+  const [ready, setReady] = useState(false); // Sign in waits for the page to be interactive: a tap before that reloaded the form and wiped what was typed
+  useEffect(() => setReady(true), []);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
 
@@ -53,7 +55,7 @@ export default function SignInPage() {
   const other = locale === "ar" ? "en" : "ar";
   return (
     <div className="signin">
-      <form onSubmit={submit} noValidate>
+      <form method="post" onSubmit={submit} noValidate>{/* post: a submit before hydration must never put the password in the URL */}
         <img className="signin-logo" src="/goldgram-logo.png" alt="GoldGram" width={88} height={88} />
         <h1>{t("title")}</h1>
         {error ? <div className="note warn" role="alert" data-field-error>{error}</div> : null}
@@ -62,7 +64,7 @@ export default function SignInPage() {
           <Input id="f-password" name="password" type={show ? "text" : "password"} autoComplete="current-password" dir="ltr" style={{ textAlign: "start" }} />
           <Button size="sm" onClick={() => setShow(!show)}>{show ? t("hidePassword") : t("showPassword")}</Button>
         </div>
-        <Button variant="primary" id="si-go" type="submit" disabled={busy}>{busy ? t("signingIn") : t("submit")}</Button>
+        <Button variant="primary" id="si-go" type="submit" disabled={busy || !ready}>{busy ? t("signingIn") : t("submit")}</Button>
         <Button onClick={() => router.replace(pathname, { locale: other })}>{other === "en" ? "English" : "العربية"}</Button>
       </form>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 import { businessRoleOf } from "@/lib/actions";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api, SESSION_ENDED } from "@/lib/api";
@@ -28,7 +28,9 @@ import { NotificationsPanel } from "./notifications-panel";
 const RELEASE_VERSION = DASHBOARD_VERSION.split("+")[0];
 
 const JOBS_ITEMS = [["", "jobsHome"], ["questions", "jobsQuestions"], ["todo", "jobsTodo"]] as const;
-const narrow = () => matchMedia("(max-width:900px)").matches;
+const NARROW = "(max-width:900px)";
+const narrow = () => matchMedia(NARROW).matches;
+const onNarrow = (cb: () => void) => { const m = matchMedia(NARROW); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
 
 export function Shell({ initialMe, children }: { initialMe: Me; children: ReactNode }) {
   const router = useRouter();
@@ -44,18 +46,25 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   useNotificationStream(live, (n) => toast(notificationText(L, n), n.link ? { action: L("فتح", "Open"), run: () => router.push(n.link as string) } : {}));
   // Real user monitoring: id, login username, user code and role; never the full name, email or phone (src/lib/rum.ts).
   useEffect(() => identifyForRum(me), [me.id, me.username, me.userCode, me.userType]); // eslint-disable-line react-hooks/exhaustive-deps
-  // WCAG 2.4.2: each route gets a title from its page heading ("Users - GoldGram").
+  // WCAG 2.4.2: each route gets a title from its page heading ("Users - GoldGram"). Kept in sync whenever the heading or the
+  // title changes: a language switch re-applies the layout's metadata title ("GoldGram") after the page's heading has rendered.
+  // A page with no heading (the sales desk) takes its menu name.
+  const leafNow = allLeaves().find((l) => pathname === l.route || pathname.startsWith(l.route + "/"));
+  const navTitle = leafNow ? t(`nav.item.${leafNow.id}`) : undefined;
   useEffect(() => {
-    let n = 0;
-    const id = setInterval(() => { // the page heading renders after the lazy page loads: retry for ~4 s
-      const h = document.querySelector("#ws h1, h1")?.textContent?.trim();
-      if (h) document.title = `${h} - GoldGram`;
-      if (h || ++n > 12) clearInterval(id);
-    }, 300);
-    return () => clearInterval(id);
-  }, [pathname]);
+    const sync = () => {
+      const h = document.querySelector("#ws h1, h1")?.textContent?.trim() || navTitle;
+      if (h && document.title !== `${h} - GoldGram`) document.title = `${h} - GoldGram`;
+    };
+    let raf = 0;
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); });
+    mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+    sync();
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+  }, [navTitle]);
   const ui = useUi();
   const [drawer, setDrawer] = useState(false);
+  const isNarrow = useSyncExternalStore(onNarrow, narrow, () => false);
   const [palette, setPalette] = useState(false);
   // The notification sheet (bell in the menu header): the person's notifications (NotificationsPanel).
   const [notif, setNotif] = useState(false);
@@ -103,7 +112,9 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
     return () => document.removeEventListener("keydown", key);
   });
   // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after a navigation
-  useEffect(() => { setDrawer(false); if (pathname !== "/sign-in") ui.setLastRoute(pathname); const leaf = allLeaves().find((l) => pathname === l.route || pathname.startsWith(l.route + "/")); if (leaf) ui.recordRecent(me.id, leaf.route); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDrawer(false); if (pathname !== "/sign-in") ui.setLastRoute(pathname); const leaf = allLeaves().find((l) => pathname === l.route || pathname.startsWith(l.route + "/")); if (leaf) ui.recordRecent(me.id, leaf.route);
+    // the current item is always visible: opening a page unfolds its section (it can still be folded by hand afterwards)
+    const g = NAV.find((n) => n.items.some((i) => pathname === i.route || pathname.startsWith(i.route + "/"))); if (g) useUi.setState((s) => (s.openGroups.includes(g.id) ? s : { openGroups: [...s.openGroups, g.id] })); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [health, setHealth] = useState<"checking" | "ok" | "bad">("checking");
   useEffect(() => {
@@ -123,7 +134,8 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   const open = (id: string) => ui.openGroups.includes(id);
   const allIds = [...groups.map((g) => g.id), ...(JOBS_ENABLED ? ["jobs"] : [])];
   const allOpen = allIds.every(open);
-  const toggleLabel = `${ui.collapsed && !drawer ? t("app.expand") : t("app.collapse")} (Ctrl+B)`;
+  // On a phone the button opens and closes the drawer (no keyboard there); on a wide screen it folds the sidebar, Ctrl+B.
+  const toggleLabel = isNarrow ? t(drawer ? "app.closeMenu" : "app.openMenu") : `${ui.collapsed ? t("app.expand") : t("app.collapse")} (Ctrl+B)`;
   const locale = useLocale();
   const other = locale === "ar" ? "en" : "ar";
   const statusText = health === "ok" ? t("app.statusOk") : health === "bad" ? t("app.statusBad") : t("app.statusChecking");

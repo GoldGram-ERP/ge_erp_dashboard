@@ -1,4 +1,5 @@
 "use client";
+import { Banner, Icons } from "@/components/hallmark";
 // المصروفات: expenses/expenses, expenses-history, expense-refunds, expense-refunds-history, expenses-report, expenses-by-type.
 // Ported from docs/nav-preview/app/things/expenses.js. Views: expense history, refund history, expenses report, expenses by type.
 // Writes: add expense, add refund (expense-form.tsx: cash and any number of bank rows), delete (record). A saved expense/refund is never
@@ -117,7 +118,7 @@ const build = (tr: Tr): ThingConfig => {
         const m = mk(r._kind ?? openKind);
         return (
           <>
-            {r.deletedAt && <div className="note warn">{m("deletedBadge")}</div>}
+            {r.deletedAt && <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{m("deletedBadge")}</Banner>}
             <Section title={m("details")}>
               <Kv k={m("documentNumber")}><Ltr>{code6(r.documentNumber)}</Ltr></Kv>
               <Kv k={m("date")}><Ltr>{String(r.date).slice(0, 10)}</Ltr></Kv>

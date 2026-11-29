@@ -1,4 +1,5 @@
 "use client";
+import { Banner, Icons } from "@/components/hallmark";
 // التحويل بين حسابين: money/bank-transfers = bank-movements/{bank-transfers, bank-transfers-history}. Ported from docs/nav-preview/app/things/bank-transfers.js.
 // Payload {branchId, date, fromAccountId, toAccountId, amount (integer piastres), note ('' when empty)}. Nothing refuses a transfer below zero.
 import { useMemo } from "react";
@@ -54,7 +55,7 @@ export function buildConfig(tr: Tr, me?: Me | null): ThingConfig {
       endpoint: (r) => `/bank-transfers/${r.id}`,
       render: (r) => (
         <>
-          {r.deletedAt && <div className="note warn">{m("deletedBadge")}</div>}
+          {r.deletedAt && <Banner tone="warn" icon={<Icons.Trash2 aria-hidden />}>{m("deletedBadge")}</Banner>}
           <Section title={m("details")}>
             <Kv k={m("documentNumber")}><Ltr>{code6(r.documentNumber)}</Ltr></Kv><Kv k={m("branchName")}>{r.branchName}</Kv><Kv k={m("date")}><Ltr>{dateText(r.date)}</Ltr></Kv>
             <Kv k={m("fromAccountName")}>{r.fromAccountName}</Kv><Kv k={m("toAccountName")}>{r.toAccountName}</Kv><Kv k={m("amount")}><Ltr>{piastresText(r.amount)}</Ltr></Kv><Kv k={m("note")}>{r.note}</Kv>

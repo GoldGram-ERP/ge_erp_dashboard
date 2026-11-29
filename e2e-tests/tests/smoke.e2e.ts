@@ -1,4 +1,4 @@
-import { test, expect, LANGS, M, NAV, canOpen, PASSWORD, apiAs, signInApi, type Lang } from './lib.ts';
+import { test, expect, LANGS, M, NAV, leafShown, PASSWORD, apiAs, signInApi, type Lang } from './lib.ts';
 // On a phone the side menu is a drawer, closed after every page: open it to reach sign out and the language buttons.
 const menu = async (b: any) => { if (await b.evaluate(() => window.innerWidth <= 900)) { await b.locator('#trigger').tap(); await new Promise((r) => setTimeout(r, 700)); } };
 
@@ -10,7 +10,7 @@ for (const lang of LANGS) {
     await expect(screen.getByRole('heading', T(lang, 'signIn.title'))).toBeVisible();
     await expect(browser.locator('#f-email')).toBeVisible();
     await expect(browser.locator('#f-password')).toBeVisible();
-    await expect(screen.getByText('GoldGram', { exact: true })).toBeVisible();
+    await expect(browser.locator('img.signin-logo[alt="GoldGram"]')).toBeVisible(); // redesign: the brand is the logo, no text line
     expect(await browser.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr');
     await shot(`signin-${lang}`);
   });
@@ -25,7 +25,7 @@ for (const lang of LANGS) {
     await shot(`home-${lang}`);
     // every leaf of the nav tree the superadmin may open is a link in the sidebar
     const me = await (await apiAs('superadmin'))('GET', '/access/me');
-    const want = NAV.flatMap((g) => g.items.filter((i) => canOpen(me.body, i.screens)).map((i) => `/${lang}${i.route}`));
+    const want = NAV.flatMap((g) => g.items.filter((i) => leafShown(me.body, i)).map((i) => `/${lang}${i.route}`));
     const hrefs = await browser.evaluate(() => [...document.querySelectorAll('#nav a[href]')].map((a) => a.getAttribute('href')));
     for (const h of want) expect(hrefs).toContain(h);
     expect(want.length).toBeGreaterThan(10);

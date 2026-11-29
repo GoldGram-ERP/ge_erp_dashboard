@@ -18,16 +18,17 @@ for (const lang of ['en', 'ar'] as const) {
     await browser.locator('#ws [data-type=sale]').tap();
     // With several branches the form asks which one; with one it takes it.
     // The branches load after the form opens, so wait for the picker or the piece box (shown once a branch is set), never check once.
-    await expect.poll(() => browser.evaluate(() => Boolean(document.querySelector('#ws [data-k=branchId] [role=combobox], #pc')))).toBe(true);
-    if (await browser.evaluate(() => Boolean(document.querySelector('#ws [data-k=branchId] [role=combobox]')))) {
-      await browser.locator('#ws [data-k=branchId] [role=combobox]').tap();
+    await expect.poll(() => browser.evaluate(() => Boolean(document.querySelector('#ws [data-k=branchId] button[aria-haspopup], #pc')))).toBe(true);
+    if (await browser.evaluate(() => Boolean(document.querySelector('#ws [data-k=branchId] button[aria-haspopup]')))) {
+      await browser.locator('#ws [data-k=branchId] button[aria-haspopup]').tap();
       await screen.getByRole('option', 'Main branch').tap();
     }
     await browser.locator('#pc').fill(code);
     await browser.locator('#addPiece').tap();
-    await expect(browser.locator('#lineRows tr').first()).toBeVisible();
+    await expect(browser.locator('#lineRows [data-line]').first()).toBeVisible();
     await browser.locator('#f-customerPhone').fill(phone);
     await browser.locator('#f-customerName').fill('E2E Buyer');
+    await browser.locator('#f-nationalId').fill('29001010123456'); // the customer block now needs the National ID (14 digits)
     // The recipient boxes are hidden until the switch is on.
     await expect(browser.locator('#f-giftRecipientName')).toHaveCount(0);
     await browser.locator('#f-isGift').tap();
@@ -38,13 +39,13 @@ for (const lang of ['en', 'ar'] as const) {
     const tot = await browser.evaluate(() => (document.querySelector('#tot [data-cell=gross] [data-summary]') as HTMLElement).innerText);
     await browser.locator('#f-cash').fill((money(tot) / 100).toFixed(2));
     // A gift without a recipient is not sent.
-    await browser.locator('#sec-save button[type=submit]').tap();
-    await expect(browser.locator('#gift .err').first()).toBeVisible();
+    await browser.locator('#sec-save').tap();
+    await expect(browser.locator('#gift [data-err]').first()).toBeVisible();
     expect(seen.length).toBe(0);
     await shot(`gift-${lang}-2-recipient-required`);
     await browser.locator('#f-giftRecipientPhone').fill('01055443322');
     await browser.locator('#f-giftRecipientName').fill(`E2E Recipient ${lang}`);
-    await browser.locator('#sec-save button[type=submit]').tap();
+    await browser.locator('#sec-save').tap();
     await expect.poll(() => seen.length).toBe(1);
     expect(seen[0].body).toMatchObject({ isGift: true, giftRecipientName: `E2E Recipient ${lang}`, giftRecipientPhone: '01055443322', customerName: 'E2E Buyer', customerPhone: phone });
     await shot(`gift-${lang}-3-saved`);
@@ -57,7 +58,7 @@ for (const lang of ['en', 'ar'] as const) {
     S ??= await seed();
     const code = S.pieces[lang === 'en' ? 2 : 3].pieceCode;
     const buyer = `View Buyer ${stamp()}`;
-    const sale = (pay: any) => S.api('POST', '/sales-invoices', { branchId: S.inv.branchId, invoiceType: 'sale', customerName: buyer, customerPhone: '01012345678', isGift: true, giftRecipientName: 'Saved Recipient', giftRecipientPhone: '01099887766', lines: [{ pieceCode: code }], ...pay });
+    const sale = (pay: any) => S.api('POST', '/sales-invoices', { branchId: S.inv.branchId, invoiceType: 'sale', customerName: buyer, customerPhone: '01012345678', nationalId: '29001010123456', isGift: true, giftRecipientName: 'Saved Recipient', giftRecipientPhone: '01099887766', lines: [{ pieceCode: code }], ...pay });
     const total = (await sale({ cash: 1 })).body.values.total as number;
     const inv = await sale({ cash: total });
     expect(inv.status).toBe(201);

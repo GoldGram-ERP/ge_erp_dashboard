@@ -1,5 +1,4 @@
 "use client";
-import { DataTable, SortedTable, Td, Tr as TRow } from "@/components/ui";
 // جرد الفرع: stock/branch-stock (stock-by-category, stock-by-item, sales-by-item). READ ONLY. Ported from docs/nav-preview/app/things/stocktake-branch.js.
 // Stock by category / by item: one row per category or item, a weight and a count per karat that has stock, then totals and the weight as 21 karat.
 // An item row opens its pieces (the branch-stock report filtered by the item, first 100 by code). Sales by item: sold lines grouped by item name and karat.
@@ -9,6 +8,7 @@ import type { Column, FilterConfig, MakeConfig, RecordConfig, Row, ThingConfig, 
 import { milligramsText, piastresText } from "@/lib/format";
 import type { Tr } from "@/lib/t";
 import { Ltr, ThingPage } from "@/components/engine";
+import { Table, Td } from "@/components/hallmark";
 import { useAccess } from "./sales-access";
 import { useJobIntent } from "./job-intent";
 import { KARATS, code6, footerOf, useGoldTreasuries, useLists, type GoldTreasury, type Lists } from "./stocktake-shared";
@@ -113,14 +113,22 @@ export const makeConfigWith = (treasuries: GoldTreasury[], lists: Lists): MakeCo
     render: (r) => {
       const p = r.pieces, rows: Row[] = p.items ?? [];
       const line = p.total > rows.length ? m("branchStock.piecesFirst", { shown: rows.length, total: p.total }) : m("branchStock.pieces", { count: p.total, shown: String(p.total) });
-      return <>
-        <h3 className="grp-title">{m("branchStock.piecesTitle")} · {r.name}</h3><div className="help">{line}</div>
-        <SortedTable tableId="stock-pieces" rows={rows} rowKey={(x) => x.pieceCode} cols={[
-          { key: "code", label: m("branchStock.columns.code"), kind: "text", get: (x) => x.pieceCode, show: (x) => x.pieceCode, ltr: true },
-          { key: "karat", label: m("branchStock.karat"), kind: "number", get: (x) => x.karat, show: (x) => karatName(x.karat), ltr: true },
-          { key: "weight", label: m("branchStock.columns.weight"), kind: "number", get: (x) => x.weightMg, show: (x) => milligramsText(x.weightMg), num: true },
-          { key: "tag", label: m("branchStock.columns.tagPrice"), kind: "number", get: (x) => x.tagPrice, show: (x) => piastresText(x.tagPrice), num: true }]} />
-      </>;
+      return (
+        <div className="hallmark flex flex-col gap-2">
+          <p className="meta px-1">{line}</p>
+          <Table className="stock-pieces" head={[m("branchStock.columns.code"), m("branchStock.karat"), <span key="w" className="block text-end">{m("branchStock.columns.weight")}</span>, <span key="t" className="block text-end">{m("branchStock.columns.tagPrice")}</span>]}>
+            {rows.length === 0 && <tr><Td colSpan={4}><span className="meta">{line}</span></Td></tr>}
+            {rows.map((x) => (
+              <tr key={x.pieceCode}>
+                <Td><span dir="ltr" className="font-mono">{x.pieceCode}</span></Td>
+                <Td><Ltr>{karatName(x.karat)}</Ltr></Td>
+                <Td className="text-end tabular-nums"><span dir="ltr">{milligramsText(x.weightMg)}</span></Td>
+                <Td className="text-end tabular-nums"><span dir="ltr">{piastresText(x.tagPrice)}</span></Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      );
     },
     actions: [],
   };

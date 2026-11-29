@@ -3,7 +3,6 @@
 // The dashboard has ONE form with an Asset toggle; the owner asked for two header buttons, so each page is one asset.
 // A page of its own because the form stays on screen after a save (toast with the number, fields cleared, branch and treasury kept)
 // and shows "not enough gold" with the available grams under the Weight field.
-import { FieldError } from "@/components/fields/FieldError";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
@@ -11,8 +10,8 @@ import type { CustomFormProps, FieldConfig, Row } from "@/lib/engine-types";
 import { backendFieldErrors, readFields } from "@/lib/fields";
 import { milligramsText, piastresText, today, typedMilligrams, typedPiastres } from "@/lib/format";
 import { useMe } from "@/lib/session";
-import { Icon, toast } from "@/components/engine";
-import { Button } from "@/components/ui";
+import { toast } from "@/components/engine";
+import { ActionBar, Banner, Button, ErrorState, Group, Icons, Row as ListRow, Skeleton } from "@/components/hallmark";
 import { FormFields, useFieldsForm } from "@/components/fields/useFieldsForm";
 import { useLookup } from "@/components/fields/useLookup";
 import { branchSpec, code6 } from "./money-shared";
@@ -47,10 +46,10 @@ function MovementForm({ kind, tr, close }: CustomFormProps & { kind: "egp" | "go
       ? [
         { name: "karat", label: m("karat"), type: "select", required: true, options: KARATS.map((k) => [k, k] as [string, string]) } as FieldConfig,
         // named weightMg like the backend field, so a refusal on weightMg lands on this box
-        { name: "weightMg", label: m("weight"), type: "text", required: true, maxLength: 14, help: "0.000",
+        { name: "weightMg", label: m("weight"), type: "text", required: true, maxLength: 14, placeholder: "0.000",
           validate: (v) => { const mg = typedMilligrams(v); return mg === undefined || mg <= 0 || mg > WEIGHT_MAX_MG ? m("weightInvalid") : null; } } as FieldConfig,
       ]
-      : [{ name: "amount", label: m("amount"), type: "text", required: true, maxLength: 17, help: "0.00",
+      : [{ name: "amount", label: m("amount"), type: "text", required: true, maxLength: 17, placeholder: "0.00",
         validate: (v) => { const p = typedPiastres(v); return p === undefined || p <= 0 || p > AMOUNT_MAX ? m("amountInvalid") : null; } } as FieldConfig]),
     { name: "note", label: m("note"), type: "text", required: true, maxLength: 250, wide: true },
   ];
@@ -118,21 +117,25 @@ function MovementForm({ kind, tr, close }: CustomFormProps & { kind: "egp" | "go
     } finally { setSaving(false); }
   }
 
+  // Kit render (Hallmark): the fixed-note banner, the fields in the engine's white form card, the latest movements as an inset group
+  // beside it, Save in the floating ActionBar. The rules above are unchanged.
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-      <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-        <div className="note">{m("fixedNote")}</div>
-        <form id="mv" className="card" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
-          <FormFields form={f} fields={fields} values={start} />
-        </form>
-        {alert && <FieldError id="mv-alert">{alert}</FieldError>}
-        <div className="formbar">
-          <Button variant="primary" id="mv-save" disabled={saving} onClick={submit}>{saving ? c("saving") : L("حفظ", "Save")}</Button>
-          <Button id="mv-history" onClick={close}><Icon name="file" />{m("listTitle")}</Button>
+    <>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="grid min-w-0 flex-[1_1_420px] gap-3">
+          <Banner tone="info" icon={<Icons.Info aria-hidden />}>{m("fixedNote")}</Banner>
+          {alert && <div id="mv-alert" role="alert" data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{alert}</Banner></div>}
+          <form id="mv" className="eng-form" noValidate aria-busy={saving || undefined} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            <FormFields form={f} fields={fields} values={start} />
+          </form>
         </div>
+        {!gold && <Recent m={m} />}
       </div>
-      {!gold && <Recent m={m} />}
-    </div>
+      <ActionBar label={L("الحفظ", "Save")}>
+        <Button id="mv-history" variant="soft" icon={<Icons.FileText aria-hidden />} onClick={close}>{m("listTitle")}</Button>
+        <Button variant="primary" id="mv-save" pending={saving} disabled={saving} aria-busy={saving || undefined} icon={<Icons.Check aria-hidden />} onClick={submit}>{saving ? c("saving") : L("حفظ", "Save")}</Button>
+      </ActionBar>
+    </>
   );
 }
 
@@ -141,12 +144,13 @@ function Recent({ m }: { m: (k: string) => string }) {
   const q = useQuery({ queryKey: ["cash-recent"], retry: false, queryFn: () => api("/cash-movements") });
   const rows = (((q.data?.items ?? []) as Row[]).slice(0, 5));
   return (
-    <div id="mv-recent" role="complementary" className="card" style={{ flex: "0 1 340px" }}>
-      <h3 className="grp-title">{m("latest")}</h3>
-      {q.isLoading ? <div className="skeleton" aria-busy="true"><i /><i /><i /></div>
-        : q.isError ? null
-        : rows.length ? rows.map((x) => <div className="kv" key={x.id}><span dir="ltr">{code6(x.documentNumber)} · {String(x.date).slice(0, 10)}</span><span dir="ltr">{piastresText(x.amount)}</span></div>)
-        : <div className="mute">{m("emptyTitle")}</div>}
-    </div>
+    <section id="mv-recent" role="complementary" aria-label={m("latest")} className="w-full max-w-[340px] flex-[0_1_340px]">
+      {q.isLoading ? <Skeleton lines={4} />
+        : q.isError ? <ErrorState onRetry={() => q.refetch()} />
+        : <Group title={m("latest")}>
+          {rows.length ? rows.map((x) => <ListRow key={x.id}><span className="flex items-center justify-between gap-3"><span dir="ltr" className="meta tabular-nums">{code6(x.documentNumber)} · {String(x.date).slice(0, 10)}</span><b dir="ltr" className="font-semibold tabular-nums">{piastresText(x.amount)}</b></span></ListRow>)
+            : <ListRow><span className="meta">{m("emptyTitle")}</span></ListRow>}
+        </Group>}
+    </section>
   );
 }

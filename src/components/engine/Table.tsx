@@ -7,9 +7,10 @@ import type { ViewState } from "@/lib/fields";
 import { useT, type Tr } from "@/lib/t";
 import { DataTable, Td, Tr as TableRow } from "@/components/ui/DataTable";
 import { kindOfType, nextDir, sortRows } from "@/lib/sort";
+import { Chip, type Tone } from "@/components/hallmark";
 
 const isNum = (c: Pick<Column, "type">) => c.type === "money" || c.type === "weight" || c.type === "int";
-const TONES = ["good", "warn", "info", "off"];
+const TONES: Record<string, Tone> = { good: "malachite", warn: "amber", info: "lapis", off: "neutral" };   // a status is a kit Chip with its word
 
 /** The content of one cell, by column type (money in piastres, weight in milligrams). */
 export function cellNode(col: Pick<Column, "key" | "type" | "get" | "render" | "statuses">, row: Row, tr: Pick<Tr, "L">): ReactNode {
@@ -26,7 +27,7 @@ export function cellNode(col: Pick<Column, "key" | "type" | "get" | "render" | "
     case "status": {
       const s = col.statuses?.[String(v)];
       const [label, tone] = Array.isArray(s) ? s : [s ?? String(v), "off"];
-      return <span className={`st ${TONES.includes(tone) ? tone : "off"}`}><i />{label}</span>;
+      return <Chip tone={TONES[tone] ?? "neutral"} className={`st ${tone in TONES ? tone : "off"}`}>{label}</Chip>;
     }
     default: return String(v);
   }
@@ -59,7 +60,7 @@ export function Table({ view, rows: given, vs, answer, unit, whole, selected, on
     return (
       <TableRow key={k} className={`row ${view.rowClass?.(r) ?? ""}${flashId === k ? " flash" : ""}`} tabIndex={view.onRow === false ? undefined : 0} data-k={k} aria-selected={selected === k}
         onClick={open} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}>
-        {cols.map((c, i) => <Td key={c.key} className={`${isNum(c) ? "num " : ""}${i === 0 ? "id " : ""}${c.className ?? ""}`.trim()}>{cellNode(c, r, tr)}</Td>)}
+        {cols.map((c, i) => <Td key={c.key} data-label={typeof c.label === "string" ? c.label : undefined} className={`${isNum(c) ? "num " : ""}${i === 0 ? "id " : ""}${c.className ?? ""}`.trim()}>{cellNode(c, r, tr)}</Td>)}
       </TableRow>
     );
   };
@@ -83,9 +84,11 @@ export function Table({ view, rows: given, vs, answer, unit, whole, selected, on
     return { label: c.label, num: isNum(c), ...(!sk ? { sortable: false as const } :  { sort: { kind: kindOfType(c.type), dir: on ? vs.sort!.dir : null, onSort: () => onSort(sk, nextDir(kindOfType(c.type), on ? vs.sort!.dir : null)) } }) };
   });
   return (
-    <DataTable bare head={head}>
-      {body}
-      {view.footer && <TableRow className="foot">{view.footer(rows, answer)}</TableRow>}
-    </DataTable>
+    <div className={`eng-table hm-grp${view.narrow ? " narrow" : ""}`}>
+      <DataTable bare head={head}>
+        {body}
+        {view.footer && <TableRow className="foot">{view.footer(rows, answer)}</TableRow>}
+      </DataTable>
+    </div>
   );
 }

@@ -2,12 +2,9 @@
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { ActionBar, Banner, Button, ButtonLink, Field, Group, Icons, Input } from "@/components/hallmark";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
-import { Link } from "@/i18n/navigation";
 import { toast } from "@/lib/toast";
-import { FieldError } from "@/components/fields/FieldError";
 import { revealFirstError } from "@/lib/submit-guard";
 
 // POST /access/change-password {currentPassword,newPassword} -> 204; same rules and messages as the mockup's account page.
@@ -69,23 +66,32 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
     } finally { setBusy(false); }
   }
   return (
-    <div className={forced ? "forced-change" : undefined}>
-      {forced ? <div className="head"><div><h1>{app("mustChange")}</h1></div></div> : null}
-      {done && !forced ? <div className="note" role="status">{a("saved")} <Link href="/">{a("toHome")}</Link></div> : null}
-      <p className="mute">{a("sub")}</p>
-      <form id="pwf" onSubmit={save} noValidate>
-        {names.map((name) => (
-          <div className="field" key={name} data-err={errs[name] ? "" : undefined}>
-            <label htmlFor={`f-${name}`}>{label[name]}</label>
-            <Input id={`f-${name}`} name={name} type={shown[name] ? "text" : "password"} value={v[name]} onChange={(e) => set(name, e.target.value)} autoComplete={name === "currentPassword" ? "current-password" : "new-password"} dir="ltr" style={{ textAlign: "start" }} aria-invalid={!!errs[name]} aria-describedby={errs[name] ? `e-${name}` : undefined} />
-            <Button size="sm" onClick={() => setShown((s) => ({ ...s, [name]: !s[name] }))}>{shown[name] ? sign("hidePassword") : sign("showPassword")}</Button>
-            {errs[name] ? <FieldError id={`e-${name}`}>{errs[name]}</FieldError> : null}
+    <div className={forced ? "hallmark mx-auto flex w-full max-w-[32rem] flex-col gap-4 pt-6" : "hallmark flex flex-col gap-3"}>
+      {forced ? <h1 className="text-title font-semibold text-label">{app("mustChange")}</h1> : null}
+      {done && !forced ? <Banner tone="ok" icon={<Icons.CircleCheck aria-hidden />} live action={<ButtonLink href="/" size="sm" variant="soft">{a("toHome")}</ButtonLink>}>{a("saved")}</Banner> : null}
+      <form method="post" id="pwf" onSubmit={save} noValidate aria-busy={busy} className="flex flex-col gap-3">
+        <Group title={forced ? undefined : a("title")}>
+          <div className="flex flex-col gap-3 p-3">
+            <p className="meta">{a("sub")}</p>
+            {names.map((name) => (
+              <div key={name} data-err={errs[name] ? "" : undefined}>
+                <Field label={label[name]} htmlFor={`f-${name}`} error={errs[name] || undefined}>
+                  <span className="flex items-center gap-1.5">
+                    <Input id={`f-${name}`} name={name} type={shown[name] ? "text" : "password"} value={v[name]} onChange={(e) => set(name, e.target.value)} autoComplete={name === "currentPassword" ? "current-password" : "new-password"} dir="ltr" className="w-[16rem] min-w-0 max-w-full text-start" aria-invalid={!!errs[name]} aria-describedby={errs[name] ? `e-${name}` : undefined} />
+                    <Button size="md" variant="soft" iconOnly label={shown[name] ? sign("hidePassword") : sign("showPassword")} aria-pressed={!!shown[name]} icon={shown[name] ? <Icons.EyeOff aria-hidden /> : <Icons.Eye aria-hidden />} onClick={() => setShown((s) => ({ ...s, [name]: !s[name] }))} />
+                  </span>
+                </Field>
+              </div>
+            ))}
           </div>
-        ))}
-        <div className="note" id="pw-rules"><b>{rules("title")}</b>
-          <div id="pw-rules-list">{checks.map(([txt, ok]) => <div key={txt}>{ok ? "✓" : "○"} {txt} <span className="sr-only">{ok ? rules("met") : rules("unmet")}</span></div>)}</div></div>
-        {fail ? <FieldError id="pw-err">{fail}</FieldError> : null}
-        <div className="formbar" style={{ position: "static" }}><Button variant="primary" id="pw-save" type="submit" disabled={busy}>{busy ? a("saving") : a("save")}</Button></div>
+        </Group>
+        <div id="pw-rules"><Group title={rules("title")}>
+          <div id="pw-rules-list" className="flex flex-col gap-1 p-3">{checks.map(([txt, ok]) => <span key={txt} className={`flex items-center gap-2 text-body ${ok ? "text-malachite" : "text-secondary"}`}>{ok ? <Icons.CircleCheck aria-hidden className="size-4" /> : <Icons.Circle aria-hidden className="size-4" />} {txt} <span className="sr-only">{ok ? rules("met") : rules("unmet")}</span></span>)}</div>
+        </Group></div>
+        {fail ? <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live><span id="pw-err">{fail}</span></Banner> : null}
+        <ActionBar label={a("save")}>
+          <Button variant="primary" id="pw-save" type="submit" pending={busy} disabled={busy}>{busy ? a("saving") : a("save")}</Button>
+        </ActionBar>
       </form>
     </div>
   );
