@@ -71,7 +71,7 @@ export function CodingForm({ row, tr }: CustomFormProps) {
       const pieces = (data.lines as Row[]).filter((l) => sent.has(l.lineId)).flatMap((l) => l.pieces as Row[]).sort((a, b) => comparePieceCodes(a.pieceCode, b.pieceCode));
       setMade(pieces); setShown([]); saveKey.current = newSaveKey(); start(data);
       qc.invalidateQueries({ queryKey: ["next-number", "piece_code"] });   // the numbers are used: the preview moves on
-      qc.invalidateQueries({ queryKey: ["thing", "purchases"] });   // the lists behind this page (coding: Waiting, 0 pieces; piece list) were stale; reload() would close the page and its labels
+      qc.invalidateQueries({ queryKey: ["thing", "purchases"], refetchType: "all" });   // the lists behind this page (coding: Waiting, 0 pieces; piece list) were stale; reload() would close the page and its labels
       toast(`${tr.L("تم الحفظ", "Saved")}: ${m("labelCount", { count: pieces.length })}`);
     } catch (e) {
       setBanner(tr.errorText(e instanceof ApiFailure ? e.error : { message: "serverUnreachable" })); revealFirstError();   // itemInactive, lineCoded, pieceCodeTaken ...
@@ -85,7 +85,7 @@ export function CodingForm({ row, tr }: CustomFormProps) {
       await api(`/pieces/${p.id}`, { method: "DELETE" });   // pieceSold / pieceNotAvailable refuse
       toast(m("pieceDeleted"));
       await read(); setMade([]); setShown([]); qc.invalidateQueries({ queryKey: ["next-number", "piece_code"] });   // a line left with no live piece is open again
-      qc.invalidateQueries({ queryKey: ["thing", "purchases"] });
+      qc.invalidateQueries({ queryKey: ["thing", "purchases"], refetchType: "all" });
     } catch (e) { toast(tr.errorText(e instanceof ApiFailure ? e.error : { message: "unexpected" }), { error: true }); }
   }
 
