@@ -933,6 +933,7 @@ html:not([data-ready]) #nav,html:not([data-ready]) .side-foot,html:not([data-rea
 .step-btn{flex:none;min-width:44px;height:36px;padding:0 8px;border:0;border-radius:10px;background:var(--gold-wash);color:var(--ink);font:inherit;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s,transform .1s ease-out}
 @media (pointer:coarse){.step-btn{min-width:44px;height:44px}}
 .step-btn:hover{background:var(--gold-tint)}.step-btn:active{transform:scale(.96)}
+.step-btn:disabled{opacity:.4;cursor:default}
 .step-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.step-btn{transition:background .15s!important}.step-btn:active{transform:none}}
 /* What's new (Admin and Super admin): the version label is a link with a dot while a version is unseen; the page lists versions in plain words */
