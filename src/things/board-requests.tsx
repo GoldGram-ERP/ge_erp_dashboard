@@ -12,7 +12,8 @@ import { backendFieldErrors, initialViewState } from "@/lib/fields";
 import { dateTimeText, intText, milligramsText } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { useT } from "@/lib/t";
-import { Ltr, toast, useViewRows } from "@/components/engine";
+import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
+import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
 import { REQUEST_KINDS, REQUEST_NOTE_MAX, isRequestDecider, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone } from "./price-requests-rules";
@@ -157,9 +158,9 @@ export function BoardRequests({ openId }: { openId?: string | null }) {
             options={[{ value: "", label: L("كل الفروع", "All branches") }, ...branches.map((o) => ({ value: String(o[0]), label: o[1] }))]} />
         )}
         <label className="inline-flex items-center gap-1.5"><span className="meta">{L("من", "From")}</span>
-          <Input type="date" id="fromDate" className="w-auto" value={String(vs.filters.fromDate ?? "")} aria-label={L("من تاريخ", "From date")} onChange={(e) => setFilter("fromDate", e.target.value)} /></label>
+          <DatePicker id="fromDate" name="fromDate" value={String(vs.filters.fromDate ?? "")} placeholder={L("من تاريخ", "From date")} onChange={(v) => setFilter("fromDate", v)} /></label>
         <label className="inline-flex items-center gap-1.5"><span className="meta">{L("لحد", "To")}</span>
-          <Input type="date" id="toDate" className="w-auto" value={String(vs.filters.toDate ?? "")} aria-label={L("إلى تاريخ", "To date")} aria-invalid={datesWrong || undefined} onChange={(e) => setFilter("toDate", e.target.value)} /></label>
+          <DatePicker id="toDate" name="toDate" value={String(vs.filters.toDate ?? "")} placeholder={L("إلى تاريخ", "To date")} invalid={datesWrong || undefined} onChange={(v) => setFilter("toDate", v)} /></label>
         {filtered && <Button size="sm" variant="soft" id="clear" icon={<Icons.X aria-hidden />} onClick={clear}>{L("شيل الفلتر", "Clear filters")}</Button>}
         {answer && <Chip className="ms-auto">{intText(count)} {L("طلب", "requests")}</Chip>}
       </div>
@@ -208,6 +209,7 @@ export function BoardRequests({ openId }: { openId?: string | null }) {
 }
 
 function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
+  const [confirm, dialog] = useConfirm();
   const tr = useT();
   const { L, errorText } = tr;
   const qc = useQueryClient();
@@ -257,7 +259,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         value={text} maxLength={REQUEST_NOTE_MAX} onChange={(e) => { saveKey.current = newSaveKey(); setFail(""); setText(e.target.value); }} />}
       <div className="flex flex-wrap justify-end gap-2">
         {can("canAddNote") && <Button variant="soft" id="prq-add-note" pending={busy === "note"} onClick={() => void act("note")}>{L("ضيف ملاحظة", "Add a note")}</Button>}
-        {can("canCancel") && <Button variant="soft" id="prq-cancel" pending={busy === "cancel"} onClick={() => { if (window.confirm(L("تلغي الطلب؟ مش هينفع يتفتح تاني.", "Cancel the request? It cannot be opened again."))) void act("cancel"); }}>{L("إلغاء الطلب", "Cancel the request")}</Button>}
+        {can("canCancel") && <Button variant="soft" id="prq-cancel" pending={busy === "cancel"} onClick={() => { void (async () => { if (await confirm({ title: L("إلغاء الطلب", "Cancel the request"), text: L("تلغي الطلب؟ مش هينفع يتفتح تاني.", "Cancel the request? It cannot be opened again."), danger: true, ok: L("إلغاء الطلب", "Cancel the request") })) void act("cancel"); })(); }}>{L("إلغاء الطلب", "Cancel the request")}</Button>}
         {can("canSubRequest") && <Button variant="soft" id="prq-sub" onClick={() => setForm("sub")}>{L("محاولة جديدة", "New attempt")}</Button>}
         {can("canReject") && <Button variant="danger" id="prq-reject" pending={busy === "rejected"} onClick={() => void act("rejected")}>{L("رفض", "Reject")}</Button>}
         {can("canDecideSub") && <Button variant="danger" id="prq-sub-reject" pending={busy === "subRejected"} onClick={() => void act("subRejected")}>{L("رفض المحاولة", "Reject the attempt")}</Button>}
@@ -308,6 +310,6 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
             ))}
         </Group>
       </div>}
-    </Sheet>
+    {dialog}</Sheet>
   );
 }

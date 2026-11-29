@@ -2,7 +2,7 @@
  "src/app/globals.css": {
   "U1": 0,
   "T1": 0,
-  "C1": 1144
+  "C1": 1183
  },
  "src/app/[locale]/sign-in/page.tsx": {
   "U1": 2,
@@ -67,7 +67,7 @@
  "src/things/expense-form.tsx": {
   "U1": 1,
   "T1": 0,
-  "C1": 0
+  "C1": 1
  },
  "src/things/expenses.tsx": {
   "U1": 1,
@@ -76,13 +76,13 @@
  },
  "src/things/gold-purchases-coding.tsx": {
   "U1": 6,
-  "T1": 0,
-  "C1": 1
+  "T1": 1,
+  "C1": 2
  },
  "src/things/gold-purchases-invoice.tsx": {
   "U1": 3,
   "T1": 0,
-  "C1": 0
+  "C1": 1
  },
  "src/things/gold-purchases.tsx": {
   "U1": 1,
@@ -137,26 +137,26 @@
  "src/things/sales-reprint-form.tsx": {
   "U1": 5,
   "T1": 0,
-  "C1": 0
+  "C1": 1
  },
  "src/things/sales-reservation-form.tsx": {
   "U1": 5,
   "T1": 0,
-  "C1": 0
+  "C1": 1
  },
  "src/things/sales-returns-form.tsx": {
   "U1": 3,
   "T1": 0,
-  "C1": 0
+  "C1": 1
  },
  "src/things/settings.tsx": {
   "U1": 2,
   "T1": 0,
-  "C1": 0
+  "C1": 1
  },
  "src/things/stocktake-count-board.tsx": {
   "U1": 1,
-  "T1": 0,
+  "T1": 9,
   "C1": 0
  },
  "src/things/stocktake-count-camera.tsx": {
@@ -178,5 +178,32 @@
   "U1": 1,
   "T1": 0,
   "C1": 0
+ },
+ "src/components/engine/engine.css": {
+  "U1": 23,
+  "C1": 37
+ },
+ "src/things/board-new.tsx": {
+  "T1": 1,
+  "C1": 1
+ },
+ "src/things/board-requests.tsx": {
+  "C1": 1
+ },
+ "src/things/customer-orders-form.tsx": {
+  "C1": 1
+ },
+ "src/things/desk-one.css": {
+  "U1": 12,
+  "C1": 12
+ },
+ "src/things/item-fees.tsx": {
+  "T1": 2
+ },
+ "src/things/stocktake-branch.tsx": {
+  "T1": 2
+ },
+ "src/things/treasury-transfer-send.tsx": {
+  "C1": 1
  }
 }

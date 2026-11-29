@@ -81,7 +81,7 @@
  },
  "src/things/sales-gift.tsx": {
   "inlineStyle": 4,
-  "localComponent": 2
+  "localComponent": 3
  },
  "src/things/sales-invoices-form.tsx": {
   "inlineStyle": 9,
@@ -112,7 +112,7 @@
  },
  "src/things/stocktake-count-board.tsx": {
   "inlineStyle": 1,
-  "localComponent": 6
+  "localComponent": 12
  },
  "src/things/stocktake-count-camera.tsx": {
   "inlineStyle": 4,
@@ -127,7 +127,8 @@
   "localComponent": 1
  },
  "src/things/stocktake-count.tsx": {
-  "inlineStyle": 1
+  "inlineStyle": 1,
+  "localComponent": 2
  },
  "src/things/stocktake-shared.tsx": {
   "localComponent": 1
@@ -140,5 +141,15 @@
  },
  "src/things/users.tsx": {
   "localComponent": 3
+ },
+ "src/things/board-requests.tsx": {
+  "localComponent": 3
+ },
+ "src/things/desk-one-list.tsx": {
+  "localComponent": 3
+ },
+ "src/things/item-fees.tsx": {
+  "rawButton": 1,
+  "localComponent": 1
  }
 }

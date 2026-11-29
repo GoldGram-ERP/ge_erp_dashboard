@@ -23,7 +23,7 @@ import { dateText, timeText } from "@/lib/format";
 import type { BoardPrice } from "./price-board-rules";
 import { brandsOf } from "@/lib/items";
 import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, toggleId, totalsOf, winner, type Board, type BoardItem, type Entry } from "./price-board-rules";
-import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td } from "@/components/hallmark";
+import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td, Tr } from "@/components/hallmark";
 
 const money = (p: number | null | undefined) => (p === null || p === undefined ? "—" : piastresText(p));
 const grams = (mg: number) => `${milligramsText(mg)} g`;
@@ -143,12 +143,12 @@ export default function Page() {
     const d = differenceOf(va, vb);
     const best = <Chip tone="malachite">{L("أحسن", "Better")}</Chip>;
     return (
-      <tr key={label}>
+      <Tr key={label}>
         <Td className="text-tertiary">{label}</Td>
         <Td><span className="inline-flex items-center gap-1.5"><span dir="ltr" className="font-semibold">{money(va)}</span>{w === "a" && best}</span></Td>
         <Td className="text-secondary"><span dir="ltr">{d === null ? "—" : `${d > 0 ? "+" : ""}${money(d)}`}</span></Td>
         <Td><span className="inline-flex items-center gap-1.5"><span dir="ltr" className="font-semibold">{money(vb)}</span>{w === "b" && best}</span></Td>
-      </tr>
+      </Tr>
     );
   };
   const brandCount = brandList.length;
@@ -264,7 +264,7 @@ export default function Page() {
                       <Button iconOnly size="sm" variant="plain" icon={<Icons.X aria-hidden />} label={L(`شيل ${e.itemName}`, `Remove ${e.itemName}`)} onClick={() => toggle(e.id)} />
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-fill p-[3px]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-fill p-[0.1875rem]">
                         <Button iconOnly size="sm" variant="plain" icon={<Icons.Minus aria-hidden />} label={L("قطعة أقل", "One less")} disabled={pickOf(e.id) <= 1} onClick={() => pickBump(e.id, -1)} />
                         <b className="min-w-6 text-center" dir="ltr" aria-live="polite">{pickOf(e.id)}</b>
                         <Button iconOnly size="sm" variant="plain" icon={<Icons.Plus aria-hidden />} label={L("قطعة زيادة", "One more")} onClick={() => pickBump(e.id, 1)} />

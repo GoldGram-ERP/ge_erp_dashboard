@@ -6,8 +6,10 @@ export type Rule = "U1" | "T1" | "C1";
 export type Counts = Record<Rule, number>;
 
 // Implementation files of the library itself: they are where the raw tags are allowed to live.
+// Since the redesign (DESIGN.md, owner 2026-11-26) the Hallmark kit and its Animate UI primitives are the library too.
 export const isLibraryFile = (rel: string) =>
-  rel.startsWith("src/components/ui/") ||
+  rel.startsWith("src/components/ui/") || rel.startsWith("src/components/hallmark/") || rel.startsWith("src/components/animate-ui/") ||
+  /^src\/hooks\/use-(?:compact|is-in-view)\.tsx$/.test(rel) ||
   /^src\/components\/(?:fields\/(?:Field|Select|DatePicker|Popover)|engine\/ui|shell\/copy-button)\.tsx$/.test(rel);
 
 const RAW_TAG = /<(?:table|thead|tbody|tfoot|tr|th|td|button|input|select|textarea)\b/g;

@@ -81,6 +81,10 @@ export function Table({ head, children, className }: { head: React.ReactNode[]; 
     </div>
   );
 }
+/** A table row of the Hallmark Table (screens never write a raw <tr>). */
+export function Tr({ children, className }: { children?: React.ReactNode; className?: string }) {
+  return <tr className={className}>{children}</tr>;
+}
 export function Td({ children, className, colSpan }: { children?: React.ReactNode; className?: string; colSpan?: number }) {
   return (
     <td colSpan={colSpan} className={cn('px-3.5 py-2.5 align-middle', className)}>
