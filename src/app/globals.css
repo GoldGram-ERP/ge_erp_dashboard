@@ -234,6 +234,9 @@ dialog p{color:var(--ink-2);margin-bottom:18px}
 dialog .row{display:flex;gap:8px;justify-content:flex-start}
 .toast{position:fixed;inset-inline:0;bottom:22px;margin-inline:auto;width:max-content;max-width:90vw;z-index:20;display:flex;align-items:center;gap:14px;background:#2b2519;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25);opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .28s var(--ease)}
 .toast.show{opacity:1;transform:none;pointer-events:auto}
+/* a page with the floating ActionBar: the toast sits above the bar, never behind it */
+body:has([data-action-bar]) .toast{bottom:calc(22px + 64px);z-index:40}
+body:has([data-action-bar]) .hm-toasts{bottom:calc(1rem + 64px)}
 .toast.error{background:#6b2616}
 .toast button{color:#f1d98a;font-weight:600}
 

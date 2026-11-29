@@ -2,7 +2,7 @@
 // A create/edit form as a side sheet (default) or a full page (display "page"; `custom` brings its own UI).
 // Save: offline guard, validation (shared rules), one Idempotency-Key per attempt (renewed when the person edits), backend refusals mapped to fields.
 import { useEffect, useMemo, useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { FormConfig, Row } from "@/lib/engine-types";
 import { backendFieldErrors } from "@/lib/fields";
@@ -111,11 +111,15 @@ export function FormPage(props: Props) {
   const tr = useT();
   const { form, row, onClose, thingTitle, onSaved } = props;
   const Custom = form.custom;
+  // A by-id page opened from its address has only the id: read the row once, so the title shows its number (heading and tab).
+  const stub = Boolean(form.byId && row?.id && Object.keys(row).length === 1);
+  const loaded = useQuery<Row>({ queryKey: ["form-title-row", form.path(row), row?.id], enabled: stub, staleTime: 60_000, queryFn: () => api(`${form.path(row)}/${row!.id}`) });
+  const titleRow = stub ? loaded.data ?? null : row;
   return (
     <div className="flex flex-col gap-3">
       {/* Back is a pill with an arrow toward the list (owner, 2026-11-26), never a breadcrumb link. */}
       {!form.ownBack && <button type="button" className="back" id="back" onClick={onClose}><Icon name="arrow-back" />{thingTitle}</button>}
-      <div className="eng-head"><h1 className="eng-title">{titleOf(form, row)}</h1></div>
+      <div className="eng-head"><h1 className="eng-title">{stub && !loaded.data ? " " : titleOf(form, titleRow)}</h1></div>
       <div id="page">{Custom ? <Custom row={row} tr={tr} close={onClose} reload={() => { onClose(); onSaved(undefined); }} /> : <PlainPage {...props} />}</div>
     </div>
   );

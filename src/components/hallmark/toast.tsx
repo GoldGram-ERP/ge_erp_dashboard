@@ -35,7 +35,7 @@ export function Toaster({ children }: { children: React.ReactNode }) {
     <Toast.Provider toastManager={toastManager} limit={3}>
       {children}
       <Toast.Portal>
-        <Toast.Viewport className="fixed bottom-4 end-4 z-[60] w-[min(24rem,calc(100vw-2rem))]">
+        <Toast.Viewport className="hm-toasts fixed bottom-4 end-4 z-[60] w-[min(24rem,calc(100vw-2rem))]">
           <List />
         </Toast.Viewport>
       </Toast.Portal>

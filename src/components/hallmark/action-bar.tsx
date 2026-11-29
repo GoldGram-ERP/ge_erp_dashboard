@@ -10,8 +10,29 @@ import { cn } from '@/lib/cn';
 
 export function ActionBar({ summary, children, className, label }: { summary?: React.ReactNode; children: React.ReactNode; className?: string; label?: string }) {
   const reduce = useReducedMotion();
+  const bar = React.useRef<HTMLDivElement>(null);
+  // The bar floats over the page's bottom edge: a message that appears behind it (a refusal, a warning) is brought up above it,
+  // so nothing the person must read is hidden under the bar (one rule for every page that has a bar).
+  React.useEffect(() => {
+    const host = bar.current?.parentElement;
+    if (!host || typeof MutationObserver === 'undefined') return;
+    const seen = new WeakSet<Element>();
+    const lift = () => {
+      const top = bar.current?.firstElementChild?.getBoundingClientRect().top;
+      if (top === undefined) return;
+      for (const el of host.querySelectorAll('[role=alert], [data-field-error]')) {
+        if (seen.has(el) || !(el as HTMLElement).offsetParent) continue;
+        seen.add(el);
+        const r = el.getBoundingClientRect();
+        if (r.bottom > top - 8 && r.top < window.innerHeight) el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      }
+    };
+    const mo = new MutationObserver(() => window.requestAnimationFrame(lift));
+    mo.observe(host, { childList: true, subtree: true, characterData: true });
+    return () => mo.disconnect();
+  }, [reduce]);
   return (
-    <div role="region" aria-label={label} className={cn('pointer-events-none sticky bottom-0 z-30 mt-4 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]', className)}>
+    <div ref={bar} data-action-bar role="region" aria-label={label} className={cn('pointer-events-none sticky bottom-0 z-30 mt-4 flex justify-center pb-[max(0.75rem,env(safe-area-inset-bottom))]', className)}>
       <motion.div
         layout={!reduce}
         transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
