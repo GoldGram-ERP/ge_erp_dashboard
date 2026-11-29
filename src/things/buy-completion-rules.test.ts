@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { oldPieceProblem, pieceRows, saleOf, splitAmounts } from "./buy-completion-rules";
+import { startingPicks, oldPieceProblem, pieceRows, saleOf, splitAmounts } from "./buy-completion-rules";
 
 const line = (lineNumber: number, quantity: number, linePrice: number) => ({ lineNumber, itemName: `Item ${lineNumber}`, karat: "21", quantity, linePrice, cashDiscount: 0 });
 
@@ -31,5 +31,13 @@ describe("completing a Buy draft with pieces we sold", () => {
   it("names the sale the piece is on", () => {
     expect(saleOf(found)?.documentNumber).toBe(7);
     expect(saleOf(null)).toBeNull();
+  });
+});
+
+describe("what is chosen when pieces from our sales opens", () => {
+  it("one piece starts as ours; with more, each starts as new", () => {
+    expect(startingPicks([{ key: "1-1" }])).toEqual({ "1-1": { ours: true, text: "" } });
+    expect(startingPicks([{ key: "1-1" }, { key: "1-2" }])).toEqual({});
+    expect(startingPicks([])).toEqual({});
   });
 });

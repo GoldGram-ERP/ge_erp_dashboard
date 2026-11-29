@@ -11,6 +11,7 @@ export const seesEveryOrder = (me: { userType?: string; businessRole?: string | 
   me?.userType === "admin" || me?.userType === "super_admin" || (me?.userType === "user" && isDeskWideRole(me.businessRole));
 
 export type OrderStatus = "pending" | "present" | "not_present";
+// "cancelled" (owner, 2026-11-29) is not one of the marks: only an order made from a price request becomes it, by the "Cancel request" button.
 export const ORDER_STATUSES: readonly OrderStatus[] = ["pending", "present", "not_present"];
 export const ORDER_QUANTITY_MAX = 100;
 export const ORDER_LINES_MAX = 50;
@@ -18,8 +19,8 @@ export const ORDER_NOTE_MAX = 1000;
 
 /** The words of a status: pending (the customer has not been seen yet), present (came), not present (did not come). */
 export const statusText = (L: (ar: string, en: string) => string, status: string): string =>
-  status === "present" ? L("حضر", "Came") : status === "not_present" ? L("لم يحضر", "Did not come") : L("لم يحضر بعد", "Not yet");
-export const statusTone = (status: string): "good" | "warn" | "off" => (status === "present" ? "good" : status === "not_present" ? "off" : "warn");
+  status === "present" ? L("حضر", "Came") : status === "not_present" ? L("لم يحضر", "Did not come") : status === "cancelled" ? L("ملغي", "Cancelled") : L("لم يحضر بعد", "Not yet");
+export const statusTone = (status: string): "good" | "warn" | "off" => (status === "present" ? "good" : status === "not_present" || status === "cancelled" ? "off" : "warn");
 
 /** The status buttons of an order: every status it is not in now (pending is the way back from a mistake). */
 export const statusTargets = (status: string): OrderStatus[] => ORDER_STATUSES.filter((s) => s !== status);
@@ -38,7 +39,7 @@ export type OrderPayload = { customerName: string; customerPhone: string; lines:
 
 /** The form as typed -> the errors by field (`customerName`, `customerPhone`, `line<N>Item`, `line<N>Quantity`, `lines`), or the payload to send. The phone and name rules are
  *  the shared ones of every sales form (customerRules), so a change of the phone rule reaches this page too. An item once, the undefined item once. */
-export function readOrderForm(tr: Tr, form: { customerName: string; customerPhone: string; lines: readonly OrderLineForm[] }): { errors: Record<string, string>; payload?: OrderPayload } {
+export function readOrderForm(tr: Tr, form: { customerName: string; customerPhone: string; lines: readonly OrderLineForm[] }, options: { itemsRequired?: boolean } = {}): { errors: Record<string, string>; payload?: OrderPayload } {
   const { L } = tr;
   const rules = customerRules(tr);
   const errors: Record<string, string> = {};
@@ -54,14 +55,16 @@ export function readOrderForm(tr: Tr, form: { customerName: string; customerPhon
     if (quantityOf(line.quantity) === undefined) errors[`line${i}Quantity`] = L(`العدد من 1 إلى ${ORDER_QUANTITY_MAX}.`, `The count is 1 to ${ORDER_QUANTITY_MAX}.`);
     if (seen.has(line.itemId)) errors[`line${i}Item`] = line.itemId === "" ? L("الصنف غير المحدد يُضاف مرة واحدة فقط.", "The undefined item can be added once.") : L("هذا الصنف مضاف بالفعل.", "This item is already added.");
     seen.add(line.itemId);
+    // An order made from a price request names every item (it goes back to the request when edited).
+    if (options.itemsRequired && line.itemId === "") errors[`line${i}Item`] = L("اختر الصنف.", "Pick the item.");
   });
   if (Object.keys(errors).length > 0) return { errors };
   return { errors, payload: { customerName: name, customerPhone: phone, lines: form.lines.map((l) => ({ itemId: l.itemId === "" ? null : l.itemId, quantity: quantityOf(l.quantity) as number })) } };
 }
 
-/** The items of an order in one line for the list: "name × 2، undefined × 1". An item with no id is the undefined one. */
-export const linesSummary = (lines: readonly { itemId: string | null; itemName: string; quantity: number }[] | undefined, undefinedLabel: string, sep = "، "): string =>
-  (lines ?? []).map((l) => `${l.itemId ? l.itemName : undefinedLabel} × ${l.quantity}`).join(sep);
+/** The items of an order, each with the name to show and its count. An item with no id is the undefined one. */
+export const namedLines = (lines: readonly { itemId: string | null; itemName: string; quantity: number }[] | undefined, undefinedLabel: string): { name: string; quantity: number }[] =>
+  (lines ?? []).map((l) => ({ name: l.itemId ? l.itemName : undefinedLabel, quantity: l.quantity }));
 
 /** The orders of the list by tab: all, the customers who came, and the ones who did not (still waiting included). The query the list sends. */
-export const attendanceQuery = (tab: "all" | "present" | "absent"): Record<string, string> => (tab === "all" ? {} : { attendance: tab });
+export const attendanceQuery = (tab: "all" | "present" | "absent" | "cancelled"): Record<string, string> => (tab === "all" ? {} : { attendance: tab });

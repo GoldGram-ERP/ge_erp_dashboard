@@ -215,14 +215,16 @@
     "use-treasuries": "Use treasuries",
     "complete-sales-draft": "Complete a sales draft",
     "confirm-taslem": "Confirm Taslem",
-    "delete-records": "Delete records"
+    "delete-records": "Delete records",
+    "change-invoice-branch": "Change a sales invoice's branch"
    },
    "actionHint": {
     "give-cash-discount": "Types a cash discount on a sales invoice and a reservation, out of the making charge only, never the gold price.",
     "use-treasuries": "Sends, accepts and refuses transfers, and adds and deletes cash and gold movements, of their branch's two treasuries.",
     "complete-sales-draft": "Presses Complete on an open sell draft to make the invoice.",
     "confirm-taslem": "Presses Taslem on a saved invoice; the system records who and when.",
-    "delete-records": "May delete any record in the system and sees the Delete buttons."
+    "delete-records": "May delete any record in the system and sees the Delete buttons.",
+    "change-invoice-branch": "Moves the invoice to another branch and removes its pieces and money."
    },
    "channelsHeading": "Allowed sales channels",
    "channelsHint": "The channels the person may pick on the sales desk.",
@@ -795,6 +797,10 @@
   }
  },
  "errors": {
+  "requestDecided": "Not done: the request has changed. Open it again.",
+  "priceRequestNotFound": "This request does not exist.",
+  "orderCancelled": "Not done: this customer order is cancelled.",
+  "orderHasNoRequest": "This order was not made from an approval request, so it cannot be cancelled here.",
   "saveFailed": "Could not save. Try again.",
   "deleteFailed": "Could not delete. Try again.",
   "unlockFailed": "Could not unlock. Try again.",
@@ -887,14 +893,14 @@
   "notEnoughGold": "Not enough gold of this karat in the treasury.",
   "routeNotAllowed": "This transfer is not allowed: send only to another branch, and to a treasury of the same kind (EGP to EGP, Gold to Gold).",
   "pieceNotAvailable": "Some pieces can no longer be sent. Nothing was sent: remove the marked pieces and send again.",
-  "notEnoughCash": "The sending treasury does not hold this amount. Nothing was sent.",
+  "notEnoughCash": "Not done: the safe does not hold enough cash. It holds {available} EGP.",
   "emptyTransfer": "Add a piece, bulk gold or an amount.",
   "sameTreasury": "Choose a different receiving treasury.",
   "notHandler": "You may not do transactions on this treasury.",
   "ownTransfer": "You sent this transfer, so you cannot accept or refuse it.",
   "transferNotPending": "This transfer is no longer in transit: someone already settled it.",
   "treasuryNotFound": "This treasury no longer exists.",
-  "invoiceHasReturn": "Not deleted: this invoice has a return. Delete the return first.",
+  "invoiceHasReturn": "Not done: a return was made on this invoice. Delete the return first.",
   "notYourInvoice": "Not done: you cannot edit or delete an invoice another user entered.",
   "inTransit": "Not done: this piece is in a treasury transfer that has not been received yet.",
   "passwordChangeNotRequired": "This account does not need a password change.",
@@ -962,7 +968,13 @@
   "deliveryChargeNotFound": "This delivery charge does not exist.",
   "governorateAlreadyPriced": "This governorate already has a delivery price. Edit it instead of adding it again.",
   "returnedPieceMismatch": "Not saved: the piece is not of the item and karat of its draft line.",
-  "returnedPieceOtherBranch": "Not saved: the piece was sold by another branch."
+  "returnedPieceOtherBranch": "Not saved: the piece was sold by another branch.",
+  "orderHandled": "Not done: the order was marked came or did not come, so it cannot be edited.",
+  "invoiceFromReservation": "Not done: this invoice was made from a reservation.",
+  "pieceNotOnInvoice": "This piece is not on the invoice. Open the invoice again.",
+  "piecesNotAlike": "{reason, select, karat {The new piece has another karat.} weight {The new piece has another weight.} category {The new piece is of another category.} sameBrand {The new piece is the same brand. Pick another brand.} other {The new piece cannot take this one's place.}}",
+  "priceChanged": "The price changed. Check the new total and enter the payment.",
+  "invoiceEmpty": "This invoice is empty after a change of branch. Add pieces with Edit first."
  },
  "expenses": {
   "expenseTypes": {
@@ -1493,8 +1505,8 @@
    "branchInvalid": "Your account has no live branch, so the piece cannot enter stock. Ask an Admin to set your branch.",
    "labelTitle": "Returned piece label",
    "listTitle": "Find a returned piece",
-   "find": "Code or customer phone",
-   "findHelp": "A customer phone shows their latest 20 pieces.",
+   "find": "Code or customer phone (optional)",
+   "findHelp": "Leave it empty to list every piece. A customer phone shows their latest 20 pieces.",
    "findInvalid": "Type the piece code or the customer phone in digits.",
    "findRun": "Find",
    "code": "Code",
@@ -1832,7 +1844,7 @@
   "returns": {
    "new": "New return",
    "title": "Returns",
-   "listTitle": "Returns",
+   "listTitle": "Returns from our sales",
    "add": "New return",
    "backToList": "Return list",
    "details": "Details",
@@ -2118,15 +2130,15 @@
    }
   },
   "salesDesk": {
-   "buyQuoteNote": "A Buy is saved as a draft. Completing it pays the customer and adds the pieces to stock.",
+   "buyQuoteNote": "A Return is saved as a draft. Completing it pays the customer and adds the pieces to stock.",
    "refused": {
     "discountPercent": "A percent discount cannot go with a typed cash discount. Use only one of them.",
     "discountNotAllowed": "You do not have the cash discount permission, so a draft with a discount cannot be saved.",
     "paymentMethods": "The payment methods are not valid: the amounts together are more than the total, or these methods cannot go together.",
     "visaAlone": "Visa must be the only payment: remove the planned cash and bank rows.",
     "oneNonCash": "A sale takes only one of Instapay, Visa or bank transfer. Make all the payment rows the same way, then save.",
-    "payByVisa": "A Buy cannot be paid by Visa.",
-    "operation": "A Buy draft cannot be completed into an invoice."
+    "payByVisa": "A Return cannot be paid by Visa.",
+    "operation": "A Return draft cannot be completed into an invoice."
    },
    "desk": {
     "phName": "Customer name",
@@ -2140,7 +2152,7 @@
     "priceOk": "The price was read from Gold prices",
     "priceReading": "Reading the price...",
     "sellSilver": "Sell, silver",
-    "buySilver": "Buy, silver",
+    "buySilver": "Return, silver",
     "every15": "Every 15 seconds",
     "live": "Live preview",
     "copy": "Copy",
@@ -2152,7 +2164,7 @@
     "operationData": "Operation and customer",
     "operation": "Operation",
     "sell": "Sell",
-    "buy": "Buy",
+    "buy": "Return",
     "metal": "Metal",
     "gold": "Gold",
     "silver": "Silver",
@@ -2197,7 +2209,7 @@
     "noRead": "No price read yet",
     "refresh": "Read a new price now",
     "waEmpty": "Pick the pieces to see the message.",
-    "buyNotSaved": "A buy is a quote only for now: it is not saved as a draft.",
+    "buyNotSaved": "A return is a quote only for now: it is not saved as a draft.",
     "creator": "User name",
     "noSellers": "No seller in this branch: give a user the call center or branch sales role on the Users screen."
    },
@@ -2263,7 +2275,7 @@
     "completed": "This draft is completed and became an invoice, so it cannot be edited.",
     "reserved": "This draft is confirmed and became a reservation, so it cannot be edited.",
     "deleted": "This draft is deleted.",
-    "bought": "This draft is completed and the pieces were bought, so it cannot be edited."
+    "bought": "This draft is completed and the return was made, so it cannot be edited."
    },
    "delete": "Delete the draft",
    "deleteAsk": "Delete draft number {number}? Afterwards it stays visible, read only, under Deleted.",
@@ -2354,12 +2366,12 @@
     "savedPrice": "Complete pays the saved price. Today's price now gives {total}.",
     "payMismatch": "Cash and bank transfer together must equal {total}. Entered: {paid}.",
     "saveFirst": "Save the changes first, then complete.",
-    "confirmTitle": "Complete the buy",
+    "confirmTitle": "Complete the return",
     "confirmAsk": "Pay {total} to {customer} and add {count} pieces to stock?",
     "complete": "Complete invoice",
     "completing": "Completing...",
-    "completed": "Purchase number {code} created: the pieces are in stock",
-    "deleted": "The purchase made from this draft was deleted.",
+    "completed": "Return number {code} created: the pieces are in stock",
+    "deleted": "The return made from this draft was deleted.",
     "pieces": "Pieces added to stock",
     "open": "Open in Returned pieces",
     "completeAllNew": "Complete invoice (all pieces new)",
@@ -2389,7 +2401,8 @@
     "completedReturn": "Sales return {code} was made and its pieces are back in stock",
     "returnDeleted": "The sales return made from this draft was deleted.",
     "returnedPieces": "Pieces back from our sales",
-    "openReturn": "Open the return"
+    "openReturn": "Open the return",
+    "oursHelp": "Enter the piece's old code: it comes back into stock under it, as a sales return at the draft's price."
    }
   }
  },

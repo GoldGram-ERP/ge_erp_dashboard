@@ -22,6 +22,7 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
   const { data: me } = useMe();
   const isUser = me?.userType === "user";
   const edit = row?.id ? row : null;                       // a saved order: the form starts with its values
+  const fromRequest = Boolean(edit?.priceRequestId);       // made from a price request: a change sends it back there (owner, 2026-11-29)
   const mayPickDate = seesEveryOrder(me);                  // an Admin, the Super admin and a desk-wide role may name an earlier day; anyone else records it for today
 
   const [branches, setBranches] = useState<Row[]>([]);
@@ -54,7 +55,7 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
 
   async function submit() {
     if (saving) return;
-    const r = readOrderForm(tr, { customerName, customerPhone, lines });
+    const r = readOrderForm(tr, { customerName, customerPhone, lines }, { itemsRequired: fromRequest });
     const e = { ...r.errors };
     if (!edit && !isUser && !branchId) e.branchId = L("اختر الفرع.", "Pick the branch.");
     setErrs(e);
@@ -68,7 +69,9 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
     try {
       const saved = await api(edit ? `/customer-orders/${edit.id}` : "/customer-orders", { method: edit ? "PUT" : "POST", body, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
-      toast(L(`تم حفظ الطلب رقم ${code6(saved.orderNumber)}`, `Order ${code6(saved.orderNumber)} saved`));
+      toast(saved.returnedRequestNumber
+        ? L(`رجع الطلب رقم ${code6(saved.returnedRequestNumber)} لقيد الانتظار عند المحاسب`, `Request ${code6(saved.returnedRequestNumber)} is pending with the accountant again`)
+        : L(`تم حفظ الطلب رقم ${code6(saved.orderNumber)}`, `Order ${code6(saved.orderNumber)} saved`));
       reload();
     } catch (error) { setSaving(false); refusal(error); }
   }
@@ -102,7 +105,8 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
 
   return (
     <form id="co" className="hallmark" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); void submit(); }}>
-      <div id="banners" className="mb-3 grid gap-2 empty:hidden">{general && <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live><b>{general}</b></Banner></div>}</div>
+      <div id="banners" className="mb-3 grid gap-2 empty:hidden">{general && <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live><b>{general}</b></Banner></div>}
+        {fromRequest && <div id="co-returns"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`أي تعديل هتحفظه هيشيل طلب العميل ده، ويرجّع طلب الموافقة رقم ${code6(edit?.priceRequestNumber)} لقيد الانتظار عند المحاسب.`, `Saving a change removes this customer order and makes approval request ${code6(edit?.priceRequestNumber)} pending with the accountant again.`)}</Banner></div>}</div>
       <div className="grid max-w-[920px] gap-4 pb-4">
         <Group title={edit ? <span className="flex items-center gap-2">{t("common", "edit")} <Chip><span dir="ltr">{code6(edit.orderNumber)}</span></Chip></span> : L("بيانات الطلب", "Order details")}>
           <p className="meta px-3 pt-3">{L("سجّل العميل اللي اتصل وقال إنه جاي يشتري، وإيه اللي ناوي يشتريه (أو صنف غير محدد لو لسه مش عارف).", "Record the customer who phoned to say they are coming, and what they plan to buy (or an undefined item if they do not know yet).")}</p>
@@ -131,16 +135,16 @@ export default function CustomerOrderForm({ close, reload, tr, row }: CustomForm
           </div>
         </Group></div>
 
-        <div id="sec-items"><Group title={<span>{L("اللي ناوي يشتريه", "What they will buy")} <span className="meta">{L("اختار الصنف والعدد، أو سيب الصنف فاضي لو العميل لسه مش عارف.", "Pick the item and the count, or leave the item empty when the customer does not know yet.")}</span></span>}
+        <div id="sec-items"><Group title={<span>{L("اللي ناوي يشتريه", "What they will buy")} <span className="meta">{fromRequest ? L("اختار الصنف والعدد.", "Pick the item and the count.") : L("اختار الصنف والعدد، أو سيب الصنف فاضي لو العميل لسه مش عارف.", "Pick the item and the count, or leave the item empty when the customer does not know yet.")}</span></span>}
           action={<Button size="sm" variant="soft" className="co-add" data-addline icon={<Icons.Plus aria-hidden />} aria-disabled={lines.length >= ORDER_LINES_MAX} onClick={() => { if (lines.length < ORDER_LINES_MAX) { touch(); setLines((ls) => [...ls, blankOrderLine()]); } }}>{L("ضيف صنف", "Add an item")}</Button>}>
           <div data-k="lines">
             {lines.map((l, i) => (
               <div className="flex flex-wrap items-start gap-3 border-t border-line px-3 py-3 first:border-t-0" data-line={i} key={i}>
                 <div className="w-64 max-w-full" data-k={`line${i}Item`} data-err={errs[`line${i}Item`] ? "" : undefined}>
                   <Field label={L(`الصنف ${i + 1}`, `Item ${i + 1}`)} htmlFor={`it${i}`} error={errs[`line${i}Item`] || undefined}>
-                    <ItemPicker id={`it${i}`} name={`it${i}`} items={items} value={l.itemId} placeholder={undefinedLabel} onChange={(v) => setLine(i, { itemId: v })} />
+                    <ItemPicker id={`it${i}`} name={`it${i}`} items={items} value={l.itemId} placeholder={fromRequest ? L("اختار", "Choose") : undefinedLabel} onChange={(v) => setLine(i, { itemId: v })} />
                   </Field>
-                  {l.itemId !== "" && <div className="mt-1"><Button size="sm" variant="soft" data-undefined={i} onClick={() => setLine(i, { itemId: "" })}>{L("خليه غير محدد", "Make it undefined")}</Button></div>}
+                  {!fromRequest && l.itemId !== "" && <div className="mt-1"><Button size="sm" variant="soft" data-undefined={i} onClick={() => setLine(i, { itemId: "" })}>{L("خليه غير محدد", "Make it undefined")}</Button></div>}
                 </div>
                 <div data-k={`line${i}Quantity`} data-err={errs[`line${i}Quantity`] ? "" : undefined}>
                   <Field label={`${L("العدد", "Count")} *`} htmlFor={`iq${i}`} error={errs[`line${i}Quantity`] || undefined}>

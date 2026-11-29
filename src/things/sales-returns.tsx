@@ -96,6 +96,16 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
           <Kv k={m("returnNumber")}><Ltr>{code6(r.returnNumber)}</Ltr></Kv><Kv k={si("branch")}>{r.branchName ?? ""}</Kv>
           <Kv k={m("date")}><Ltr>{String(r.date).slice(0, 10)}</Ltr></Kv>
         </Section>
+        {/* who bought the pieces: from the sale each came from (owner, 2026-11-29); one box per sale */}
+        {((r.customers ?? []) as Row[]).map((c, i, all) => (
+          <Section key={String(c.salesInvoiceId)} title={all.length > 1 ? `${L("العميل", "Customer")} ${i + 1}` : L("العميل", "Customer")}>
+            <Kv k={si("customerName")}>{c.customerName || "—"}</Kv>
+            <Kv k={si("customerPhone")}><Ltr>{c.customerPhone || "—"}</Ltr></Kv>
+            <Kv k={si("nationalId")}><Ltr>{c.nationalId || "—"}</Ltr></Kv>
+            <Kv k={L("رقم فاتورة البيع", "Sales invoice no.")}><Ltr>{code6(c.invoiceNumber)}</Ltr></Kv>
+            {all.length > 1 && <Kv k={m("pieceCode")}><Ltr>{((c.pieceCodes ?? []) as string[]).join("، ")}</Ltr></Kv>}
+          </Section>
+        ))}
         <Section title={L("القطع المرتجعة", "Returned pieces")}>
           {codesOf(r).map((code, i) => <Kv key={code} k={`${m("pieceCode")} ${codesOf(r).length > 1 ? i + 1 : ""}`}><Ltr>{code}</Ltr>{r.lines?.[i] ? <> · <Ltr>{piastresText(r.lines[i].refundTotal)}</Ltr></> : null}</Kv>)}
         </Section>

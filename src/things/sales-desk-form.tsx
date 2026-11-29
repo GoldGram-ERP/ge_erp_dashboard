@@ -6,7 +6,7 @@ import { Button, Disclosure, Input, Seg, TextButton } from "@/components/ui";
 // (each price read only, the system's) -> planned payment + cash discount -> totals -> WhatsApp summary -> (Admin) Complete with the real pieces.
 // The page STAYS on the saved draft (it shows the number). Locked / completed / deleted drafts are read only; the SERVER decides (`locked`).
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ItemPicker } from "@/components/fields/ItemPicker";
 import { stockMapOf, switchedOff } from "@/lib/items";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
@@ -34,6 +34,7 @@ import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
+import { madeLabels } from "./sales-desk-rules";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
@@ -47,6 +48,7 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
   const isUser = me?.userType === "user";
   const may = me ? mayDiscount(me) : false;
   const [confirm, dialog] = useConfirm();
+  const queries = useQueryClient();
 
   const [draft, setDraft] = useState<Row | null>(null);
   const [loaded, setLoaded] = useState(!row?.id);
@@ -616,7 +618,12 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
 
             {canCompleteBuy && <CompleteBuySection key={`${draft!.id}:${draft!.updatedAt}`} tr={tr} draft={draft!} cash={cash} banks={banks} dirty={dirty}
               todayTotal={kept && quote && quote.q.totalPiastres !== total ? quote.q.totalPiastres : undefined}
-              onPayErrors={(p) => setErrs(payErrorTexts(tr, p))} done={(saved) => { fill(saved); reload(); }}
+              onPayErrors={(p) => setErrs(payErrorTexts(tr, p))} done={(saved) => {
+              fill(saved);
+              // New pieces were coded: stay on the draft, so their labels can be seen and printed (owner, 2026-11-29); only the list behind is read again.
+              if (madeLabels(saved)) void queries.invalidateQueries({ queryKey: ["thing", "sales-desk"] });
+              else reload();
+            }}
               stale={() => { api(`/sales-drafts/${draft!.id}`).then(fill).catch(() => {}); }} />}
 
             {draft?.status === "completed" && draft.operation === "buy" && <BoughtPieces tr={tr} draft={draft} me={me} />}

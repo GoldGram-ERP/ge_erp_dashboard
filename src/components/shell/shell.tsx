@@ -1,4 +1,5 @@
 "use client";
+import { businessRoleOf } from "@/lib/actions";
 import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
@@ -64,6 +65,7 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   useEffect(() => { if (!notif) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setNotif(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [notif]);
   // The Admin and the Super admin get What's new from the version label; a dot says there is a version they have not looked at.
   const showLog = canSeeChangelog(me.userType);
+  const businessRole = businessRoleOf(me);   // accountant, call center, ... beside "User" (owner, 2026-11-29)
   const [seenLog, setSeenLog] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     const read = () => { try { setSeenLog(localStorage.getItem(SEEN_KEY)); } catch { setSeenLog(null); } };
@@ -204,7 +206,7 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
           </div>
           </div>
           <div className="me" id="me">
-            <div className="who"><b>{me.name}</b><small>{t(`app.userType.${me.userType}`)}</small>{showLog
+            <div className="who"><b>{me.name}</b><small id="me-type">{t(`app.userType.${me.userType}`)}{businessRole ? ` · ${t(`administration.users.roles.${businessRole}`)}` : null}</small>{showLog
               ? <Link className="ver" id="app-version" dir="ltr" href="/whats-new" title={t("app.whatsNew.link")} aria-label={`${t("app.whatsNew.link")} v${DASHBOARD_VERSION}`}>v{DASHBOARD_VERSION}{unseenLog ? <i className="wn-dot" aria-hidden="true" /> : null}</Link>
               : <span className="ver" id="app-version" dir="ltr" title={`GoldGram dashboard ${RELEASE_VERSION}`}>v{RELEASE_VERSION}</span>}</div>
             <span className="actions">

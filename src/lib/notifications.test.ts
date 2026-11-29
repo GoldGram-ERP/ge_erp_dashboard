@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { notificationText, refreshKeysOf } from "./notifications";
+import { listedNotifications, nextNotificationsPage, notificationText, refreshKeysOf, type NotificationRow } from "./notifications";
 
 // Notifications (owner, 2026-11-25, backend #227): the words of each kind, in both languages, and which lists a live refresh reloads.
 const ar = (a: string) => a;
@@ -29,8 +29,37 @@ describe("notificationText", () => {
     expect(notificationText(en, { ...n, values: { ...n.values, status: "rejected" } })).toBe("Request 000007 from Mona was rejected by Ali");
     expect(notificationText(ar, n)).toBe("تمت الموافقة على الطلب رقم 000007 من Mona (بواسطة Ali)");
   });
+  it("the new request types", () => {
+    const of = (kind: string) => ({ ...created, values: { ...created.values, kind } });
+    expect(notificationText(en, of("confirm_weight"))).toBe("New confirm weight request 000007 from Mona (Main)");
+    expect(notificationText(ar, of("confirm_reservation"))).toBe("طلب تأكيد حجز جديد رقم 000007 من Mona (Main)");
+  });
+  it("every action of the flow has its own words", () => {
+    const of = (action: string, extra: Record<string, unknown> = {}) => ({ kind: "price-request.updated", values: { number: 7, requesterName: "Mona", actorName: "Ali", action, ...extra } });
+    expect(notificationText(en, of("preliminary"))).toBe("Preliminary confirmation of request 000007 from Mona by Ali");
+    expect(notificationText(en, of("outcome", { outcome: "customer_order" }))).toBe("“Customer order” chosen on request 000007 from Mona by Ali");
+    expect(notificationText(en, of("expired", { actorName: "" }))).toBe("Cancelled by itself, the time ran out: request 000007 from Mona");
+    expect(notificationText(ar, of("order-cancelled"))).toBe("تم إلغاء طلب العميل المرتبط بالطلب رقم 000007 من Mona (بواسطة Ali)");
+    const actions = ["preliminary", "accepted", "rejected", "outcome", "sub-request", "sub-accepted", "sub-rejected", "cancelled", "expired", "order-cancelled", "order-edited", "note"];
+    expect(new Set(actions.map((a) => notificationText(en, of(a)))).size).toBe(actions.length);
+  });
   it("a kind this screen does not know still says something", () => {
     expect(notificationText(en, { kind: "something.new", values: {} })).toBe("New notification");
+  });
+});
+
+describe("the list, page after page", () => {
+  const row = (id: string): NotificationRow => ({ id, kind: "x", values: {}, link: null, createdAt: "", readAt: null });
+  const page = (n: number, total: number, ids: string[]) => ({ page: n, pageSize: 2, total, items: ids.map(row) });
+  it("asks for the next page while more are left", () => {
+    expect(nextNotificationsPage(page(1, 5, ["a", "b"]))).toBe(2);
+    expect(nextNotificationsPage(page(3, 5, ["e"]))).toBeUndefined();
+    expect(nextNotificationsPage(page(2, 4, ["c", "d"]))).toBeUndefined();
+    expect(nextNotificationsPage(page(4, 99, []))).toBeUndefined();
+  });
+  it("lists each notification once, in order", () => {
+    expect(listedNotifications([page(1, 4, ["new", "a"]), page(2, 4, ["a", "b"])]).map((n) => n.id)).toEqual(["new", "a", "b"]);
+    expect(listedNotifications([])).toEqual([]);
   });
 });
 
@@ -38,6 +67,9 @@ describe("refreshKeysOf", () => {
   it("the price requests topic reloads the requests list; the notifications topic the bell", () => {
     expect(refreshKeysOf("price-requests")).toEqual([["thing", "price-requests"]]);
     expect(refreshKeysOf("notifications")).toEqual([["notifications"]]);
+  });
+  it("the customer orders topic reloads the orders list", () => {
+    expect(refreshKeysOf("customer-orders")).toEqual([["thing", "customer-orders"]]);
   });
   it("an unknown topic reloads nothing", () => {
     expect(refreshKeysOf("whatever")).toEqual([]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
+import { madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
 const tr: any = { t: (_ns: string, key: string, v?: Record<string, unknown>) => (v ? `${key}|${JSON.stringify(v)}` : key) };
@@ -333,5 +333,12 @@ describe("the drafts list columns (dashboard #97)", () => {
     expect(paymentMethodsOf({ paymentMethods: null, payByVisa: true, cash: 0, bankPayments: [] })).toEqual(["visa"]);
     expect(paymentMethodsOf({ paymentMethods: null, cash: 0, bankPayments: [] })).toEqual([]);
     expect(paymentMethodsOf({})).toEqual([]);
+  });
+});
+
+describe("after a Buy is completed", () => {
+  it("stays on the draft only when new pieces were coded", () => {
+    expect(madeLabels({ boughtPieces: [{ code: "22" }] })).toBe(true);
+    for (const draft of [{ boughtPieces: [] }, {}, null, undefined]) expect(madeLabels(draft)).toBe(false);
   });
 });

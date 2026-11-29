@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerLabelHtml, narrow, previewLines, previewTotals, readFind, readItems, readPiece, readQuantity, remainingToPay } from "./customer-pieces-rules";
+import { customerLabelHtml, isBlankFind, narrow, pageOf, previewLines, previewTotals, readFind, readItems, readPiece, readQuantity, remainingToPay } from "./customer-pieces-rules";
 
 const tr = { t: (_ns: string, key: string, v?: Record<string, unknown>) => (key === "purchaseCoding.karatShort" ? `${v?.karat}K` : key === "purchaseCoding.gram" ? "g" : key) };
 const base = { items: [{ itemId: "i1", quantity: "3" }], description: " ring ", customerName: " Mona ", customerPhone: "٠١٠١٢٣٤٥٦٧٨", cash: "", banks: [] };
@@ -74,6 +74,16 @@ describe("price preview", () => {
 });
 
 describe("find box", () => {
+  it("empty asks for the whole list; anything typed is a search", () => {
+    for (const typed of [undefined, "", "   "]) expect(isBlankFind(typed), String(typed)).toBe(true);
+    expect(isBlankFind("100234")).toBe(false);
+  });
+  it("cuts what a search found into pages of 20", () => {
+    const found = Array.from({ length: 21 }, (_, i) => i);
+    expect(pageOf(found, 1)).toHaveLength(20);
+    expect(pageOf(found, 2)).toEqual([20]);
+    expect(pageOf(found, undefined)[0]).toBe(0);
+  });
   it("a short code is a code; a number that keeps the phone rule is also a phone; anything else is refused", () => {
     expect(readFind("100234")).toEqual({ code: "100234" });
     expect(readFind("٠١٠١٢٣٤٥٦٧٨")).toEqual({ code: "01012345678", phone: "01012345678" });

@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { code6 } from "@/lib/code6";
+import { outcomeText, requestKindText } from "@/things/price-requests-rules";
 
 export type NotificationRow = { id: string; kind: string; values: Record<string, unknown>; link: string | null; createdAt: string; readAt: string | null };
 type L = (ar: string, en: string) => string;
@@ -16,8 +17,12 @@ export function notificationText(L: L, n: Pick<NotificationRow, "kind" | "values
   const num = code6(v.number);
   if (n.kind === "price-request.created") {
     const who = String(v.requesterName ?? ""), branch = String(v.branchName ?? "");
-    // The type names the request (sale / reservation / handover / delivery); an old one, or one without it, reads as a sale.
+    // The type names the request; an old one without it reads as a sale.
     const kind = String(v.kind ?? "sale");
+    if (kind === "confirm_weight" || kind === "confirm_reservation") {
+      const type = requestKindText(L, kind);
+      return L(`طلب ${type} جديد رقم ${num} من ${who}${branch ? ` (${branch})` : ""}`, `New ${type.toLowerCase()} request ${num} from ${who}${branch ? ` (${branch})` : ""}`);
+    }
     const ar = kind === "reservation" ? "طلب حجز" : kind === "handover" ? "طلب تسليم" : kind === "delivery" ? "طلب توصيل" : "طلب بيع";
     const en = kind === "reservation" ? "reservation" : kind === "handover" ? "handover" : kind === "delivery" ? "delivery" : "sales";
     return L(`${ar} جديد رقم ${num} من ${who}${branch ? ` (${branch})` : ""}`, `New ${en} request ${num} from ${who}${branch ? ` (${branch})` : ""}`);
@@ -34,18 +39,58 @@ export function notificationText(L: L, n: Pick<NotificationRow, "kind" | "values
       ? L(`تمت الموافقة على الطلب رقم ${num} من ${who}${by ? ` (بواسطة ${by})` : ""}`, `Request ${num} from ${who} was accepted${by ? ` by ${by}` : ""}`)
       : L(`تم رفض الطلب رقم ${num} من ${who}${by ? ` (بواسطة ${by})` : ""}`, `Request ${num} from ${who} was rejected${by ? ` by ${by}` : ""}`);
   }
+  if (n.kind === "price-request.updated") return updatedText(L, num, v);
   return L("إشعار جديد", "New notification");
+}
+
+/** One action on a price request (backend "price-request.updated"): what happened, to whose request, and by whom. */
+function updatedText(L: L, num: string, v: Record<string, unknown>): string {
+  const who = String(v.requesterName ?? ""), by = String(v.actorName ?? "");
+  const ar = `الطلب رقم ${num} من ${who}`, en = `request ${num} from ${who}`;
+  const byAr = by ? ` (بواسطة ${by})` : "", byEn = by ? ` by ${by}` : "";
+  switch (String(v.action ?? "")) {
+    case "preliminary": return L(`تأكيد مبدئي على ${ar}${byAr}`, `Preliminary confirmation of ${en}${byEn}`);
+    case "accepted": return L(`تمت الموافقة على ${ar}${byAr}`, `Accepted: ${en}${byEn}`);
+    case "rejected": return L(`تم رفض ${ar}${byAr}`, `Rejected: ${en}${byEn}`);
+    case "outcome": {
+      const outcome = outcomeText(L, String(v.outcome ?? ""));
+      return L(`تم اختيار «${outcome}» في ${ar}${byAr}`, `“${outcome}” chosen on ${en}${byEn}`);
+    }
+    case "sub-request": return L(`طلب فرعي جديد على ${ar}`, `New attempt on ${en}`);
+    case "sub-accepted": return L(`تمت الموافقة على الطلب الفرعي في ${ar}${byAr}`, `New attempt accepted on ${en}${byEn}`);
+    case "sub-rejected": return L(`تم رفض الطلب الفرعي في ${ar}${byAr}`, `New attempt rejected on ${en}${byEn}`);
+    case "cancelled": return L(`تم إلغاء ${ar}${byAr}`, `Cancelled: ${en}${byEn}`);
+    case "expired": return L(`تم إلغاء ${ar} تلقائيًا لانتهاء المهلة`, `Cancelled by itself, the time ran out: ${en}`);
+    case "order-cancelled": return L(`تم إلغاء طلب العميل المرتبط ب${ar}${byAr}`, `Customer order cancelled for ${en}${byEn}`);
+    case "order-edited": return L(`تم تعديل طلب العميل، ورجع ${ar} لقيد الانتظار${byAr}`, `The customer order was edited${byEn}: pending again, ${en}`);
+    case "note": return L(`ملاحظة جديدة على ${ar}${byAr}`, `New note on ${en}${byEn}`);
+    default: return L(`تحديث على ${ar}`, `Update on ${en}`);
+  }
 }
 
 /** The cached lists a live `refresh` topic reloads (the keys the screens use). An unknown topic reloads nothing. */
 export function refreshKeysOf(topic: string): QueryKey[] {
   if (topic === "price-requests") return [["thing", "price-requests"]];
+  if (topic === "customer-orders") return [["thing", "customer-orders"]];
   if (topic === "notifications") return [["notifications"]];
   return [];
 }
 
 export const UNREAD_KEY: QueryKey = ["notifications", "unread"];
-export const LIST_KEY: QueryKey = ["notifications", "list"];
+// "pages": the list is read page after page; a different key from the one page of before, whose saved answer has another shape.
+export const LIST_KEY: QueryKey = ["notifications", "list", "pages"];
+
+export type NotificationPage = { items: NotificationRow[]; page: number; pageSize: number; total: number; unreadCount: number };
+
+/** The page to read after this one, or undefined at the end of the list. */
+export const nextNotificationsPage = (last: Pick<NotificationPage, "items" | "page" | "pageSize" | "total">): number | undefined =>
+  last.items.length > 0 && last.page * last.pageSize < last.total ? last.page + 1 : undefined;
+
+/** The pages as one list, each notification once: a new one arriving pushes the others down a place, so a page can repeat the last of the one before. */
+export function listedNotifications(pages: readonly Pick<NotificationPage, "items">[]): NotificationRow[] {
+  const seen = new Set<string>();
+  return pages.flatMap((p) => p.items).filter((n) => !seen.has(n.id) && Boolean(seen.add(n.id)));
+}
 
 /** The unread count for the bell. Read every minute too, so it is right even when the live stream is held back by a proxy. */
 export function useUnreadNotifications(enabled: boolean): number {

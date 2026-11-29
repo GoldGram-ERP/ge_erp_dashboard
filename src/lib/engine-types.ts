@@ -107,7 +107,7 @@ export type RecordAction = {
   /** A delete or a cancel: shown only to someone who may delete (an Admin, a Super admin, or a user given "delete-records"). */
   deletes?: boolean;
   when?: (row: Row) => boolean;
-  confirm?: { title: string; text?: string };
+  confirm?: { title: string; text?: string; ok?: string; cancel?: string };
   run: (row: Row, h: RecordHelpers) => void | Promise<void>;
 };
 export type RecordHelpers = { reload: () => void; close: () => void; toast: (msg: string, o?: { error?: boolean }) => void; openForm: (formId: string, row?: Row | null) => void };
@@ -120,6 +120,7 @@ export type RecordConfig = {
   actions?: RecordAction[];
   remove?: { path: (row: Row) => string; when?: (row: Row) => boolean; confirm?: (row: Row) => { title: string; text?: string } };
   edit?: string;                       // form id
+  editWhen?: (row: Row) => boolean;    // the Edit button shows only when this holds
 };
 
 export type CustomFormProps = { row: Row | null; close: () => void; reload: () => void; tr: Tr };

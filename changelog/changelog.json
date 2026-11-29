@@ -235,6 +235,90 @@
     "en": "Delivery charges moved to the Admin menu.",
     "ar": "صفحة أسعار التوصيل اتنقلت لقائمة الإدارة.",
     "route": "/setup/delivery-charges"
+   },
+   {
+    "kind": "new",
+    "en": "Price board requests: confirm weight or confirm reservation, preliminary confirmation, new attempts after a refusal, and automatic cancel after 10 minutes. Each item shows its stock.",
+    "ar": "طلبات لوحة الأسعار: تأكيد وزن أو تأكيد حجز، وتأكيد مبدئي، وطلب فرعي بعد الرفض، وإلغاء تلقائي بعد 10 دقايق. وكل صنف بقى بيعرض المخزون بتاعه.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Customer orders are now made from a confirmed price request, and the accountant or an Admin can cancel them.",
+    "ar": "طلبات العملاء بقت بتتعمل من طلب موافقة متأكد، والمحاسب أو المدير يقدر يلغيها.",
+    "route": "/sales/customer-orders"
+   },
+   {
+    "kind": "better",
+    "en": "Sales desk buy: after completing, the draft stays open with the new labels. A one-piece draft from our sales asks for the old code straight away.",
+    "ar": "مكتب المبيعات في الشراء: بعد الإتمام المسودة بتفضل مفتوحة بملصقات الباركود. ولو قطعة واحدة من مبيعاتنا بيطلب الكود القديم على طول.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "Returned pieces: Find now works with an empty box and lists every piece. The first tab is named Returns from our sales.",
+    "ar": "القطع المرتجعة: البحث بقى شغال والخانة فاضية وبيعرض كل القطع. وأول تبويب بقى اسمه المرتجعات من مبيعاتنا.",
+    "route": "/sales/returns"
+   },
+   {
+    "kind": "better",
+    "en": "A return now shows the customer: name, phone, national ID and the sales invoice number.",
+    "ar": "المرتجع بقى بيعرض بيانات العميل: الاسم والتليفون والرقم القومي ورقم فاتورة البيع.",
+    "route": "/sales/returns"
+   },
+   {
+    "kind": "better",
+    "en": "Customer orders: only the person who made an order can edit it, before it is marked. Saving a change sends it back to its approval request, pending again.",
+    "ar": "طلبات العملاء: اللي عمل الطلب بس يقدر يعدله قبل ما يتعلّم عليه. ولو حفظ تعديل بيرجع طلب الموافقة لقيد الانتظار.",
+    "route": "/sales/customer-orders"
+   },
+   {
+    "kind": "better",
+    "en": "The menu now names your job role (accountant, call center and the others) under your name.",
+    "ar": "القائمة بقت بتعرض وظيفتك (محاسب، كول سنتر، وغيرها) تحت اسمك.",
+    "route": "/account"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: a new sub-request can carry a note, and its box shows the sender's note and the answer separately.",
+    "ar": "لوحة الأسعار: الطلب الفرعي بقى ممكن تكتب معاه ملاحظة، وصندوقه بيعرض ملاحظة صاحب الطلب والرد كل واحد لوحده.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Notifications: scroll to the end of the list to see the older ones.",
+    "ar": "الإشعارات: انزل لآخر القايمة علشان تشوف الأقدم.",
+    "route": "/account"
+   },
+   {
+    "kind": "new",
+    "en": "On a sales invoice, Switch pieces swaps a sold piece for one of the same karat, weight and category from another brand. A different workmanship changes the price and the screen asks for the payment.",
+    "ar": "في فاتورة المبيعات بقى فيه «تبديل القطع»: بتبدل القطعة المتباعة بقطعة من نفس العيار والوزن والفئة من ماركة تانية. لو المصنعية مختلفة السعر بيتغير والشاشة بتطلب منك الدفع.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "Change branch moves a sales invoice to another branch: its pieces go back to stock, its payments are removed and Edit adds new pieces. Only for users given this permission.",
+    "ar": "«تغيير الفرع» بينقل فاتورة المبيعات لفرع تاني: القطع بترجع للمخزون والمدفوع بيتشال، وبتضيف قطع جديدة من «تعديل». للي معاه الصلاحية بس.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "The sales invoices list has a Branch changed filter, and each moved invoice shows where it came from.",
+    "ar": "قائمة فواتير المبيعات بقى فيها فلتر «تم تغيير الفرع»، وكل فاتورة اتنقلت بتوضح جت منين.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "better",
+    "en": "Anything that takes cash out of a branch safe is now refused when the safe does not hold enough.",
+    "ar": "أي عملية بتسحب كاش من خزنة الفرع بقت بتترفض لو الخزنة مفيهاش المبلغ.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "better",
+    "en": "On the sales desk, the Buy draft is now called Return.",
+    "ar": "في مكتب البيع، مسودة «شراء» بقى اسمها «مرتجع».",
+    "route": "/sales/desk"
    }
   ]
  },

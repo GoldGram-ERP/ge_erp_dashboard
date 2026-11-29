@@ -19,7 +19,7 @@ import { REQUEST_KINDS, REQUEST_NOTE_MAX, isRequestDecider, readRequestForm, req
 import { buildRequestsConfig } from "./price-requests";
 
 type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number };
-const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian" } as const)[requestStatusTone(status)];
+const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian", info: "lapis" } as const)[requestStatusTone(status)];
 
 /** «إرسال طلب»: the board's picked items and counts, the type, the branch (an Admin), a first note; sent to the accountant. */
 export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore, onSent }: {
