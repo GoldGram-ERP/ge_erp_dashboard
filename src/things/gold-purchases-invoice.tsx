@@ -72,6 +72,7 @@ export function InvoiceForm({ row, close, reload, tr }: CustomFormProps) {
     if (kind === "itemId" && (key === "inactive" || key === "incomplete")) return m(key === "inactive" ? "itemInactive" : "itemIncomplete", { item: label });
     return t("common", `fieldErrors.${key}`);
   };
+  const unerr = (k: string) => setErrs((e) => { if (!(k in e)) return e; const n = { ...e }; delete n[k]; return n; }); // a fixed field drops its own error at once
   const lineErr = (i: number, text?: string) => setErrs((e) => { const n = { ...e }; if (text) n[`lines.${i}.itemId`] = text; else delete n[`lines.${i}.itemId`]; return n; });
   // A chosen item fills the line weight; an inactive or incomplete one is not taken and says why.
   const pick = (l: Line, it: Row | undefined): Line => (it && !itemProblem(it) ? { ...l, itemId: it.id, itemWeight: it.weight } : { ...l, itemId: "", itemWeight: null });
@@ -148,15 +149,15 @@ export function InvoiceForm({ row, close, reload, tr }: CustomFormProps) {
           <div className="flex flex-wrap items-start gap-4 border-t border-line p-3">
             {picksBranch && <div className="w-56 max-w-full" data-k="branchId" data-err={errs.branchId ? "" : undefined}>
               <Field label={`${m("branch")} *`} htmlFor="inv-branch" error={errs.branchId}>
-                <Select id="inv-branch" options={branches.map(([value, label]) => ({ value, label }))} value={branchId} invalid={!!errs.branchId} placeholder={tr.L("اختار الفرع", "Choose the branch")} onChange={(v) => { touch(); setBranchId(v); }} />
+                <Select id="inv-branch" options={branches.map(([value, label]) => ({ value, label }))} value={branchId} invalid={!!errs.branchId} placeholder={tr.L("اختار الفرع", "Choose the branch")} onChange={(v) => { touch(); unerr("branchId"); setBranchId(v); }} />
               </Field></div>}
             <div className="w-44 max-w-full [&_input]:h-8 [&_input]:rounded-full [&_input]:bg-fill [&_input]:px-3.5" data-k="date" data-err={errs.date ? "" : undefined}>
               <Field label={`${m("date")} *`} htmlFor="inv-date-btn" error={errs.date}>
-                <DatePicker id="inv-date" name="inv-date" value={date} required onChange={(v) => { touch(); setDate(v); }} />
+                <DatePicker id="inv-date" name="inv-date" value={date} required onChange={(v) => { touch(); unerr("date"); setDate(v); }} />
               </Field></div>
             {isAdmin && <div className="w-64 max-w-full" data-k="merchantId" data-err={errs.merchantId ? "" : undefined}>
               <Field label={tr.L("التاجر", "Merchant")} optional htmlFor="inv-merchant" error={errs.merchantId} hint={tr.L("لو اخترت تاجر، وزن الفاتورة بينزل على رصيد الذهب بتاعه (عيار 21 مكافئ).", "With a merchant, the invoice weight goes on his gold balance (21K equivalent).")}>
-                <Select id="inv-merchant" options={[{ value: "", label: tr.L("بدون تاجر", "No merchant") }, ...merchants.map(([value, label]) => ({ value, label }))]} value={merchantId} placeholder={tr.L("بدون تاجر", "No merchant")} onChange={(v) => { touch(); setMerchantId(v); }} />
+                <Select id="inv-merchant" options={[{ value: "", label: tr.L("بدون تاجر", "No merchant") }, ...merchants.map(([value, label]) => ({ value, label }))]} value={merchantId} placeholder={tr.L("بدون تاجر", "No merchant")} onChange={(v) => { touch(); unerr("merchantId"); setMerchantId(v); }} />
               </Field></div>}
           </div>
         </Group>

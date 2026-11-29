@@ -25,7 +25,7 @@ export function AccountView() {
           <Row label={a("name")}>{me.name}</Row>
           <Row label={a("username")}><bdi dir="ltr">{me.username}</bdi></Row>
           <Row label={a("type")}><Chip tone={me.userType === "user" ? "neutral" : "gold"}>{t(`app.userType.${me.userType}`)}</Chip></Row>
-          {me.userType === "super_admin" ? null : <><Row label={a("branch")}>{branch.isPending ? <Skeleton lines={1} /> : branch.data ?? "—"}</Row><Row label={a("role")}>{me.businessRole ? ro(me.businessRole) : "—"}</Row></>}
+          {me.userType === "super_admin" ? null : <><Row label={a("branch")}>{branch.isLoading ? <Skeleton lines={1} /> : branch.data ?? "—"}</Row><Row label={a("role")}>{me.businessRole ? ro(me.businessRole) : "—"}</Row></>}
         </Group>
         {me.userType === "super_admin" ? null : (
           <Group title={a("access")}>
