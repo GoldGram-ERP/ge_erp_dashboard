@@ -46,16 +46,22 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   useNotificationStream(live, (n) => toast(notificationText(L, n), n.link ? { action: L("فتح", "Open"), run: () => router.push(n.link as string) } : {}));
   // Real user monitoring: id, login username, user code and role; never the full name, email or phone (src/lib/rum.ts).
   useEffect(() => identifyForRum(me), [me.id, me.username, me.userCode, me.userType]); // eslint-disable-line react-hooks/exhaustive-deps
-  // WCAG 2.4.2: each route gets a title from its page heading ("Users - GoldGram").
+  // WCAG 2.4.2: each route gets a title from its page heading ("Users - GoldGram"). Kept in sync whenever the heading or the
+  // title changes: a language switch re-applies the layout's metadata title ("GoldGram") after the page's heading has rendered.
+  // A page with no heading (the sales desk) takes its menu name.
+  const leafNow = allLeaves().find((l) => pathname === l.route || pathname.startsWith(l.route + "/"));
+  const navTitle = leafNow ? t(`nav.item.${leafNow.id}`) : undefined;
   useEffect(() => {
-    let n = 0;
-    const id = setInterval(() => { // the page heading renders after the lazy page loads: retry for ~4 s
-      const h = document.querySelector("#ws h1, h1")?.textContent?.trim();
-      if (h) document.title = `${h} - GoldGram`;
-      if (h || ++n > 12) clearInterval(id);
-    }, 300);
-    return () => clearInterval(id);
-  }, [pathname]);
+    const sync = () => {
+      const h = document.querySelector("#ws h1, h1")?.textContent?.trim() || navTitle;
+      if (h && document.title !== `${h} - GoldGram`) document.title = `${h} - GoldGram`;
+    };
+    let raf = 0;
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); });
+    mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+    sync();
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+  }, [navTitle]);
   const ui = useUi();
   const [drawer, setDrawer] = useState(false);
   const isNarrow = useSyncExternalStore(onNarrow, narrow, () => false);
