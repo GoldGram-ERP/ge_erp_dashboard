@@ -13,9 +13,10 @@ import { useMe } from "@/lib/session";
 import type { Tr } from "@/lib/t";
 import { Kv, Ltr, Section, ThingPage } from "@/components/engine";
 import { Status } from "@/components/ui";
+import { ItemQuantities, ItemQuantity } from "@/components/fields/ItemQuantity";
 import { RowActionButton } from "@/components/engine/RowActionButton";
 import CustomerOrderForm from "./customer-orders-form";
-import { ORDER_NOTE_MAX, linesSummary, seesEveryOrder, statusText, statusTone, type OrderStatus } from "./customer-orders-rules";
+import { ORDER_NOTE_MAX, namedLines, seesEveryOrder, statusText, statusTone, type OrderStatus } from "./customer-orders-rules";
 import { useAccess } from "./sales-access";
 
 const screenKeys = ["gold-sales/customer-orders"];
@@ -79,7 +80,7 @@ export const buildConfig = (tr: Tr, everyOrder: boolean): ThingConfig => {
         { key: "customerName", label: L("العميل", "Customer") },
         { key: "customerPhone", label: L("الهاتف", "Phone"), render: (r) => <Ltr>{r.customerPhone}</Ltr> },
         { key: "sellerName", label: L("المسجّل", "Recorded by") },
-        { key: "lines", label: L("الأصناف", "Items"), sortable: false, render: (r) => linesSummary(r.lines, undefinedLabel) },
+        { key: "lines", label: L("الأصناف", "Items"), sortable: false, render: (r) => <ItemQuantities lines={namedLines(r.lines, undefinedLabel)} /> },
         { key: "status", label: L("الحالة", "Status"), sortable: false, render: badge },
         { key: "notesCount", label: L("الملاحظات", "Notes"), type: "int" },
         { key: "priceRequestNumber", label: L("طلب الموافقة", "Approval request"), sortable: false, render: (r) => (r.priceRequestNumber ? <Ltr>{code6(r.priceRequestNumber)}</Ltr> : "—") },
@@ -95,7 +96,7 @@ export const buildConfig = (tr: Tr, everyOrder: boolean): ThingConfig => {
       endpoint: (r) => `/customer-orders/${r.id}`,
       render: (full) => {
         const notes: Row[] = Array.isArray(full.notes) ? full.notes : [];
-        const lines: Row[] = Array.isArray(full.lines) ? full.lines : [];
+        const lines = namedLines(Array.isArray(full.lines) ? full.lines : [], undefinedLabel);
         return (
           <>
             <Section title={L("التفاصيل", "Details")}>
@@ -110,7 +111,7 @@ export const buildConfig = (tr: Tr, everyOrder: boolean): ThingConfig => {
             </Section>
             <Section title={L("اللي ناوي يشتريه", "What they will buy")}>
               <ul className="co-items">
-                {lines.map((l, i) => <li key={i}><b>{l.itemId ? l.itemName : undefinedLabel}</b><span dir="ltr"> × {l.quantity}</span></li>)}
+                {lines.map((l, i) => <li key={i}><ItemQuantity name={l.name} quantity={l.quantity} /></li>)}
               </ul>
             </Section>
             <Section title={`${L("الملاحظات", "Notes")} (${notes.length})`}>

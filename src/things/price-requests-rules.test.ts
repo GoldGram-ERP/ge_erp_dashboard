@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_REQUEST_KINDS, OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, isRequestDecider, outcomeText, readOutcomeForm,
-  readRequestForm, readRequestLines, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress,
+  readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress,
 } from "./price-requests-rules";
 
 // Price requests (owner, 2026-11-25, backend #228): who decides and sees the tabs, the words of a status, and the send form.
@@ -95,9 +95,5 @@ describe("readRequestForm", () => {
     expect(Object.keys(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity: "1" }, { itemId: item, quantity: "1" }]).errors)).toEqual(["line1Item"]);
     for (const quantity of ["0", "", String(REQUEST_QUANTITY_MAX + 1), "x"]) expect(Object.keys(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity }]).errors), quantity).toEqual(["line0Quantity"]);
     expect(readRequestForm(L, "confirm_weight", []).errors.lines).toBeTruthy();
-  });
-  it("the items of a request in one line", () => {
-    expect(requestLinesSummary([{ itemName: "Bar", quantity: 2 }, { itemName: "Coin", quantity: 1 }], ", ")).toBe("Bar × 2, Coin × 1");
-    expect(requestLinesSummary(undefined)).toBe("");
   });
 });

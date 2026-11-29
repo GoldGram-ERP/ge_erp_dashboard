@@ -1,6 +1,6 @@
 "use client";
 // The "Requests" tab of the price board (owner, 2026-11-25, backend #228; the approval flow, owner 2026-11-29): the requests and their status. A plain user sees the
-// ones they sent; an Admin, the Super admin and the accountant see every request of every branch. The record shows each item with its stock, the new attempts after
+// ones they sent; an Admin, the Super admin and the accountant see every request of every branch. The record shows each item (with its stock, for them only), the new attempts after
 // a refusal and the notes, and the buttons the backend allows now (the can* flags). The list reloads by itself on every change (the live topic "price-requests").
 import { useMemo } from "react";
 import type { Column, FilterConfig, MakeConfig, RecordAction, Row, ThingConfig } from "@/lib/engine-types";
@@ -11,10 +11,11 @@ import { useMe } from "@/lib/session";
 import type { Tr } from "@/lib/t";
 import { Kv, Ltr, Section, ThingPage } from "@/components/engine";
 import { Status } from "@/components/ui";
+import { ItemQuantities, ItemQuantity } from "@/components/fields/ItemQuantity";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
 import {
-  ALL_REQUEST_KINDS, REQUEST_NOTE_MAX, REQUEST_STATUSES, cancelReasonText, isRequestDecider, outcomeText, requestKindText, requestLinesSummary, requestStatusText,
+  ALL_REQUEST_KINDS, REQUEST_NOTE_MAX, REQUEST_STATUSES, cancelReasonText, isRequestDecider, outcomeText, requestKindText, requestStatusText,
   requestStatusTone, subStatusOf,
 } from "./price-requests-rules";
 import { useAccess } from "./sales-access";
@@ -49,8 +50,9 @@ export const buildRequestsConfig = (tr: Tr, decider: boolean): ThingConfig => {
     <ul className="co-items prq-items">
       {lines.map((l, i) => (
         <li key={i}>
-          <span><b>{l.itemName}</b><span dir="ltr"> × {l.quantity}</span></span>
-          {l.stock === null || l.stock === undefined ? null : (
+          <ItemQuantity name={l.itemName} quantity={l.quantity} />
+          {/* the stock counts: the deciders only (the backend sends nobody else any) */}
+          {!decider || l.stock === null || l.stock === undefined ? null : (
             <span className="quiet-note">
               <span data-stock>{L("المخزون الفعلي", "In stock")}: <b dir="ltr">{l.stock}</b></span>
               {" · "}
@@ -91,7 +93,7 @@ export const buildRequestsConfig = (tr: Tr, decider: boolean): ThingConfig => {
         { key: "kind", label: L("النوع", "Type"), sortable: false, render: (r) => requestKindText(L, String(r.kind ?? "")) },
         ...branchColumn,
         { key: "requesterName", label: L("المرسل", "Sent by") },
-        { key: "lines", label: L("الأصناف", "Items"), sortable: false, render: (r) => requestLinesSummary(r.lines) },
+        { key: "lines", label: L("الأصناف", "Items"), sortable: false, render: (r) => <ItemQuantities lines={(r.lines ?? []).map((l: Row) => ({ name: l.itemName, quantity: l.quantity }))} /> },
         { key: "status", label: L("الحالة", "Status"), sortable: false, render: badge },
         { key: "notesCount", label: L("الملاحظات", "Notes"), type: "int" },
       ],

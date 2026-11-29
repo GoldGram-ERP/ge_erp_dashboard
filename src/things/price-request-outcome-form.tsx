@@ -8,9 +8,10 @@ import { backendFieldErrors } from "@/lib/fields";
 import { PHONE_LENGTH } from "@/lib/phone";
 import { toast } from "@/components/engine";
 import { Button, Textarea } from "@/components/ui";
+import { ItemQuantities } from "@/components/fields/ItemQuantity";
 import { revealFirstError } from "@/lib/submit-guard";
 import { Choice, ErrBox, TextBox, code6, customerNameOf } from "./sales-form-parts";
-import { OUTCOMES, REQUEST_NOTE_MAX, outcomeText, readOutcomeForm, requestLinesSummary, type OutcomeForm } from "./price-requests-rules";
+import { OUTCOMES, REQUEST_NOTE_MAX, outcomeText, readOutcomeForm, type OutcomeForm } from "./price-requests-rules";
 
 export default function PriceRequestOutcomeForm({ row, close, reload, tr }: CustomFormProps) {
   const { t, L } = tr;
@@ -56,7 +57,7 @@ export default function PriceRequestOutcomeForm({ row, close, reload, tr }: Cust
     <form id="prout" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); void submit(); }}>
       <div id="banners">{general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}</div>
       <div className="card"><h3>{L(`نتيجة الطلب ${code6(row?.requestNumber)}`, `Outcome of request ${code6(row?.requestNumber)}`)}</h3>
-        <div className="help">{requestLinesSummary(row?.lines)}</div>
+        <div className="help"><ItemQuantities lines={((row?.lines ?? []) as Row[]).map((l) => ({ name: l.itemName, quantity: l.quantity }))} /></div>
         <div className="formgrid">
           <div className="field" data-k="outcome" data-err={errs.outcome ? "" : undefined}><label htmlFor="prout-outcome">{L("نتيجة الطلب", "What it becomes")} *</label>
             <Choice tr={tr} id="prout-outcome" searchable={false} options={OUTCOMES.map((o) => [o, outcomeText(L, o)])} value={form.outcome} invalid={Boolean(errs.outcome)} onChange={(v) => set("outcome", v)} />{err("outcome")}</div>

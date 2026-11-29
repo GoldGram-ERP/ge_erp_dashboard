@@ -60,9 +60,9 @@ export function readOrderForm(tr: Tr, form: { customerName: string; customerPhon
   return { errors, payload: { customerName: name, customerPhone: phone, lines: form.lines.map((l) => ({ itemId: l.itemId === "" ? null : l.itemId, quantity: quantityOf(l.quantity) as number })) } };
 }
 
-/** The items of an order in one line for the list: "name × 2، undefined × 1". An item with no id is the undefined one. */
-export const linesSummary = (lines: readonly { itemId: string | null; itemName: string; quantity: number }[] | undefined, undefinedLabel: string, sep = "، "): string =>
-  (lines ?? []).map((l) => `${l.itemId ? l.itemName : undefinedLabel} × ${l.quantity}`).join(sep);
+/** The items of an order, each with the name to show and its count. An item with no id is the undefined one. */
+export const namedLines = (lines: readonly { itemId: string | null; itemName: string; quantity: number }[] | undefined, undefinedLabel: string): { name: string; quantity: number }[] =>
+  (lines ?? []).map((l) => ({ name: l.itemId ? l.itemName : undefinedLabel, quantity: l.quantity }));
 
 /** The orders of the list by tab: all, the customers who came, and the ones who did not (still waiting included). The query the list sends. */
 export const attendanceQuery = (tab: "all" | "present" | "absent" | "cancelled"): Record<string, string> => (tab === "all" ? {} : { attendance: tab });

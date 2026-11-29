@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORDER_QUANTITY_MAX, attendanceQuery, blankOrderLine, linesSummary, readOrderForm, seesEveryOrder, statusText, statusTargets, statusTone } from "./customer-orders-rules";
+import { ORDER_QUANTITY_MAX, attendanceQuery, blankOrderLine, namedLines, readOrderForm, seesEveryOrder, statusText, statusTargets, statusTone } from "./customer-orders-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
 const tr: any = { L: (_ar: string, en: string) => en, t: (_ns: string, key: string) => key };
@@ -76,10 +76,10 @@ describe("readOrderForm", () => {
 });
 
 describe("the list", () => {
-  it("shows the items of an order in one line, the undefined item by its label", () => {
+  it("names each item of an order with its count, the undefined item by its label", () => {
     const lines = [{ itemId: item, itemName: "Gold bar", quantity: 2 }, { itemId: null, itemName: "", quantity: 1 }];
-    expect(linesSummary(lines, "Undefined", ", ")).toBe("Gold bar × 2, Undefined × 1");
-    expect(linesSummary(undefined, "Undefined")).toBe("");
+    expect(namedLines(lines, "Undefined")).toEqual([{ name: "Gold bar", quantity: 2 }, { name: "Undefined", quantity: 1 }]);
+    expect(namedLines(undefined, "Undefined")).toEqual([]);
   });
   it("the tabs send nothing for all, and present or absent otherwise", () => {
     expect(attendanceQuery("all")).toEqual({});
