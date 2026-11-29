@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { REQUEST_KINDS, REQUEST_QUANTITY_MAX, blankRequestLine, boardTabs, isRequestDecider, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone, tabFromAddress } from "./price-requests-rules";
+import {
+  ALL_REQUEST_KINDS, OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, isRequestDecider, outcomeText, readOutcomeForm,
+  readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress,
+} from "./price-requests-rules";
 
 // Price requests (owner, 2026-11-25, backend #228): who decides and sees the tabs, the words of a status, and the send form.
 const L = (_ar: string, en: string) => en;
@@ -29,40 +32,68 @@ describe("who decides and who gets the tabs", () => {
 });
 
 describe("the status", () => {
-  it("in words and a tone", () => {
-    expect(requestStatusText(L, "pending")).toBe("Pending");
-    expect(requestStatusText(L, "accepted")).toBe("Accepted");
-    expect(requestStatusText(L, "rejected")).toBe("Rejected");
-    expect([requestStatusTone("pending"), requestStatusTone("accepted"), requestStatusTone("rejected")]).toEqual(["warn", "good", "off"]);
+  it("in words and a tone, in the order of the tabs", () => {
+    expect(REQUEST_STATUSES).toEqual(["pending", "preliminary", "accepted", "rejected", "cancelled"]);
+    expect(REQUEST_STATUSES.map((s) => requestStatusText(L, s))).toEqual(["Pending", "Preliminary confirmation", "Accepted", "Rejected", "Cancelled"]);
+    expect(REQUEST_STATUSES.map(requestStatusTone)).toEqual(["warn", "info", "good", "off", "off"]);
+  });
+  it("a waiting attempt of a cancelled request is cancelled with it", () => {
+    expect(subStatusOf("pending", "cancelled")).toBe("cancelled");
+    expect(subStatusOf("pending", "rejected")).toBe("pending");
+    expect(subStatusOf("rejected", "cancelled")).toBe("rejected");
+  });
+  it("why a request was cancelled", () => {
+    expect(cancelReasonText(L, "requester")).toBe("Cancelled by the sender");
+    expect(cancelReasonText(L, "expired")).toContain("10 minutes");
+    expect(cancelReasonText(L, "order_cancelled")).toBe("The customer order was cancelled");
   });
 });
 
 describe("the request type", () => {
-  it("has the four types, in words, and an old request reads as a sale", () => {
-    expect(REQUEST_KINDS).toEqual(["sale", "reservation", "handover", "delivery"]);
-    expect(REQUEST_KINDS.map((k) => requestKindText(L, k))).toEqual(["Sale", "Reservation", "Handover", "Delivery"]);
+  it("a new request confirms a weight or a reservation; the earlier types are still worded", () => {
+    expect(REQUEST_KINDS).toEqual(["confirm_weight", "confirm_reservation"]);
+    expect(ALL_REQUEST_KINDS.map((k) => requestKindText(L, k))).toEqual(["Confirm weight", "Confirm reservation", "Sale", "Reservation", "Handover", "Delivery"]);
     expect(requestKindText(L, "")).toBe("Sale");
   });
-  it("the form needs one, and sends it", () => {
+  it("the form needs one of the new types, and sends it", () => {
     const lines = [{ itemId: item, quantity: "1" }];
-    expect(Object.keys(readRequestForm(L, "", lines).errors)).toEqual(["kind"]);
-    expect(Object.keys(readRequestForm(L, "refund", lines).errors)).toEqual(["kind"]);
-    expect(readRequestForm(L, "delivery", lines).payload).toEqual({ kind: "delivery", lines: [{ itemId: item, quantity: 1 }] });
+    for (const kind of ["", "refund", "sale"]) expect(Object.keys(readRequestForm(L, kind, lines).errors), kind).toEqual(["kind"]);
+    expect(readRequestForm(L, "confirm_weight", lines).payload).toEqual({ kind: "confirm_weight", lines: [{ itemId: item, quantity: 1 }] });
+  });
+});
+
+describe("the outcome", () => {
+  const tr: any = { L, t: (_ns: string, key: string) => key };
+  const blank = { outcome: "", customerName: "", customerPhone: "", note: "" };
+  it("five choices", () => {
+    expect(OUTCOMES.map((o) => outcomeText(L, o))).toEqual(["Sale", "Reservation", "Handover", "Delivery", "Customer order"]);
+    expect(Object.keys(readOutcomeForm(tr, blank).errors)).toEqual(["outcome"]);
+  });
+  it("the first four send only the choice, whatever was typed", () => {
+    expect(readOutcomeForm(tr, { ...blank, outcome: "sale", customerName: "x" }).payload).toEqual({ outcome: "sale" });
+  });
+  it("a customer order needs the name and the phone, and may carry a note", () => {
+    expect(Object.keys(readOutcomeForm(tr, { ...blank, outcome: "customer_order" }).errors).sort()).toEqual(["customerName", "customerPhone"]);
+    expect(readOutcomeForm(tr, { outcome: "customer_order", customerName: " Mona ", customerPhone: "٠١٠١٢٣٤٥٦٧٨", note: " at five " }).payload)
+      .toEqual({ outcome: "customer_order", customerName: "Mona", customerPhone: "01012345678", note: "at five" });
+  });
+});
+
+describe("the lines of a new attempt", () => {
+  it("items and counts", () => {
+    expect(readRequestLines(L, [{ itemId: item, quantity: "3" }]).lines).toEqual([{ itemId: item, quantity: 3 }]);
+    expect(Object.keys(readRequestLines(L, [blankRequestLine()]).errors)).toEqual(["line0Item"]);
   });
 });
 
 describe("readRequestForm", () => {
   it("items and counts make the payload, with Latin digits", () => {
-    expect(readRequestForm(L, "sale", [{ itemId: item, quantity: "٢" }, { itemId: item2, quantity: "1" }])).toEqual({ errors: {}, payload: { kind: "sale", lines: [{ itemId: item, quantity: 2 }, { itemId: item2, quantity: 1 }] } });
+    expect(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity: "٢" }, { itemId: item2, quantity: "1" }])).toEqual({ errors: {}, payload: { kind: "confirm_weight", lines: [{ itemId: item, quantity: 2 }, { itemId: item2, quantity: 1 }] } });
   });
   it("every line needs an item, an item once, a count 1 to 100", () => {
-    expect(Object.keys(readRequestForm(L, "sale", [blankRequestLine()]).errors)).toEqual(["line0Item"]);
-    expect(Object.keys(readRequestForm(L, "sale", [{ itemId: item, quantity: "1" }, { itemId: item, quantity: "1" }]).errors)).toEqual(["line1Item"]);
-    for (const quantity of ["0", "", String(REQUEST_QUANTITY_MAX + 1), "x"]) expect(Object.keys(readRequestForm(L, "sale", [{ itemId: item, quantity }]).errors), quantity).toEqual(["line0Quantity"]);
-    expect(readRequestForm(L, "sale", []).errors.lines).toBeTruthy();
-  });
-  it("the items of a request in one line", () => {
-    expect(requestLinesSummary([{ itemName: "Bar", quantity: 2 }, { itemName: "Coin", quantity: 1 }], ", ")).toBe("Bar × 2, Coin × 1");
-    expect(requestLinesSummary(undefined)).toBe("");
+    expect(Object.keys(readRequestForm(L, "confirm_weight", [blankRequestLine()]).errors)).toEqual(["line0Item"]);
+    expect(Object.keys(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity: "1" }, { itemId: item, quantity: "1" }]).errors)).toEqual(["line1Item"]);
+    for (const quantity of ["0", "", String(REQUEST_QUANTITY_MAX + 1), "x"]) expect(Object.keys(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity }]).errors), quantity).toEqual(["line0Quantity"]);
+    expect(readRequestForm(L, "confirm_weight", []).errors.lines).toBeTruthy();
   });
 });

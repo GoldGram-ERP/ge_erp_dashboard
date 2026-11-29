@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORDER_QUANTITY_MAX, attendanceQuery, blankOrderLine, linesSummary, readOrderForm, seesEveryOrder, statusText, statusTargets, statusTone } from "./customer-orders-rules";
+import { ORDER_QUANTITY_MAX, attendanceQuery, blankOrderLine, namedLines, readOrderForm, seesEveryOrder, statusText, statusTargets, statusTone } from "./customer-orders-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
 const tr: any = { L: (_ar: string, en: string) => en, t: (_ns: string, key: string) => key };
@@ -28,6 +28,8 @@ describe("the status of an order", () => {
     expect(statusText(L, "not_present")).toBe("Did not come");
     expect(statusTone("pending")).toBe("warn");
     expect(statusTone("present")).toBe("good");
+    expect(statusText(L, "cancelled")).toBe("Cancelled");
+    expect(statusTone("cancelled")).toBe("off");
     expect(statusTone("not_present")).toBe("off");
   });
   it("offers every other status as a button, so a mistake can be undone", () => {
@@ -74,14 +76,21 @@ describe("readOrderForm", () => {
 });
 
 describe("the list", () => {
-  it("shows the items of an order in one line, the undefined item by its label", () => {
+  it("names each item of an order with its count, the undefined item by its label", () => {
     const lines = [{ itemId: item, itemName: "Gold bar", quantity: 2 }, { itemId: null, itemName: "", quantity: 1 }];
-    expect(linesSummary(lines, "Undefined", ", ")).toBe("Gold bar × 2, Undefined × 1");
-    expect(linesSummary(undefined, "Undefined")).toBe("");
+    expect(namedLines(lines, "Undefined")).toEqual([{ name: "Gold bar", quantity: 2 }, { name: "Undefined", quantity: 1 }]);
+    expect(namedLines(undefined, "Undefined")).toEqual([]);
+  });
+  it("an order made from a price request needs every item", () => {
+    const form = { ...ok, lines: [{ itemId: "", quantity: "1" }] };
+    expect(readOrderForm(tr, form).payload).toBeTruthy();
+    expect(Object.keys(readOrderForm(tr, form, { itemsRequired: true }).errors)).toEqual(["line0Item"]);
+    expect(readOrderForm(tr, ok, { itemsRequired: true }).payload).toBeTruthy();
   });
   it("the tabs send nothing for all, and present or absent otherwise", () => {
     expect(attendanceQuery("all")).toEqual({});
     expect(attendanceQuery("present")).toEqual({ attendance: "present" });
     expect(attendanceQuery("absent")).toEqual({ attendance: "absent" });
+    expect(attendanceQuery("cancelled")).toEqual({ attendance: "cancelled" });
   });
 });

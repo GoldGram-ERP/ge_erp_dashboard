@@ -7,7 +7,7 @@ export function recordActions(rec: RecordConfig, full: Row, mayDelete: boolean) 
   if (gone) return { gone, edit: false, acts: [] as NonNullable<RecordConfig["actions"]>, remove: null };
   return {
     gone,
-    edit: Boolean(rec.edit),
+    edit: Boolean(rec.edit) && (!rec.editWhen || rec.editWhen(full)),
     acts: (rec.actions ?? []).filter((a) => (!a.when || a.when(full)) && (!a.deletes || mayDelete)),
     remove: mayDelete && rec.remove && (!rec.remove.when || rec.remove.when(full)) ? rec.remove : null,
   };

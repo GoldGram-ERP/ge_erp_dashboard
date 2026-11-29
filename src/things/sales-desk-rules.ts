@@ -174,3 +174,6 @@ export function paymentMethodsOf(d: DraftMoney): DeskPayMethod[] {
     ...((d.bankPayments ?? []).length > 0 ? (["bank_transfer"] as const) : []),
   ];
 }
+
+/** A completed Buy that made new pieces: they have codes and labels to look at and print (owner, 2026-11-29). */
+export const madeLabels = (draft: { boughtPieces?: unknown } | null | undefined): boolean => Array.isArray(draft?.boughtPieces) && draft.boughtPieces.length > 0;

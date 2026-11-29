@@ -795,6 +795,10 @@
   }
  },
  "errors": {
+  "requestDecided": "Not done: the request has changed. Open it again.",
+  "priceRequestNotFound": "This request does not exist.",
+  "orderCancelled": "Not done: this customer order is cancelled.",
+  "orderHasNoRequest": "This order was not made from an approval request, so it cannot be cancelled here.",
   "saveFailed": "Could not save. Try again.",
   "deleteFailed": "Could not delete. Try again.",
   "unlockFailed": "Could not unlock. Try again.",
@@ -962,7 +966,8 @@
   "deliveryChargeNotFound": "This delivery charge does not exist.",
   "governorateAlreadyPriced": "This governorate already has a delivery price. Edit it instead of adding it again.",
   "returnedPieceMismatch": "Not saved: the piece is not of the item and karat of its draft line.",
-  "returnedPieceOtherBranch": "Not saved: the piece was sold by another branch."
+  "returnedPieceOtherBranch": "Not saved: the piece was sold by another branch.",
+  "orderHandled": "Not done: the order was marked came or did not come, so it cannot be edited."
  },
  "expenses": {
   "expenseTypes": {
@@ -1493,8 +1498,8 @@
    "branchInvalid": "Your account has no live branch, so the piece cannot enter stock. Ask an Admin to set your branch.",
    "labelTitle": "Returned piece label",
    "listTitle": "Find a returned piece",
-   "find": "Code or customer phone",
-   "findHelp": "A customer phone shows their latest 20 pieces.",
+   "find": "Code or customer phone (optional)",
+   "findHelp": "Leave it empty to list every piece. A customer phone shows their latest 20 pieces.",
    "findInvalid": "Type the piece code or the customer phone in digits.",
    "findRun": "Find",
    "code": "Code",
@@ -1832,7 +1837,7 @@
   "returns": {
    "new": "New return",
    "title": "Returns",
-   "listTitle": "Returns",
+   "listTitle": "Returns from our sales",
    "add": "New return",
    "backToList": "Return list",
    "details": "Details",
@@ -2389,7 +2394,8 @@
     "completedReturn": "Sales return {code} was made and its pieces are back in stock",
     "returnDeleted": "The sales return made from this draft was deleted.",
     "returnedPieces": "Pieces back from our sales",
-    "openReturn": "Open the return"
+    "openReturn": "Open the return",
+    "oursHelp": "Enter the piece's old code: it comes back into stock under it, as a sales return at the draft's price."
    }
   }
  },

@@ -940,6 +940,7 @@ html:not([data-ready]) #nav,html:not([data-ready]) .side-foot,html:not([data-rea
 .notif-list li[data-unread] .notif-item{background:color-mix(in srgb,var(--gold) 8%,var(--surface))}
 .notif-list li[data-unread] .notif-text{font-weight:600}
 .notif-item small{font-size:.75rem;color:var(--mute)}
+.notif-more{display:flex;justify-content:center;padding:.4rem .75rem .75rem;font-size:.8rem;color:var(--mute)}
 
 /* the engine table card is a block that scrolls: Tailwind has a .table utility (display:table) that made it as wide as its table, so on a phone the whole page scrolled sideways (worst in Arabic) */
 div.table{display:block}
@@ -1357,6 +1358,13 @@ button.grp-title:focus-visible{outline:.125rem solid color-mix(in srgb,var(--gol
 .co-note-head small{color:var(--mute);font-variant-numeric:tabular-nums}
 .co-notes p{margin:.25rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .co-by{margin-inline-start:.4rem;color:var(--mute)}
+/* A note by whose side wrote it: the sender's on the start side, the answer on the end side (red when refused). */
+.prq-note{margin-block-start:.4rem;padding:.45rem .65rem;border:thin solid var(--line-soft);border-inline-start:.25rem solid var(--gold);border-radius:.65rem}
+.prq-note[data-from="owner"]{background:var(--gold-wash);margin-inline-end:1.5rem}
+.prq-note[data-from="staff"]{background:var(--surface);margin-inline-start:1.5rem;border-inline-start-color:var(--good)}
+.prq-note[data-from="staff"][data-tone="bad"]{background:var(--bad-wash);border-inline-start-color:var(--bad)}
+/* A price request's items: the name and count, then the stock and what is accepted but not sold. */
+.prq-items li{flex-wrap:wrap}
 .co-line{align-items:end}
 .co-rm{align-self:end}
 /* The add-an-item button sits clear of the last line above it and of the next field below it. */

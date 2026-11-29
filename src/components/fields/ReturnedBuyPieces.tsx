@@ -1,5 +1,6 @@
 "use client";
-// The pieces of a Buy draft one by one (owner, 2026-11-26): each is new, or one we sold before, whose old code is typed or scanned as on the Returns page.
+// The pieces of a Buy draft one by one (owner, 2026-11-26): each is new, or one we sold before, whose old code is typed or scanned as on the Returns page. A draft
+// of one piece has no New / From our sales switch (owner, 2026-11-29): it is ours, or the person goes back to "all pieces new".
 // An old piece comes back into stock under that code; the codes are checked here (GET /piece-look-up) and again by the backend.
 import { useState } from "react";
 import { Icon, Ltr } from "@/components/engine";
@@ -32,8 +33,8 @@ export function ReturnedBuyPieces({ tr, rows, picks, disabled, onChange, onCheck
           return (
             <li key={row.key} data-buy-piece={row.key}>
               <div className="kv"><span>{label} · <Ltr>{row.karat}</Ltr></span>
-                <Seg label={label} value={pick.ours ? "ours" : "new"} onChange={(v) => { if (!disabled && !pick.checking) onChange(row.key, { ...NEW_PICK, ours: v === "ours" }); }}
-                  items={[{ id: "new", label: d("new"), attrs: { "data-new": row.key } }, { id: "ours", label: d("ours"), attrs: { "data-ours": row.key } }]} /></div>
+                {rows.length > 1 && <Seg label={label} value={pick.ours ? "ours" : "new"} onChange={(v) => { if (!disabled && !pick.checking) onChange(row.key, { ...NEW_PICK, ours: v === "ours" }); }}
+                  items={[{ id: "new", label: d("new"), attrs: { "data-new": row.key } }, { id: "ours", label: d("ours"), attrs: { "data-ours": row.key } }]} />}</div>
               {pick.ours && <div className="field tk-code" data-k={`returned-${row.key}`}>
                 <div className="tk-codeRow">
                   <div className="field"><Input kind="code" id={`sd-old-${row.key}`} dir="ltr" maxLength={20} autoComplete="off" aria-label={d("oldCode")} placeholder={d("oldCode")} value={pick.text} disabled={disabled || pick.checking}
