@@ -428,10 +428,16 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     const money = paidInto();
     const p = paymentErrors(cash, money);
     if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
+    // Price protection: once the accountant recorded what actually arrived in cash, the invoice is paid with exactly that (the backend
+    // settles against it: inside the tolerance the shop absorbs the difference); the planned cash was only the plan.
+    const rec = pp.data?.settlement ? pp.data.received ?? [] : [];
+    const cashOnly = rec.length > 0 && rec.every((r) => r.method === "cash");
+    const pay = cashOnly ? { cash: rec.reduce((a, r) => a + Number(r.amountPiastres), 0), bankPayments: [] }
+      : { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
     setCompleting(true); setCompleteMsg(""); setMismatch([]); setCodeErr({}); setPayRefusal(null);
     try {
       const done = await api(`/sales-drafts/${draft.id}/complete`, { method: "POST", saveKey: completeKey.current,
-        body: { lines: scanned.map((s) => ({ pieceCode: s.code })), ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) } });
+        body: { lines: scanned.map((s) => ({ pieceCode: s.code })), ...pay } });
       completeKey.current = newSaveKey();
       fill(done); setScanned([]); setPayTo({}); void pp.refetch();
       toast(d("completed", { number: done.salesInvoiceNumber }));
