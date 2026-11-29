@@ -30,12 +30,18 @@ export default {
   // Area map: [source path regex, test-file regex]. Every matching rule adds its files. Paths are relative to the app
   // folder with forward slashes. An edited test file always runs itself.
   areas: [
-    [/^src\/app\/\[locale\]\/\(app\)\/sales\//, 'sales'],
-    [/^src\/app\/\[locale\]\/\(app\)\/purchas/, 'purchase'],
-    [/^src\/app\/\[locale\]\/\(app\)\/stocktake/, 'stocktake'],
+    // screens live in src/things (one file family per screen); routes are generic ([...path]) since the redesign
+    [/^src\/things\/(desk-|board-|sales-desk)/, 'sales-desk'],
+    [/^src\/things\/(sales-|payment-block|customer-)/, 'sales-'],
+    [/^src\/things\/(gold-purchases|purchases-)/, 'purchase-'],
+    [/^src\/things\/stocktake-/, 'stocktake'],
+    [/^src\/things\/(gold-|price-)/, 'gold-'],
+    [/^src\/things\/(users?-|admin-)/, 'users-|roles-'],
+    [/^src\/things\/(bank|treasur|cash-|money-)/, 'banks|payments|money'],
+    [/^src\/things\/item/, 'item'],
   ],
   // Shared code: a change here can reach every test, so the run must be the whole suite (a Delivery).
-  everything: /^src\/(lib|api|components|i18n)\/|^messages\/|^package(-lock)?\.json|^next\.config|^tsconfig|^e2e-tests\/(lib|tests\/_helpers|e2e\.config|package)/,
+  everything: /^src\/(lib|api|components|i18n|nav|app)\/|^messages\/|^package(-lock)?\.json|^next\.config|^tsconfig|^e2e-tests\/(lib|tests\/_helpers|e2e\.config|package)/,
   // Changes that cannot affect an e2e test.
   ignore: /\.md$|\.test\.tsx?$|^e2e\/|^\.tmp\//,
 
