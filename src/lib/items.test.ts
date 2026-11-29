@@ -65,7 +65,6 @@ describe("the brand filter", () => {
 
 describe("the desk picker on a buy, the few left, and the hand switch (owner, 2026-11-22)", () => {
   const stock = stockMapOf({ items: [{ itemId: "i1", count: 2 }, { itemId: "i2", count: 3 }, { itemId: "i3", count: 4 }] });
-  const left = (n: number) => `${n} left`;
 
   it("a sale blocks an item without stock; a buy picks it and shows no colour", () => {
     expect(itemOption(chain, { stock: stockMapOf({ items: [{ itemId: "i1", count: 1 }] }), mode: "sell" })[2]).toBe(true);
@@ -74,12 +73,16 @@ describe("the desk picker on a buy, the few left, and the hand switch (owner, 20
     expect(buy[3]?.tone).toBeUndefined();
   });
 
-  it("names the pieces left only when they are 1 to 3", () => {
-    expect(itemOption(ring, { stock, left })[3]?.sub).toContain("2 left");
-    expect(itemOption(chain, { stock, left })[3]?.sub).toContain("3 left");
-    expect(itemOption(old, { stock, left })[3]?.sub).not.toContain("left"); // 4 pieces: no number
-    expect(itemOption({ ...ring, id: "none" }, { stock, left })[3]?.sub).not.toContain("left"); // none: red, no number
-    expect(itemOption(ring)[3]?.sub).not.toContain("left"); // no stock map: nothing
+  // Display changed by the owner on 2026-11-29 (no tinted rows): the stock is a count at the row's end, amber when 1 to 3.
+  it("shows the stock as a count, amber only when 1 to 3 are left, and «none» when it cannot be sold", () => {
+    const o = { stock, count: (n: number) => `${n} in stock`, none: "None" };
+    expect(itemOption(ring, o)[3]).toMatchObject({ badge: "2 in stock", badgeTone: "warn" });
+    expect(itemOption(chain, o)[3]).toMatchObject({ badge: "3 in stock", badgeTone: "warn" });
+    expect(itemOption(old, o)[3]?.badge).toBe("4 in stock");
+    expect(itemOption(old, o)[3]?.badgeTone).toBeUndefined();
+    expect(itemOption({ ...ring, id: "none" }, o)[3]).toMatchObject({ badge: "None", badgeTone: "mute" });
+    expect(itemOption(ring)[3]?.badge).toBeUndefined(); // no stock map: nothing
+    expect(itemOption(ring, { ...o, mode: "buy" })[3]?.badge).toBeUndefined(); // a buy shows no stock
   });
 
   it("an item with pieces but switched off by hand is red and cannot be picked on a sale, yet can on a buy", () => {
@@ -87,7 +90,7 @@ describe("the desk picker on a buy, the few left, and the hand switch (owner, 20
     expect(itemOption(off, { stock, mode: "sell" })[2]).toBe(true);
     expect(itemOption(off, { stock, mode: "sell" })[3]?.tone).toBe("bad");
     expect(itemOption(off, { stock, mode: "buy" })[2]).toBe(false);
-    expect(itemOption(off, { stock, left })[3]?.sub).not.toContain("left");
+    expect(itemOption(off, { stock, none: "None" })[3]?.badge).toBe("None");
     expect(itemOption({ ...ring, stockAvailable: true }, { stock })[3]?.tone).toBe("good");
   });
 });

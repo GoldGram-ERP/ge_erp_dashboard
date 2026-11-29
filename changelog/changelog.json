@@ -1,6 +1,7 @@
 [
  {
-  "version": "next",
+  "version": "2.0.0",
+  "date": "2026-11-29",
   "changes": [
    {
     "kind": "better",
@@ -319,6 +320,29 @@
     "en": "On the sales desk, the Buy draft is now called Return.",
     "ar": "في مكتب البيع، مسودة «شراء» بقى اسمها «مرتجع».",
     "route": "/sales/desk"
+   },
+   {
+    "kind": "fixed",
+    "en": "Forms in side sheets: buttons and fields no longer touch the edge of their box.",
+    "ar": "النماذج اللي في الشاشات الجانبية: الزراير والخانات مبقتش لازقة في حافة الصندوق."
+   },
+   {
+    "kind": "fixed",
+    "en": "Amounts no longer break across two lines: the totals boxes make room for the whole number.",
+    "ar": "المبالغ مبقتش بتتقسم على سطرين: خانات الإجمالي بتوسع للرقم كله.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "better",
+    "en": "Item picker: the stock is a small count at the end of each row; an item with no stock is dimmed and says «None».",
+    "ar": "اختيار الصنف: الرصيد بقى رقم صغير في آخر السطر، والصنف اللي مفيهوش رصيد بيبان باهت ومكتوب جنبه «مفيش».",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "fixed",
+    "en": "Pieces and balances: a piece bought from a customer shows that purchase's number and date.",
+    "ar": "القطع والأرصدة: القطعة اللي اشتريناها من عميل بيظهر رقم الشراء وتاريخه.",
+    "route": "/sales/pieces"
    }
   ]
  },

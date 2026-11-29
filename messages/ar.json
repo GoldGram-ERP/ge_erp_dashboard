@@ -2105,6 +2105,7 @@
    "fromWeight": "من وزن",
    "toWeight": "إلى وزن",
    "weightInvalid": "اكتب الوزن بالجرام، حتى ثلاثة أرقام عشرية، مثل 2.500.",
+   "fromCustomer": "من عميل",
    "toWeightBelowFrom": "لا يمكن أن يكون «إلى وزن» أقل من «من وزن».",
    "columns": {
     "branch": "الفرع",

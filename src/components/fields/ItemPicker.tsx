@@ -2,8 +2,8 @@
 // The one dropdown every item is picked with (issue #34). It is the Select (popover, keyboard, search) with the item's rows:
 // the name and karat, and under them the code, the group and the brand; the search always on, finding the code, name, nickname,
 // group and brand; and a brand filter on top when the items carry two brands or more.
-// Stock colours exist only where the caller passes a stock map (the Sales desk): an item with pieces in the branch is green, one without
-// is red and cannot be picked. Every other page passes none, so every item can be picked and none is coloured.
+// Stock shows only where the caller passes a stock map (the Sales desk): a quiet count at the row's end (amber when 1 to 3 are left);
+// an item without pieces in the branch is dimmed, says «مفيش» and cannot be picked. Every other page passes none, so every item can be picked and none is coloured.
 import { useMemo, useState } from "react";
 import type { Option, Row } from "@/lib/engine-types";
 import { brandsOf, inBrand, itemOption, type StockMap } from "@/lib/items";
@@ -29,7 +29,7 @@ export function ItemPicker({ items, stock, mode, label, extra, ...select }: Prop
   const { L } = useT();
   const [brand, setBrand] = useState("");
   const base = useMemo(
-    () => items.map((it) => itemOption(it, { stock, label, mode, left: (n) => L(`متبقي ${n}`, `${n} left`) })),
+    () => items.map((it) => itemOption(it, { stock, label, mode, count: (n) => L(`${n} قطعة`, `${n} in stock`), none: L("مفيش", "None") })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- L only changes with the language, which remounts the page
     [items, stock, label, mode],
   );

@@ -18,7 +18,7 @@ type Props = {
   /** Above the list, under the search (the item picker's brand filter). */
   header?: React.ReactNode;
 };
-type Item = { value: string; label: string; disabled: boolean; tone?: string; sub?: string };
+type Item = { value: string; label: string; disabled: boolean; tone?: string; sub?: string; badge?: string; badgeTone?: string };
 
 /** A trigger button whose caller wrote a plain <label for=id> (not our Field) still gets its name: point aria-labelledby at that label. */
 export function useLabelFallback(btn: React.RefObject<HTMLButtonElement | null>, id: string, labelledBy?: string, also?: string) {
@@ -34,7 +34,7 @@ export function useLabelFallback(btn: React.RefObject<HTMLButtonElement | null>,
 
 const Tick = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 const Chev = () => <svg className="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
-const Row = ({ it }: { it: Item }) => <><span className={it.sub ? "lbl two" : "lbl"} title={it.label}>{it.label}{it.sub && <small className="sub">{it.sub}</small>}</span><span className="tick"><Tick /></span></>;
+const Row = ({ it }: { it: Item }) => <><span className={it.sub ? "lbl two" : "lbl"} title={it.label}>{it.label}{it.sub && <small className="sub">{it.sub}</small>}</span>{it.badge && <small className="sel-badge" data-tone={it.badgeTone}>{it.badge}</small>}<span className="tick"><Tick /></span></>;
 
 export function Select({ id, name, value, onChange, onBlur, options, placeholder, disabled, searchable, className = "", labelledBy, describedBy, invalid, addNew, header }: Props) {
   const { L } = useT();
@@ -44,7 +44,7 @@ export function Select({ id, name, value, onChange, onBlur, options, placeholder
   const [q, setQ] = useState("");
   useLabelFallback(btn, id, labelledBy);
   const real = useMemo(() => options.filter((o) => String(o[0]) !== ""), [options]);
-  const items = useMemo(() => real.map(([v, l, dis, meta]): Item => ({ value: String(v), label: l, disabled: !!dis, tone: meta?.tone, sub: meta?.sub })), [real]);
+  const items = useMemo(() => real.map(([v, l, dis, meta]): Item => ({ value: String(v), label: l, disabled: !!dis, tone: meta?.tone, sub: meta?.sub, badge: meta?.badge, badgeTone: meta?.badgeTone })), [real]);
   const byValue = useMemo(() => new Map(items.map((it) => [it.value, it])), [items]);
   const shown = useMemo(() => filterOptions(real, q).map((o) => byValue.get(String(o[0]))!), [real, q, byValue]);
   const hasSearch = searchable === undefined ? real.length > 8 : searchable;
