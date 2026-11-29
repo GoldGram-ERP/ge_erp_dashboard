@@ -31,7 +31,12 @@ export function useFieldsForm(fields: FieldConfig[], values: Row = {}): FieldsFo
       if (el) { (el as HTMLElement).focus(); return; }
     }
   };
+  // A value set by code (silver → karat 999, the only branch, the first treasury) clears that field's old error, as typing does (Field.tsx).
+  // `form` is the same object every render: wrap react-hook-form's own setValue once, never our wrapper again.
+  const rhfSetValue = ((form as any).__rhfSetValue ??= form.setValue) as typeof form.setValue;
+  const setValue: typeof rhfSetValue = (n, v, o) => { form.clearErrors(n); rhfSetValue(n, v, o); };
   const out = Object.assign(form, {
+    setValue,
     read: () => new Promise<Row | null>((resolve) => {
       form.handleSubmit((v) => resolve(v), (e) => { (out as FieldsForm).invalid = Object.keys(e).length; focusFirst(Object.keys(e)); resolve(null); })();
     }),
