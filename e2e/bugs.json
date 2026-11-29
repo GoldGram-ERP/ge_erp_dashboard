@@ -315,14 +315,16 @@
   "tests/sales-reservation-ui.e2e.ts > reservation UI: create paid in cash, then convert to a sales invoice": {
    "file": "tests/sales-reservation-ui.e2e.ts",
    "title": "reservation UI: create paid in cash, then convert to a sales invoice",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
-   "seen": 8,
-   "lastSeen": "2026-11-29T15:13:03.792Z",
-   "error": "expect.toBeVisible failed locator: locator(\"#ws #pc\") expected: visible observed: no node (match count 0)",
+   "seen": 10,
+   "lastSeen": "2026-11-29T15:26:04.195Z",
+   "error": "expect.poll(...).toBe(...) timed out after 15000 ms last: expected false to be true",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:27:19.453Z",
+   "closedBy": "green run (tests /sales-reservation/, e2e)"
   },
   "tests/sales-return-ui.e2e.ts > sales return UI: cash refund of a sold piece, body captured, saved": {
    "file": "tests/sales-return-ui.e2e.ts",
