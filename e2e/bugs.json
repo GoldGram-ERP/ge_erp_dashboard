@@ -318,23 +318,25 @@
    "status": "open",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
-   "seen": 6,
-   "lastSeen": "2026-11-29T15:10:35.642Z",
-   "error": "locator matched no nodes within getByRole(\"option\", name: \"E2E Ring MX1Z67ZQ1Z0 · 21\")",
+   "seen": 8,
+   "lastSeen": "2026-11-29T15:13:03.792Z",
+   "error": "expect.toBeVisible failed locator: locator(\"#ws #pc\") expected: visible observed: no node (match count 0)",
    "fixes": [],
    "note": ""
   },
   "tests/sales-return-ui.e2e.ts > sales return UI: cash refund of a sold piece, body captured, saved": {
    "file": "tests/sales-return-ui.e2e.ts",
    "title": "sales return UI: cash refund of a sold piece, body captured, saved",
-   "status": "open",
+   "status": "passing again",
    "firstSeen": "2026-11-29T12:02:28.414Z",
    "reopened": 0,
-   "seen": 6,
-   "lastSeen": "2026-11-29T15:10:35.642Z",
-   "error": "expect.toBeVisible failed locator: locator(\"#ws #f-cashRefund\") expected: visible observed: no node (match count 0)",
+   "seen": 8,
+   "lastSeen": "2026-11-29T15:13:03.792Z",
+   "error": "expect.poll(...).toBeGreaterThan(...) timed out after 15000 ms last: expected 0 to be greater than 0",
    "fixes": [],
-   "note": ""
+   "note": "",
+   "closedAt": "2026-11-29T15:16:50.643Z",
+   "closedBy": "green run (tests /sales-return/, e2e)"
   },
   "tests/sales-ui.e2e.ts > sales invoice UI: cash payment, body captured, saved and listed (en)": {
    "file": "tests/sales-ui.e2e.ts",

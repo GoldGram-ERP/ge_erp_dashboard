@@ -3,12 +3,12 @@
 Written by `e2e/ship.mjs` and `e2e/fix.mjs` (data: `e2e/bugs.json`; add context in an entry's `note`). Commit both files: this
 is the shared list every person and AI session reads before working on a red test.
 
-**Open: 21** · passing again or fixed: 10 · updated Nov 29, 2026, 5:10 PM
+**Open: 20** · passing again or fixed: 11 · updated Nov 29, 2026, 5:16 PM
 
 | Status | File | Test | First seen | Red runs | Last fix changed |
 | --- | --- | --- | --- | --- | --- |
-| open | sales-reservation-ui.e2e.ts | reservation UI: create paid in cash, then convert to a sales invoice | Nov 29, 2026, 2:02 PM | 6 |  |
-| open | sales-return-ui.e2e.ts | sales return UI: cash refund of a sold piece, body captured, saved | Nov 29, 2026, 2:02 PM | 6 |  |
+| open | sales-reservation-ui.e2e.ts | reservation UI: create paid in cash, then convert to a sales invoice | Nov 29, 2026, 2:02 PM | 8 |  |
+| passing again | sales-return-ui.e2e.ts | sales return UI: cash refund of a sold piece, body captured, saved | Nov 29, 2026, 2:02 PM | 8 |  |
 | passing again | sales-gift-ui.e2e.ts | gift invoice UI: the switch asks for the recipient, and the body carries it (en) | Nov 29, 2026, 2:02 PM | 4 |  |
 | passing again | sales-gift-ui.e2e.ts | gift invoice UI: the view shows the badge, the recipient and the buyer as internal, and the print box (en) | Nov 29, 2026, 2:02 PM | 4 |  |
 | passing again | sales-gift-ui.e2e.ts | gift invoice UI: the switch asks for the recipient, and the body carries it (ar) | Nov 29, 2026, 2:02 PM | 4 |  |
@@ -42,12 +42,12 @@ is the shared list every person and AI session reads before working on a red tes
 ## Details
 
 ### reservation UI: create paid in cash, then convert to a sales invoice
-- **File:** `tests/sales-reservation-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 6
-- **Last error:** locator matched no nodes within getByRole("option", name: "E2E Ring MX1Z67ZQ1Z0 · 21")
+- **File:** `tests/sales-reservation-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 8
+- **Last error:** expect.toBeVisible failed locator: locator("#ws #pc") expected: visible observed: no node (match count 0)
 
 ### sales return UI: cash refund of a sold piece, body captured, saved
-- **File:** `tests/sales-return-ui.e2e.ts` · **Status:** open · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 6
-- **Last error:** expect.toBeVisible failed locator: locator("#ws #f-cashRefund") expected: visible observed: no node (match count 0)
+- **File:** `tests/sales-return-ui.e2e.ts` · **Status:** passing again (Nov 29, 2026, 5:16 PM, green run (tests /sales-return/, e2e)) · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 8
+- **Last error:** expect.poll(...).toBeGreaterThan(...) timed out after 15000 ms last: expected 0 to be greater than 0
 
 ### gift invoice UI: the switch asks for the recipient, and the body carries it (en)
 - **File:** `tests/sales-gift-ui.e2e.ts` · **Status:** passing again (Nov 29, 2026, 5:10 PM, green run (tests /sales-(ui|gift|reservation|return)/, e2e)) · **First seen:** Nov 29, 2026, 2:02 PM · **Red runs:** 4
