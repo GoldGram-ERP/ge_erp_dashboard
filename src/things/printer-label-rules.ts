@@ -39,7 +39,13 @@ export type Settings = {
   cross: Record<Part, Cross>;
   /** The QR content as text next to the code: where, how big (pt) and bold or not. */
   qrCaption: QrCaption; qrCaptionPt: number; qrCaptionBold: boolean;
+  /** Free placing (owner, 2026-11-30): each part sits where it was dropped. Absent = the automatic layout (direction, order, spread, cross). */
+  pos?: Places;
 };
+/** Where a part sits inside the printable area (the label minus the edge space), each axis 0..1 of the free room: 0 = touching the left / top edge,
+ *  0.5 = centred, 1 = touching the right / bottom edge. So a part never leaves the label, whatever its size or the label's. In the label's own frame (it turns with it). */
+export type Place = { x: number; y: number };
+export type Places = Record<Part, Place>;
 export type Spread = "together" | "edges" | "even";
 /** Where a part sits ACROSS the row (or column), like flex align-self: start/centre/end of the free room. Side by side: top / middle / bottom.
  *  Stacked: start (left) / middle / end (right), in the label's own left-to-right frame (owner, 2026-11-10). */
@@ -76,7 +82,9 @@ const pick = <T extends string | number>(v: unknown, ok: readonly T[], d: T): T 
 /** Any object -> a valid Settings: every field clamped to its range, unknown or wrong values fall back to the default. */
 export function clampSettings(raw: unknown): Settings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const pos = cleanPos(r.pos);
   return {
+    ...(pos ? { pos } : {}),
     widthMm: num(r.widthMm, "widthMm"), heightMm: num(r.heightMm, "heightMm"),
     orientation: pick(r.orientation, ["portrait", "landscape"], DEFAULTS.orientation),
     direction: pick(r.direction, ["stacked", "side"], DEFAULTS.direction),
@@ -102,6 +110,14 @@ function cleanCross(r: Record<string, unknown>): Record<Part, Cross> {
   const wide = typeof r.textWidthMm === "number" && r.textWidthMm > 0;
   return { text: stacked && wide ? a : "center", logo: "center", qr: stacked ? a : "center" };
 }
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+const unit = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? round4(Math.min(1, Math.max(0, v))) : 0.5);
+/** Stored places -> valid ones (a missing or broken part sits in the middle). Not an object = no free placing. */
+function cleanPos(raw: unknown): Places | undefined {
+  if (!isObj(raw)) return undefined;
+  const at = (v: unknown): Place => (isObj(v) ? { x: unit(v.x), y: unit(v.y) } : { x: 0.5, y: 0.5 });
+  return { text: at(raw.text), logo: at(raw.logo), qr: at(raw.qr) };
+}
 const flexAt = (c: Cross): string => (c === "start" ? "flex-start" : c === "end" ? "flex-end" : "center");
 
 // ───── Logo ─────
@@ -113,17 +129,12 @@ function cleanOrder(r: Record<string, unknown>): Part[] {
   const base: Part[] = r.swap === true ? ["qr", "text"] : ["text", "qr"];
   return r.logoPlacement === "middle" ? [base[0], "logo", base[1]] : r.logoPlacement === "right" ? [...base, "logo"] : ["logo", ...base];
 }
-/** Free drag, fixed places: the place a dragged part snaps to is the place whose centre is nearest to where the part's centre now is.
- *  centres = the parts' centres along the row (or column) in order, from = the dragged one, delta = how far it moved along it. */
-export function nearestPlace(centres: number[], from: number, delta: number): number {
-  const at = centres[from] + delta;
-  return centres.reduce((best, c, i) => (Math.abs(c - at) < Math.abs(centres[best] - at) ? i : best), from);
-}
 /** Resizing a part on the canvas: the part's size at pick-up times ratio, snapped to clean steps (text 0.5 pt, mm 0.5, % 1). start.qrMm = the QR's drawn size
  *  in mm at pick-up (when its size is automatic). The result goes through clampSettings like every other change. */
-export function resizePatch(part: Part, start: { fontPt: number; logoMm: number; logoPct: number; qrMm: number }, inside: boolean, ratio: number): Partial<Settings> {
+export function resizePatch(part: Part, start: { fontPt: number; logoMm: number; logoPct: number; qrMm: number; textWidthMm?: number }, inside: boolean, ratio: number): Partial<Settings> {
   const snap = (v: number, step: number) => Math.max(step, Math.round((v * ratio) / step) * step);
-  return part === "text" ? { fontPt: snap(start.fontPt, 0.5) } : part === "qr" ? { qrSizeMm: snap(start.qrMm, 0.5) } : inside ? { logoPct: snap(start.logoPct, 1) } : { logoMm: snap(start.logoMm, 0.5) };
+  // A text with a width limit scales as a whole (size and limit), else the limit would stop it from growing.
+  return part === "text" ? { fontPt: snap(start.fontPt, 0.5), ...(start.textWidthMm ? { textWidthMm: snap(start.textWidthMm, 0.5) } : {}) } : part === "qr" ? { qrSizeMm: snap(start.qrMm, 0.5) } : inside ? { logoPct: snap(start.logoPct, 1) } : { logoMm: snap(start.logoMm, 0.5) };
 }
 /** Dragging the text box's edge on the canvas: its width at pick-up (mm) plus the pointer's move (screen px, already times `scale`: 2 when the box is centred,
  *  so the edge stays under the pointer), snapped to 0.5 mm, at least 1 and at most `max` (the widest the label allows, so there is no dead zone past the limit). */
@@ -133,14 +144,6 @@ export function resizeWidth(startMm: number, deltaPx: number, zoom: number, max 
 }
 /** The parts that are drawn, in their places: the logo only when it is a part of its own. */
 export const partsShown = (s: Pick<Settings, "order" | "logo" | "logoPlacement">): Part[] => s.order.filter((p) => p !== "logo" || (!!s.logo && s.logoPlacement === "beside"));
-/** Put `part` at place `to` of the drawn parts; the part that was there takes its old place (never two in one place). */
-export function placePart(s: Pick<Settings, "order" | "logo" | "logoPlacement">, part: Part, to: number): Part[] {
-  const target = partsShown(s)[to], out = [...s.order];
-  if (!target || target === part) return out;
-  const a = out.indexOf(part), b = out.indexOf(target);
-  [out[a], out[b]] = [out[b], out[a]];
-  return out;
-}
 export const LOGO_MAX_FILE = 3 * 1024 * 1024, LOGO_MAX_SIDE = 600, LOGO_WARN_PCT = 30, LOGO_DATA_MAX = 4_000_000;
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 /** Only an image data URL of a sane size is kept; anything else (a link, text, a huge string) is dropped, so stored data can never inject markup. */
@@ -282,7 +285,7 @@ const PT_MM = 25.4 / 72, CHAR_EM = 0.6, LINE_H = 1.15;
 /** The sizes really drawn. The QR and the logo are squares no bigger than the label's free height (in a row) or width (in a column), and they leave room
  *  for the text. Each text line keeps one line and its font is scaled down until its estimated width (0.6 em a character, on the safe side) fits. */
 /** textMm = the text box's drawn width when the person set one (0 = automatic). */
-export type Fit = { qrMm: number; logoMm: number; fontPt: number; linePts: number[]; textMm: number; count: number; capPt: number };
+export type Fit = { qrMm: number; logoMm: number; fontPt: number; linePts: number[]; textMm: number; textRoomMm: number; count: number; capPt: number };
 export function fitLabel(s: Settings, item: LabelItem): Fit {
   const r = rotation(pageSize(s), s.rotate), side = s.direction === "side";
   const w = Math.max(0.5, r.w - 2 * s.paddingMm), h = Math.max(0.5, r.h - 2 * s.paddingMm);
@@ -292,6 +295,17 @@ export function fitLabel(s: Settings, item: LabelItem): Fit {
   // The QR's words take one line above or below the code: that height is not the code's.
   const cap = hasQr && !!item.code && s.qrCaption !== "none" ? s.qrCaptionPt * PT_MM * LINE_H : 0, qrCross = Math.max(0.5, cross - (side ? cap : 0));
   let qr = hasQr ? Math.min(s.qrSizeMm > 0 ? s.qrSizeMm : qrCross, qrCross) : 0, logo = hasLogo ? Math.min(s.logoMm, cross) : 0;
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const fit = (text: string, pt: number, roomMm: number) => { const need = textNeedMm(text, pt); return need > roomMm ? Math.max(1, Math.floor((pt * roomMm / need) * 4) / 4) : pt; };
+  const drawn = (textRoom: number, lineRoom: number): Fit => ({ qrMm: r3(qr), logoMm: r3(logo), fontPt: fit(item.text, s.fontPt, textRoom), linePts: lines.map((l) => fit(l.text, l.fontPt, lineRoom)), textMm: s.textWidthMm > 0 ? r3(textRoom) : 0, textRoomMm: r3(textRoom), count: parts.length, capPt: cap > 0 ? fit(item.code, s.qrCaptionPt, r3(qr)) : s.qrCaptionPt });
+  // Placed freely, the parts do not share the room (they may overlap, the person decides): each one only has to fit the label by itself.
+  if (s.pos) {
+    const qrMax = Math.max(0.5, Math.min(w, h - cap));
+    qr = hasQr ? Math.min(s.qrSizeMm > 0 ? s.qrSizeMm : qrMax, qrMax) : 0;
+    logo = hasLogo ? Math.min(s.logoMm, w, h) : 0;
+    const room = s.textWidthMm > 0 ? Math.min(s.textWidthMm, w) : w;
+    return drawn(room, s.linesPlacement === "afterText" ? room : w);
+  }
   // Along the row (or column) the squares may take what the text does not need.
   const textAlong = !hasText ? 0 : side ? w * 0.4 : ((item.text ? s.fontPt : 0) + lines.reduce((a, l) => a + l.fontPt, 0)) * PT_MM * LINE_H;
   const room = Math.max(0, (side ? w : h) - gaps - textAlong - (side ? 0 : cap));
@@ -314,9 +328,16 @@ export function fitLabel(s: Settings, item: LabelItem): Fit {
   }
   // A set width never goes past the room the label gives the text, so nothing leaves the label; the lines under the text share its box.
   const textRoom = s.textWidthMm > 0 ? Math.min(s.textWidthMm, autoRoom) : autoRoom, lineRoom = s.linesPlacement === "afterText" ? textRoom : autoRoom;
-  const fit = (text: string, pt: number, roomMm: number) => { const need = [...text].length * pt * PT_MM * CHAR_EM; return need > roomMm ? Math.max(1, Math.floor((pt * roomMm / need) * 4) / 4) : pt; };
-  const r3 = (n: number) => Math.round(n * 1000) / 1000;
-  return { qrMm: r3(qr), logoMm: r3(logo), fontPt: fit(item.text, s.fontPt, textRoom), linePts: lines.map((l) => fit(l.text, l.fontPt, lineRoom)), textMm: s.textWidthMm > 0 ? r3(textRoom) : 0, count: parts.length, capPt: cap > 0 ? fit(item.code, s.qrCaptionPt, r3(qr)) : s.qrCaptionPt };
+  return drawn(textRoom, lineRoom);
+}
+
+/** The width a line of text is estimated to need (0.6 em a character, on the safe side). */
+export const textNeedMm = (text: string, pt: number): number => [...text].length * pt * PT_MM * CHAR_EM;
+
+/** The first free move: what the automatic layout was drawing is kept as the parts' own sizes, so nothing changes size when it stops sharing the room.
+ *  The text keeps the room it had as its width limit, so a long item name still never grows past it. */
+export function freeSizes(s: Pick<Settings, "textWidthMm" | "qrSizeMm" | "logoMm">, f: Pick<Fit, "textRoomMm" | "qrMm" | "logoMm">): Pick<Settings, "textWidthMm" | "qrSizeMm" | "logoMm"> {
+  return { textWidthMm: s.textWidthMm || f.textRoomMm, qrSizeMm: f.qrMm || s.qrSizeMm, logoMm: f.logoMm || s.logoMm };
 }
 
 /** The row/column of the parts, with the fitted sizes (f): every part is exactly as big as it is drawn, so nothing leaves the label and a highlight covers the whole part.
@@ -336,7 +357,7 @@ export function layoutCss(s: Settings, f?: Fit): { box: Css; text: Css; qr: Css;
     ? { ...base, display: "grid", [stacked ? "gridTemplateRows" : "gridTemplateColumns"]: "minmax(0, 1fr) auto minmax(0, 1fr)", [stacked ? "gridTemplateColumns" : "gridTemplateRows"]: "minmax(0, 1fr)", alignItems: "center", justifyItems: "center" }
     : { ...base, display: "flex", flexDirection: stacked ? "column" : "row", alignItems: "center", justifyContent: justify };
   const textFlex = stacked ? "none" : s.spread === "together" ? "1 1 0" : "0 1 auto";
-  return {
+  const css = {
     box,
     text: { margin: 0, fontFamily: "Arial, Helvetica, sans-serif", fontSize: `${f?.fontPt ?? s.fontPt}pt`, lineHeight: LINE_H, textAlign: s.align, whiteSpace: "pre", minWidth: 0, flex: textFlex, maxWidth: "100%", alignSelf: flexAt(s.cross.text), ...fixed },
     qr: { display: "block", flex: "none", width: mm(q), height: mm(q), alignSelf: flexAt(s.cross.qr) },
@@ -346,12 +367,26 @@ export function layoutCss(s: Settings, f?: Fit): { box: Css; text: Css; qr: Css;
     caption: { margin: 0, fontFamily: "Arial, Helvetica, sans-serif", fontSize: `${f?.capPt ?? s.qrCaptionPt}pt`, lineHeight: LINE_H, textAlign: "center", whiteSpace: "pre", fontWeight: s.qrCaptionBold ? 700 : 400, width: mm(q), maxWidth: "100%", overflow: "hidden", flex: "none", alignSelf: "center" },
     group: { display: "flex", flexDirection: "column", alignItems: "stretch", minWidth: 0, minHeight: 0, maxWidth: "100%", flex: s.linesPlacement === "afterText" && !stacked ? textFlex : "none", alignSelf: flexAt(s.linesPlacement === "afterText" ? s.cross.text : s.cross.qr), ...(s.linesPlacement === "afterText" ? fixed : {}) },
   };
+  if (!s.pos) return css;
+  // Placed freely: the box is the printable area itself and every part is as big as its content (freeCss pins it).
+  const edge = mm(s.paddingMm);
+  const hug: Css = { flex: "none", alignSelf: "stretch", width: "auto", maxWidth: "none" };
+  const box2: Css = { position: "absolute", top: edge, right: edge, bottom: edge, left: edge, direction: "ltr" };
+  return { ...css, box: box2, text: { ...css.text, ...hug }, group: { ...css.group, ...hug }, qrGroup: { ...css.qrGroup, maxWidth: "none" } };
+}
+
+/** Pins a part at its free place: the same share of the part sits on that share of the area, so 0..1 is always inside. Nothing when the layout is automatic. */
+export function freeCss(s: Pick<Settings, "pos">, part: Part): Css {
+  const p = s.pos?.[part];
+  if (!p) return {};
+  const pct = (n: number) => `${round4(n * 100)}%`;
+  return { position: "absolute", left: pct(p.x), top: pct(p.y), transform: `translate(${pct(0 - p.x)}, ${pct(0 - p.y)})`, margin: 0 };
 }
 
 /** Where part number i (of the drawn parts) is pinned when three parts spread to the edges: start, exact centre, end. Else nothing.
  *  With `part`, its across place is pinned too (the grid cell's other axis), because in the grid the cell, not the part, is placed. */
-export function placeCss(s: Pick<Settings, "spread" | "direction"> & Partial<Pick<Settings, "cross">>, f: Pick<Fit, "count">, i: number, part?: Part): Css {
-  if (s.spread !== "edges" || f.count !== 3) return {};
+export function placeCss(s: Pick<Settings, "spread" | "direction"> & Partial<Pick<Settings, "cross" | "pos">>, f: Pick<Fit, "count">, i: number, part?: Part): Css {
+  if (s.pos || s.spread !== "edges" || f.count !== 3) return {};
   const at = i === 0 ? "start" : i === 1 ? "center" : "end";
   const stacked = s.direction === "stacked", across = part && s.cross ? s.cross[part] : null;
   return stacked ? { alignSelf: at, ...(across ? { justifySelf: across } : {}) } : { justifySelf: at, ...(across ? { alignSelf: across } : {}) };
@@ -449,7 +484,7 @@ export function syncChoice(a: { serverKey: string; serverAt: string | null; styl
   return a.base !== a.serverAt ? "ask" : "keep";
 }
 
-// ───── Dragging a part across the row (owner, 2026-11-10) ─────
+// ───── Dragging a part (owner, 2026-11-30: anything, anywhere on the label) ─────
 /** Where the label's own x and y axes point on the screen after the turn (unit vectors; the turn is a multiple of 90). */
 export const contentAxes = (deg: Rotate): { x: [number, number]; y: [number, number] } => {
   const t = (deg * Math.PI) / 180, c = Math.round(Math.cos(t)), s = Math.round(Math.sin(t));
@@ -460,11 +495,11 @@ export const toContent = (deg: Rotate, dx: number, dy: number): { x: number; y: 
   const a = contentAxes(deg);
   return { x: dx * a.x[0] + dy * a.x[1], y: dx * a.y[0] + dy * a.y[1] };
 };
-/** The three across places (start, middle, end) as centres of a part of `size`, in the free room lo..hi. */
-export const crossCentres = (lo: number, hi: number, size: number): number[] => [lo + size / 2, (lo + hi) / 2, hi - size / 2];
-/** The across place whose centre is nearest to `at` (the part's centre plus how far the pointer moved across). */
-export function nearestCross(centres: number[], at: number): Cross {
-  let best = 0;
-  centres.forEach((c, i) => { if (Math.abs(c - at) < Math.abs(centres[best] - at)) best = i; });
-  return CROSSES[best];
+/** One axis of a drag. area and part are [low, high] on that axis (same units), move = how far the pointer went. Gives the move kept inside the area
+ *  and the part's new place (0..1 of the free room). A part that fills the axis cannot move along it and keeps `was`. */
+export function dragAxis(area: [number, number], part: [number, number], move: number, was = 0.5): { move: number; at: number } {
+  const room = area[1] - area[0] - (part[1] - part[0]);
+  if (room <= 0.5) return { move: 0, at: was };
+  const start = part[0] - area[0], to = Math.min(room, Math.max(0, start + move));
+  return { move: to - start, at: round4(to / room) };
 }

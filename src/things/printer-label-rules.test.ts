@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NAV, canOpen, findLeaf } from "@/nav/tree";
 import { labelGramsText } from "@/lib/format";
-import { BATCH_MAX_JSON, DEFAULTS, STATE_KEY, addLine, buildLines, cleanLogo, clampSettings, defaultState, downscaleSize, effectiveLevel, frameCss, hasContent, labelList, layoutCss, lineCss, loadState, logoFileError, logoCss, partsShown, placePart, nearestPlace, resizePatch, resizeWidth, fitLabel, placeCss, logoTooBigForQr, qrLogoBox, saveState, moveLine, normaliseLines, pageSize, pageSizeCss, parseSettings, place, previewZoom, printCss, removeLine, rotation, rowToItem, updateLine, cleanProfile, pieceLabelItem, profileForPrint, profileFromSettings, sameProfile, settingsFromProfile, type ExtraLine, type Rotate } from "./printer-label-rules";
-import { CROSSES, applyProfile, contentAxes, crossCentres, a4Grid, lookKey, nearestCross, syncChoice, toContent, type Cross } from "./printer-label-rules";
+import { BATCH_MAX_JSON, DEFAULTS, STATE_KEY, addLine, buildLines, cleanLogo, clampSettings, defaultState, downscaleSize, effectiveLevel, frameCss, hasContent, labelList, layoutCss, lineCss, loadState, logoFileError, logoCss, partsShown, resizePatch, resizeWidth, fitLabel, placeCss, logoTooBigForQr, qrLogoBox, saveState, moveLine, normaliseLines, pageSize, pageSizeCss, parseSettings, place, previewZoom, printCss, removeLine, rotation, rowToItem, updateLine, cleanProfile, pieceLabelItem, profileForPrint, profileFromSettings, sameProfile, settingsFromProfile, type ExtraLine, type Rotate } from "./printer-label-rules";
+import { CROSSES, applyProfile, contentAxes, a4Grid, dragAxis, freeCss, freeSizes, lookKey, syncChoice, toContent, type Cross } from "./printer-label-rules";
 
 const S = (o: object = {}) => clampSettings({ ...DEFAULTS, ...o });
 
@@ -100,14 +100,12 @@ describe("layout direction and order", () => {
     expect(S({ order: ["qr", "qr", "text"] }).order).toEqual(["logo", "text", "qr"]);
     expect(S({ order: ["qr", "logo", "text"] }).order).toEqual(["qr", "logo", "text"]);
   });
-  it("the logo is drawn as a part only when there is one and it has its own place; placing a part swaps it with the one there", () => {
+  it("the logo is drawn as a part only when there is one and it has its own place", () => {
     const o = { order: ["text", "logo", "qr"] as const };
     expect(partsShown({ ...o, order: [...o.order], logo: "", logoPlacement: "beside" })).toEqual(["text", "qr"]);
     expect(partsShown({ order: [...o.order], logo: PNG, logoPlacement: "inside" })).toEqual(["text", "qr"]);
     const s3 = { order: [...o.order], logo: PNG, logoPlacement: "beside" as const };
     expect(partsShown(s3)).toEqual(["text", "logo", "qr"]);
-    expect(placePart(s3, "qr", 0)).toEqual(["qr", "logo", "text"]);
-    expect(placePart(s3, "text", 0)).toEqual(["text", "logo", "qr"]);
   });
   it("the layout keeps left-to-right whatever the page language, and the gap, padding, font and align reach the css", () => {
     const l = layoutCss(S({ gapMm: 2, paddingMm: 3, fontPt: 20, align: "right" }));
@@ -232,19 +230,6 @@ describe("spread: together, to the edges, equal gaps", () => {
   });
 });
 
-describe("free drag, fixed places", () => {
-  it("a dragged part snaps to the place whose centre is nearest, staying put until it is nearer another", () => {
-    const c = [50, 150, 250];
-    expect(nearestPlace(c, 0, 0)).toBe(0);
-    expect(nearestPlace(c, 0, 49)).toBe(0);
-    expect(nearestPlace(c, 0, 51)).toBe(1);
-    expect(nearestPlace(c, 0, 400)).toBe(2);
-    expect(nearestPlace(c, 2, -120)).toBe(1);
-    expect(nearestPlace(c, 2, -500)).toBe(0);
-    expect(nearestPlace([50, 150], 1, -40)).toBe(1);
-  });
-});
-
 describe("resize on the canvas", () => {
   const st = { fontPt: 10, logoMm: 8, logoPct: 20, qrMm: 11.3 };
   it("scales the picked part from its size at pick-up and snaps to clean steps", () => {
@@ -252,6 +237,10 @@ describe("resize on the canvas", () => {
     expect(resizePatch("qr", st, false, 1)).toEqual({ qrSizeMm: 11.5 });
     expect(resizePatch("logo", st, false, 0.5)).toEqual({ logoMm: 4 });
     expect(resizePatch("logo", st, true, 1.13)).toEqual({ logoPct: 23 });
+  });
+  it("a text with a width limit grows with it; without one only the size changes", () => {
+    expect(resizePatch("text", { ...st, textWidthMm: 20 }, false, 1.5)).toEqual({ fontPt: 15, textWidthMm: 30 });
+    expect(resizePatch("text", { ...st, textWidthMm: 0 }, false, 1.5)).toEqual({ fontPt: 15 });
   });
   it("never reaches zero, however far it is shrunk", () => {
     expect(resizePatch("text", st, false, 0)).toEqual({ fontPt: 0.5 });
@@ -558,16 +547,19 @@ describe("across places: each part sits at the start, middle or end of the row (
   });
 });
 
-describe("dragging across the row", () => {
-  it("the three places of a part in the free room: start, middle, end", () => {
-    expect(crossCentres(10, 110, 20)).toEqual([20, 60, 100]);
+describe("dragging a part anywhere", () => {
+  it("the move follows the pointer and the place is the share of the free room", () => {
+    expect(dragAxis([10, 110], [10, 30], 40)).toEqual({ move: 40, at: 0.5 });
+    expect(dragAxis([10, 110], [50, 70], 0)).toEqual({ move: 0, at: 0.5 });
+    expect(dragAxis([10, 110], [50, 70], 8)).toEqual({ move: 8, at: 0.6 });
   });
-  it("the nearest place wins; the part's own centre plus the move decides", () => {
-    const c = crossCentres(0, 100, 20);
-    expect(nearestCross(c, 12)).toBe("start");
-    expect(nearestCross(c, 49)).toBe("center");
-    expect(nearestCross(c, 95)).toBe("end");
-    expect(nearestCross(c, 30 + 40)).toBe("center");
+  it("it stops at the edges, however far the pointer goes", () => {
+    expect(dragAxis([10, 110], [50, 70], 500)).toEqual({ move: 40, at: 1 });
+    expect(dragAxis([10, 110], [50, 70], -500)).toEqual({ move: -40, at: 0 });
+  });
+  it("a part as big as the area cannot move along that axis and keeps its place", () => {
+    expect(dragAxis([0, 50], [0, 50], 20, 0.3)).toEqual({ move: 0, at: 0.3 });
+    expect(dragAxis([0, 50], [-5, 55], 20)).toEqual({ move: 0, at: 0.5 });
   });
   it("a turned label: a screen move becomes a move along the label's own axes", () => {
     expect(toContent(0, 5, 7)).toEqual({ x: 5, y: 7 });
@@ -575,6 +567,52 @@ describe("dragging across the row", () => {
     expect(toContent(180, 5, 7)).toEqual({ x: -5, y: -7 });
     expect(toContent(270, 5, 7)).toEqual({ x: -7, y: 5 });
     expect(contentAxes(90)).toEqual({ x: [0, 1], y: [-1, 0] });
+  });
+});
+
+describe("parts placed freely (owner, 2026-11-30)", () => {
+  const pos = { text: { x: 0, y: 0.5 }, logo: { x: 0.25, y: 1 }, qr: { x: 1, y: 0 } };
+  const base = { widthMm: 60, heightMm: 20, orientation: "landscape", direction: "side", logo: PNG, logoPlacement: "beside", logoMm: 10, qrSizeMm: 12, paddingMm: 1, gapMm: 1, fontPt: 14 };
+  const item = { text: "A long product name that needs room", code: "GE-1" };
+  it("a label without places stays automatic: no key at all, so old saved looks compare the same", () => {
+    expect("pos" in S({})).toBe(false);
+    expect("pos" in S({ pos: "middle" })).toBe(false);
+    expect("pos" in profileFromSettings(S({}))).toBe(false);
+    expect(freeCss(S({}), "qr")).toEqual({});
+  });
+  it("places are kept inside 0..1; a missing or broken one is the middle", () => {
+    expect(S({ pos: { text: { x: -4, y: 7 }, qr: { x: "a", y: 0.123456 } } }).pos).toEqual({ text: { x: 0, y: 1 }, logo: { x: 0.5, y: 0.5 }, qr: { x: 0.5, y: 0.1235 } });
+  });
+  it("they are part of the saved look and survive the server round trip; going back to automatic removes them", () => {
+    const p = profileFromSettings(S({ ...base, pos }));
+    expect(cleanProfile(JSON.parse(JSON.stringify(p)))?.pos).toEqual(pos);
+    expect(settingsFromProfile(p).pos).toEqual(pos);
+    expect(lookKey(p)).not.toBe(lookKey(profileFromSettings(S(base))));
+    expect("pos" in clampSettings({ ...S({ ...base, pos }), pos: undefined })).toBe(false);
+    expect("pos" in applyProfile(S({ ...base, pos }), profileFromSettings(S(base)))).toBe(false);
+  });
+  it("the same share of the part sits on that share of the area, so it is always inside", () => {
+    const s = S({ ...base, pos });
+    expect(freeCss(s, "text")).toMatchObject({ position: "absolute", left: "0%", top: "50%", transform: "translate(0%, -50%)" });
+    expect(freeCss(s, "qr")).toMatchObject({ left: "100%", top: "0%", transform: "translate(-100%, 0%)" });
+  });
+  it("the box is the printable area, and the automatic placing no longer applies", () => {
+    const s = S({ ...base, pos, spread: "edges" }), f = fitLabel(s, item), l = layoutCss(s, f);
+    expect(l.box).toEqual({ position: "absolute", top: "1mm", right: "1mm", bottom: "1mm", left: "1mm", direction: "ltr" });
+    expect(l.text.width).toBe("auto");
+    expect(placeCss(s, f, 0, "text")).toEqual({});
+  });
+  it("each part only has to fit the label by itself, so nothing shrinks another", () => {
+    const f = fitLabel(S({ ...base, pos, qrSizeMm: 17, logoMm: 17 }), item);
+    expect([f.qrMm, f.logoMm, f.textRoomMm]).toEqual([17, 17, 58]);
+    const big = fitLabel(S({ ...base, pos, qrSizeMm: 500, logoMm: 500, textWidthMm: 900 }), item);
+    expect([big.qrMm, big.logoMm, big.textRoomMm]).toEqual([18, 18, 58]);
+  });
+  it("the first free move keeps the sizes on screen: nothing changes size, a long name keeps its width limit", () => {
+    const auto = S(base), was = fitLabel(auto, item), free = S({ ...auto, ...freeSizes(auto, was), pos }), now = fitLabel(free, item);
+    expect([now.qrMm, now.logoMm, now.fontPt, now.textRoomMm]).toEqual([was.qrMm, was.logoMm, was.fontPt, was.textRoomMm]);
+    expect(free.textWidthMm).toBe(was.textRoomMm);
+    expect(freeSizes(S({ ...base, textWidthMm: 15 }), was).textWidthMm).toBe(15);
   });
 });
 
