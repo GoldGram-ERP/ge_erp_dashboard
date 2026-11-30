@@ -176,6 +176,7 @@ export default function Page() {
   const pickPart = (p: Part) => setTab(p);
   // Where one part sits across the row: top / middle / bottom side by side, start / middle / end stacked (like flex align-self).
   const placeSeg = (part: Part) => {
+    if (s.pos) return null;   // moved freely: the part sits where it was dropped
     const side = s.direction === "side", names: Record<Cross, string> = side ? { start: m("placeTop"), center: m("placeMiddle"), end: m("placeBottom") } : { start: m("placeStart"), center: m("placeMiddle"), end: m("placeEnd") };
     return <div className="field"><span className="lbl">{m("crossPlace")}</span>
       <Seg label={m("crossPlace")} value={s.cross[part]} onChange={(v) => set({ cross: { ...s.cross, [part]: v } })} items={CROSSES.map((c) => ({ id: c, label: names[c] }))} /></div>;
@@ -190,7 +191,7 @@ export default function Page() {
       {dialog}
       <div className="tp-designer">
         <div className="card tp-canvas">
-          <div className="tp-stage"><PrinterLabelPreview s={s} item={shownItem} selected={tab === "label" ? null : tab} onPick={pickPart} onOrder={(order) => set({ order })} onPlace={(part, c) => set({ cross: { ...s.cross, [part]: c } })} onResize={(patch) => { setDraft({}); set(patch); }} /></div>
+          <div className="tp-stage"><PrinterLabelPreview s={s} item={shownItem} selected={tab === "label" ? null : tab} onPick={pickPart} onMove={(patch) => { setDraft({}); set(patch); }} onResize={(patch) => { setDraft({}); set(patch); }} /></div>
           <div className="tp-bar">
             <span className="help" dir="ltr">{m("pageBox", { w: page.w, h: page.h })}</span>
             {batch.length > 0 && (
@@ -206,12 +207,13 @@ export default function Page() {
           <div className="tp-dirs">
             {dir(m("orientation"), <Seg label={m("orientation")} value={s.orientation} onChange={(v) => set({ orientation: v })} items={[{ id: "portrait", label: m("portrait") }, { id: "landscape", label: m("landscape") }]} />)}
             {dir(m("rotate"), <Seg label={m("rotate")} value={String(s.rotate)} onChange={(v) => set({ rotate: Number(v) as Settings["rotate"] })} items={["0", "90", "180", "270"].map((d) => ({ id: d, label: `${d}°` }))} />)}
-            {dir(m("direction"), <Seg label={m("direction")} value={s.direction} onChange={(v) => set({ direction: v })} items={[{ id: "side", label: m("side") }, { id: "stacked", label: m("stacked") }]} />)}
-            {dir(m("spread"), <Seg label={m("spread")} value={s.spread} onChange={(v) => set({ spread: v })} items={[{ id: "together", label: m("spreadTogether") }, { id: "edges", label: m("spreadEdges") }, { id: "even", label: m("spreadEven") }]} />)}
+            {!s.pos && dir(m("direction"), <Seg label={m("direction")} value={s.direction} onChange={(v) => set({ direction: v })} items={[{ id: "side", label: m("side") }, { id: "stacked", label: m("stacked") }]} />)}
+            {!s.pos && dir(m("spread"), <Seg label={m("spread")} value={s.spread} onChange={(v) => set({ spread: v })} items={[{ id: "together", label: m("spreadTogether") }, { id: "edges", label: m("spreadEdges") }, { id: "even", label: m("spreadEven") }]} />)}
             {dir(m("align"), <Seg label={m("align")} value={s.align} onChange={(v) => set({ align: v })} items={[{ id: "left", label: m("left") }, { id: "center", label: m("center") }, { id: "right", label: m("right") }]} />)}
             {s.lines.length > 0 && dir(m("placement"), <Seg label={m("placement")} value={s.linesPlacement} onChange={(v) => set({ linesPlacement: v })} items={[{ id: "afterText", label: m("afterText") }, { id: "afterQr", label: m("afterQr") }]} />)}
             {s.logo && dir(m("logoPlace"), <Seg label={m("logoPlace")} value={s.logoPlacement} onChange={(v) => set({ logoPlacement: v })} items={[{ id: "beside", label: m("logoBeside") }, { id: "inside", label: m("logoInside") }, { id: "none", label: m("logoNone") }]} />)}
           </div>
+          {s.pos && <div className="tp-actions"><Button id="tp-auto-layout" onClick={() => { setDraft({}); set({ pos: undefined, textWidthMm: 0 }); }}>{m("autoLayout")}</Button></div>}
           <div className="tp-actions">
             <Button variant="primary" disabled={!toPrint.length} onClick={print}>{batch.length ? m("printN", { count: toPrint.length }) : t("common", "print")}</Button>
             {!toPrint.length && <span className="help">{m("nothing")}</span>}
@@ -227,7 +229,7 @@ export default function Page() {
                 {PRESETS.map(([w, h]) => <Button key={`${w}x${h}`} variant={s.widthMm === w && s.heightMm === h ? "primary" : "quiet"} aria-pressed={s.widthMm === w && s.heightMm === h} onClick={() => set({ widthMm: w, heightMm: h })}>{`${w} × ${h}`}</Button>)}
               </div></div>
             <div className="tp-fields">{numField("widthMm", m("width"))}{numField("heightMm", m("height"))}</div>
-            <div className="tp-fields">{numField("paddingMm", m("padding"))}{numField("gapMm", m("gap"))}{numField("copies", m("copies"))}</div>
+            <div className="tp-fields">{numField("paddingMm", m("padding"))}{!s.pos && numField("gapMm", m("gap"))}{numField("copies", m("copies"))}</div>
             <div className="tp-actions">
               <Button onClick={() => fileRef.current?.click()}>{m("import")}</Button>
               <FileInput ref={fileRef} accept=".xlsx" aria-label={m("import")} onChange={importFile} />

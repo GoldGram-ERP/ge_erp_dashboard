@@ -13,6 +13,12 @@
     "en": "A request that became a customer order now shows the outcome and the order number, with a button that opens the customer order.",
     "ar": "الطلب اللي بقى طلب عميل بيعرض دلوقتي نتيجته ورقم طلب العميل، ومعاه زرار بيفتح طلب العميل.",
     "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Test printer: drag the text, the logo or the QR code and drop it anywhere on the label; a button brings the automatic layout back.",
+    "ar": "تجربة الطابعة: بقى تقدر تسحب النص أو اللوجو أو الـ QR وتسيبه في أي مكان على الليبل، وفيه زرار بيرجّع الترتيب التلقائي.",
+    "route": "/setup/test-printer"
    }
   ]
  },

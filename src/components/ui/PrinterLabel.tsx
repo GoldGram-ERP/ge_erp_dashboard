@@ -7,12 +7,12 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { esc } from "@/lib/format";
 import { QUIET, qrShape } from "@/lib/qr";
 import { toast } from "@/components/engine";
-import { a4Grid, A4_MARGIN_MM, buildLines, contentAxes, crossCentres, effectiveLevel, fitLabel, placeCss, frameCss, layoutCss, lineCss, logoCss, logoInside, logoInside as logoIn, nearestCross, nearestPlace, pageSize, partsShown, placePart, previewZoom, PX_PER_MM, resizePatch, resizeWidth, printCss, qrLogoBox, toContent, type Cross, type Css, type LabelItem, type Part, type Settings } from "@/things/printer-label-rules";
+import { a4Grid, A4_MARGIN_MM, buildLines, contentAxes, dragAxis, effectiveLevel, fitLabel, freeCss, freeSizes, placeCss, frameCss, layoutCss, lineCss, logoCss, logoInside, pageSize, partsShown, previewZoom, PX_PER_MM, resizePatch, resizeWidth, textNeedMm, printCss, qrLogoBox, toContent, PARTS, type Css, type LabelItem, type Part, type Places, type Settings } from "@/things/printer-label-rules";
 
 /** The preview's editing (never set for a printed label). px = one screen pixel in the label's own units (1 / zoom), so rings stay 2 px on screen.
- *  held = the part being dragged and how far (screen px); target = the place it will snap to. */
+ *  held = the part being dragged and how far (screen px, already kept inside the label). */
 export type LabelPick = {
-  selected: Part | null; px: number; held: { part: Part; dx: number; dy: number } | null; target: Part | null;
+  selected: Part | null; px: number; held: { part: Part; dx: number; dy: number } | null;
   down: (e: ReactPointerEvent<Element>, p: Part) => void; move: (e: ReactPointerEvent<Element>) => void; up: () => void; cancel: () => void;
 };
 
@@ -26,33 +26,38 @@ export function PrinterLabel({ s, item, pick }: { s: Settings; item: LabelItem; 
   // The QR's words (its content) above or below the code; the QR and its words then travel together as one block.
   const captioned = !!shape && !!item.code && s.qrCaption !== "none", qrBlock = grouped("qr") || captioned;
   const caption = captioned && <p dir="auto" style={lay.caption as CSSProperties}>{item.code}</p>;
-  // Editing: each part can be grabbed (touch-action none so a finger drags instead of scrolling). The held part follows the pointer 1:1;
-  // the place it will snap to gets a dashed ring, the picked part a solid one (both 2 screen px).
+  // Editing: each part can be grabbed (touch-action none so a finger drags instead of scrolling). The held part follows the pointer 1:1 and
+  // stops at the label's edge; the held part gets a dashed ring, the picked one a solid ring (both 2 screen px).
   const tap = (part: Part) => pick ? { "data-part": part, onPointerDown: (e: ReactPointerEvent<Element>) => pick.down(e, part), onPointerMove: pick.move, onPointerUp: pick.up, onPointerCancel: pick.cancel } : {};
-  const ring = (part: Part): Css => {
-    if (!pick) return {};
+  // Where a freely placed part sits, plus (editing) its ring and, while it is held, the move on top of its place.
+  const at = (part: Part): Css => {
+    const place = freeCss(s, part);
+    if (!pick) return place;
     const px = pick.px, held = pick.held?.part === part ? pick.held : null;
-    const line = held ? null : pick.target === part ? "dashed" : pick.selected === part && !pick.held ? "solid" : null;
+    const line = held ? "dashed" : pick.selected === part && !pick.held ? "solid" : null;
     return {
+      ...place,
       cursor: held ? "grabbing" : "grab", touchAction: "none", userSelect: "none",
       ...(line ? { outline: `${2 * px}px ${line} #7a5710`, outlineOffset: `${2 * px}px`, borderRadius: `${2 * px}px` } : {}),
-      ...(held ? { transform: `translate(${held.dx * px}px, ${held.dy * px}px)`, opacity: 0.85, position: "relative", zIndex: 2, boxShadow: `0 ${4 * px}px ${14 * px}px rgba(0,0,0,.25)` } : {}),
+      ...(held ? { transform: `translate(${held.dx * px}px, ${held.dy * px}px) ${place.transform ?? ""}`.trim(), opacity: 0.85, position: place.position ?? "relative", zIndex: 2 } : {}),
     };
   };
-  const textEl = item.text && <p dir="auto" style={{ ...(grouped("text") ? { ...lay.text, flex: "none" } : { ...lay.text, ...ring("text") }) } as CSSProperties} {...(grouped("text") ? {} : tap("text"))}>{item.text}</p>;
+  // A freely placed text is as wide as its words.
+  const words: Css = s.pos ? { width: "max-content" } : {};
+  const textEl = item.text && <p dir="auto" style={{ ...(grouped("text") ? { ...lay.text, flex: "none" } : { ...lay.text, ...words, ...at("text") }) } as CSSProperties} {...(grouped("text") ? {} : tap("text"))}>{item.text}</p>;
   const lineEls = lines.map((l, i) => <p key={i} dir="auto" style={lineCss(s, l, f.linePts[i]) as CSSProperties}>{l.text}</p>);
   const qrEl = shape && (
-    <svg role="img" aria-label={item.code} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${shape.size} ${shape.size}`} preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" style={{ ...lay.qr, ...(qrBlock ? { alignSelf: "center" } : ring("qr")) } as CSSProperties} {...(qrBlock ? {} : tap("qr"))}>
+    <svg role="img" aria-label={item.code} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${shape.size} ${shape.size}`} preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" style={{ ...lay.qr, ...(qrBlock ? { alignSelf: "center" } : at("qr")) } as CSSProperties} {...(qrBlock ? {} : tap("qr"))}>
       <path d={shape.d} fill="#000" />
       {inside && <><rect x={inside.backX} y={inside.backX} width={inside.backSide} height={inside.backSide} fill="#fff" /><image href={s.logo} x={inside.x} y={inside.y} width={inside.side} height={inside.side} preserveAspectRatio="xMidYMid meet" /></>}
     </svg>
   );
   const shown = partsShown(s).filter((p) => p !== "qr" || !!item.code);
-  // Every part sits where `order` puts it; the extra lines stay glued to the text or to the QR.
+  // Every part sits where `order` puts it, or where it was dropped (`pos`); the extra lines stay glued to the text or to the QR.
   const blocks: Record<Part, ReactNode> = {
-    text: grouped("text") ? <div style={{ ...lay.group, ...ring("text") } as CSSProperties} {...tap("text")}>{textEl}{lineEls}</div> : textEl,
-    qr: qrBlock ? <div style={{ ...(grouped("qr") ? lay.group : lay.qrGroup), ...ring("qr") } as CSSProperties} {...tap("qr")}>{s.qrCaption === "above" && caption}{qrEl}{s.qrCaption === "below" && caption}{grouped("qr") ? lineEls : null}</div> : qrEl,
-    logo: <img src={s.logo} alt="" draggable={false} style={{ ...logoCss(s, f), ...ring("logo") } as CSSProperties} {...tap("logo")} />,
+    text: grouped("text") ? <div style={{ ...lay.group, ...words, ...at("text") } as CSSProperties} {...tap("text")}>{textEl}{lineEls}</div> : textEl,
+    qr: qrBlock ? <div style={{ ...(grouped("qr") ? lay.group : lay.qrGroup), ...words, ...at("qr") } as CSSProperties} {...tap("qr")}>{s.qrCaption === "above" && caption}{qrEl}{s.qrCaption === "below" && caption}{grouped("qr") ? lineEls : null}</div> : qrEl,
+    logo: <img src={s.logo} alt="" draggable={false} style={{ ...logoCss(s, f), ...at("logo") } as CSSProperties} {...tap("logo")} />,
   };
   return (
     <div data-printer-label style={outer as CSSProperties}>
@@ -63,12 +68,39 @@ export function PrinterLabel({ s, item, pick }: { s: Settings; item: LabelItem; 
   );
 }
 
+type Box = { left: number; right: number; top: number; bottom: number };
+/** A box's [low, high] along one of the label's axes (v = where that axis points on screen). */
+const span = (r: Box, v: [number, number]): [number, number] => (v[0] ? (v[0] > 0 ? [r.left, r.right] : [-r.right, -r.left]) : v[1] > 0 ? [r.top, r.bottom] : [-r.bottom, -r.top]);
+/** What a part really covers on screen. In the automatic layout a text box can be much wider than its words, so along the label's x the words are
+ *  measured (a freely placed box hugs them); along its y the box itself (the line height). sideways = the label's x runs down the screen. */
+function ink(el: Element, sideways: boolean): Box {
+  const r = el.getBoundingClientRect();
+  if (el.tagName !== "P" && el.tagName !== "DIV") return r;
+  let inner: Box[];
+  if (el.tagName === "P") { const range = document.createRange(); range.selectNodeContents(el); inner = [range.getBoundingClientRect()]; }
+  else inner = [...el.children].map((c) => ink(c, sideways));
+  if (!inner.length) return r;
+  const low = (k: "left" | "top") => Math.min(...inner.map((b) => b[k])), high = (k: "right" | "bottom") => Math.max(...inner.map((b) => b[k]));
+  return sideways ? { left: r.left, right: r.right, top: low("top"), bottom: high("bottom") } : { left: low("left"), right: high("right"), top: r.top, bottom: r.bottom };
+}
+
+type Spans = { x: [number, number]; y: [number, number] };
+type Drag = {
+  part: Part; x: number; y: number; moved: boolean;
+  /** The printable area and the held part along the label's axes (screen px, measured once at pick-up). */
+  area: Spans; held: Spans;
+  /** Every part's place at pick-up, and the sizes to keep when this is the first free move. */
+  from: Places; sizes: Partial<Settings>;
+  /** The move so far along the label's axes, kept inside the area, and the place it gives. */
+  dx: number; dy: number; to: { x: number; y: number };
+};
+
 /** A label on screen, zoomed to fit. With boxW/boxH it fits that fixed box (thumbnails); without, it fills its parent and follows its size.
- *  With onOrder: drag any part freely; on release it snaps to the nearest place and swaps with the part there. A tap (no drag) picks the part. */
-export function PrinterLabelPreview({ s, item, boxW, boxH, selected = null, onPick, onOrder, onPlace, onResize }: {
-  s: Settings; item: LabelItem; boxW?: number; boxH?: number; selected?: Part | null; onPick?: (p: Part) => void; onOrder?: (order: Part[]) => void;
-  /** A drag mostly across the row: the part now sits at this across place (top / middle / bottom, or start / middle / end when stacked). */
-  onPlace?: (part: Part, cross: Cross) => void;
+ *  With onMove: drag any part and drop it anywhere on the label. A tap (no drag) picks the part. */
+export function PrinterLabelPreview({ s, item, boxW, boxH, selected = null, onPick, onMove, onResize }: {
+  s: Settings; item: LabelItem; boxW?: number; boxH?: number; selected?: Part | null; onPick?: (p: Part) => void;
+  /** A part was dropped somewhere new: every part's place (and, the first time, the sizes that were on screen). */
+  onMove?: (patch: Partial<Settings>) => void;
   onResize?: (patch: Partial<Settings>) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
@@ -77,8 +109,7 @@ export function PrinterLabelPreview({ s, item, boxW, boxH, selected = null, onPi
   const [sizing, setSizing] = useState<{ x: number; y: number; w: number; h: number; start: Parameters<typeof resizePatch>[1] } | null>(null);
   const [widening, setWidening] = useState<{ x: number; y: number; startMm: number; max: number } | null>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  // dx/dy = the move in the label's own axes (so a turned label follows the pointer); centres = the places along the row; slots + at = the three across places and where the part is now.
-  const [drag, setDrag] = useState<{ part: Part; from: number; x: number; y: number; dx: number; dy: number; moved: boolean; centres: number[]; slots: number[]; at: number } | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
   useEffect(() => {
     const host = wrap.current?.parentElement;
     if (boxW || !host) return;
@@ -87,35 +118,38 @@ export function PrinterLabelPreview({ s, item, boxW, boxH, selected = null, onPi
     return () => ro.disconnect();
   }, [boxW]);
   const zoom = previewZoom(pageSize(s), boxW ?? box?.w ?? 0, boxH ?? box?.h ?? 0) || 1;
-  const shown = partsShown(s), vertical = s.direction === "stacked";
-  // One drag, one change: whichever way the pointer moved more decides it (along the row = swap places, across = top / middle / bottom).
-  const alongMove = drag ? (vertical ? drag.dy : drag.dx) : 0, acrossMove = drag ? (vertical ? drag.dx : drag.dy) : 0, acrossWins = Math.abs(acrossMove) > Math.abs(alongMove);
-  const to = drag?.moved && !acrossWins ? nearestPlace(drag.centres, drag.from, alongMove) : -1;
-  const pick: LabelPick | undefined = onPick || onOrder || onPlace ? {
-    selected, px: 1 / zoom, held: drag?.moved ? { part: drag.part, dx: drag.dx, dy: drag.dy } : null, target: to >= 0 && to !== drag?.from ? shown[to] : null,
+  const sideways = s.rotate === 90 || s.rotate === 270;
+  const pick: LabelPick | undefined = onPick || onMove ? {
+    selected, px: 1 / zoom, held: drag?.moved ? { part: drag.part, dx: drag.dx, dy: drag.dy } : null,
     down: (e, part) => {
       if (e.button !== 0) return;
-      // The places are where the parts are now, measured on screen once at pick-up and projected on the label's own axes (the label may be turned).
-      const ax = contentAxes(s.rotate), along = vertical ? ax.y : ax.x, across = vertical ? ax.x : ax.y;
-      const span = (r: DOMRect, v: [number, number]): [number, number] => (v[0] ? (v[0] > 0 ? [r.left, r.right] : [-r.right, -r.left]) : v[1] > 0 ? [r.top, r.bottom] : [-r.bottom, -r.top]);
-      const els = [...(ref.current?.querySelectorAll<HTMLElement>("[data-part]") ?? [])];
-      const rectOf = (p: Part) => els.find((el) => el.dataset.part === p)?.getBoundingClientRect();
-      const centres = shown.map((p) => { const r = rectOf(p); if (!r) return 0; const [a, b] = span(r, along); return (a + b) / 2; });
-      const box = ref.current?.querySelector<HTMLElement>("[data-box]")?.getBoundingClientRect(), mine = rectOf(part);
-      let slots: number[] = [], at = 0;
-      if (box && mine) {
-        const [bl, bh] = span(box, across), [pl, ph] = span(mine, across), pad = s.paddingMm * PX_PER_MM * zoom;
-        slots = crossCentres(bl + pad, bh - pad, ph - pl); at = (pl + ph) / 2;
-      }
+      // Everything is measured once, at pick-up, along the label's own axes (the label may be turned).
+      const outer = ref.current?.querySelector<HTMLElement>("[data-box]")?.getBoundingClientRect();
+      const els = [...(ref.current?.querySelectorAll<HTMLElement>("[data-part]") ?? [])], mine = els.find((el) => el.dataset.part === part);
+      if (!outer || !mine) return;
+      // The automatic box includes the edge space as padding; the free box is already inside it.
+      const ax = contentAxes(s.rotate), pad = s.pos ? 0 : s.paddingMm * PX_PER_MM * zoom;
+      const inset = ([lo, hi]: [number, number]): [number, number] => [lo + pad, hi - pad];
+      const area: Spans = { x: inset(span(outer, ax.x)), y: inset(span(outer, ax.y)) };
+      const spans = (el: Element): Spans => { const r = ink(el, sideways); return { x: span(r, ax.x), y: span(r, ax.y) }; };
+      // Already free: the stored places stand. Still automatic: read where every part is drawn now.
+      const from = Object.fromEntries(PARTS.map((p) => {
+        const el = els.find((x) => x.dataset.part === p), r = el && !s.pos ? spans(el) : null;
+        return [p, s.pos?.[p] ?? (r ? { x: dragAxis(area.x, r.x, 0).at, y: dragAxis(area.y, r.y, 0).at } : { x: 0.5, y: 0.5 })];
+      })) as Places;
       e.currentTarget.setPointerCapture(e.pointerId);
-      setDrag({ part, from: shown.indexOf(part), x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false, centres, slots, at });
+      setDrag({ part, x: e.clientX, y: e.clientY, moved: false, area, held: spans(mine), from, sizes: s.pos ? {} : freeSizes(s, fitLabel(s, item)), dx: 0, dy: 0, to: from[part] });
     },
-    move: (e) => { if (drag) { const c = toContent(s.rotate, e.clientX - drag.x, e.clientY - drag.y); setDrag({ ...drag, dx: c.x, dy: c.y, moved: drag.moved || Math.hypot(c.x, c.y) > 6 }); } },
+    move: (e) => {
+      if (!drag || !onMove) return;
+      const c = toContent(s.rotate, e.clientX - drag.x, e.clientY - drag.y), was = drag.from[drag.part];
+      const x = dragAxis(drag.area.x, drag.held.x, c.x, was.x), y = dragAxis(drag.area.y, drag.held.y, c.y, was.y);
+      setDrag({ ...drag, dx: x.move, dy: y.move, to: { x: x.at, y: y.at }, moved: drag.moved || Math.hypot(c.x, c.y) > 4 });
+    },
     up: () => {
       if (!drag) return;
-      if (!drag.moved) onPick?.(drag.part);
-      else if (acrossWins) { if (drag.slots.length) { const c = nearestCross(drag.slots, drag.at + acrossMove); if (c !== s.cross[drag.part]) onPlace?.(drag.part, c); } }
-      else if (to >= 0 && to !== drag.from) onOrder?.(placePart(s, drag.part, to));
+      onPick?.(drag.part);
+      if (drag.moved) onMove?.({ ...drag.sizes, pos: { ...drag.from, [drag.part]: drag.to } });
       setDrag(null);
     },
     cancel: () => setDrag(null),
@@ -132,28 +166,32 @@ export function PrinterLabelPreview({ s, item, boxW, boxH, selected = null, onPi
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        setSizing({ x: e.clientX, y: e.clientY, w: frame.w, h: frame.h, start: { fontPt: s.fontPt, logoMm: s.logoMm, logoPct: s.logoPct, qrMm: s.qrSizeMm > 0 ? s.qrSizeMm : frame.w / zoom / PX_PER_MM } });
+        setSizing({ x: e.clientX, y: e.clientY, w: frame.w, h: frame.h, start: { fontPt: s.fontPt, logoMm: s.logoMm, logoPct: s.logoPct, qrMm: s.qrSizeMm > 0 ? s.qrSizeMm : frame.w / zoom / PX_PER_MM, textWidthMm: s.pos ? s.textWidthMm : 0 } });
       }}
       onPointerMove={(e) => {
         if (!sizing) return;
         const ratio = 1 + ((e.clientX - sizing.x) + (e.clientY - sizing.y)) / (sizing.w + sizing.h);
-        onResize(resizePatch(selected, sizing.start, logoIn(s), ratio));
+        onResize(resizePatch(selected, sizing.start, logoInside(s), ratio));
       }}
       onPointerUp={() => setSizing(null)} onPointerCancel={() => setSizing(null)} />
   );
   // The text box's width: a pill on its end edge, physical like the label (always left-to-right inside, then turned). axis = where the content's
-  // +x points on screen after the turn; a right-aligned column keeps its end edge, so its handle sits on the start edge and pulls the other way.
-  // A centred box grows on both sides, so the move counts twice (the edge stays under the pointer).
-  const flip = s.direction === "stacked" && s.align === "right", sideways = s.rotate === 90 || s.rotate === 270;
+  // +x points on screen after the turn. The handle sits on the edge that can move more and pulls that way: placed freely, the side with the
+  // bigger share of the box beyond its place; automatic, the start edge of a right-aligned column. The move counts 1 / that share (twice when
+  // centred), so the edge stays under the pointer.
+  const placed = s.pos?.text.x;
+  const flip = placed !== undefined ? placed > 0.5 : s.direction === "stacked" && s.align === "right";
   const axis = ({ 0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1] } as const)[s.rotate].map((v) => (flip ? -v : v));
-  const scale = s.direction === "stacked" && s.align !== "center" ? 1 : 2;
+  const scale = placed !== undefined ? 1 / Math.max(placed, 1 - placed) : s.direction === "stacked" && s.align !== "center" ? 1 : 2;
+  // Placed freely the box hugs the words, so a drag starts where a narrower limit begins to bite.
+  const narrowFrom = () => { const f = fitLabel(s, item); return Math.min(f.textRoomMm, textNeedMm(item.text, f.fontPt)); };
   const wHandle = onResize && frame && selected === "text" && (
     <span className={sideways ? "tp-width across" : "tp-width"} role="presentation"
       style={{ left: frame.x + (axis[0] > 0 ? frame.w : axis[0] < 0 ? 0 : frame.w / 2) - (sideways ? 9 : 3), top: frame.y + (axis[1] > 0 ? frame.h : axis[1] < 0 ? 0 : frame.h / 2) - (sideways ? 3 : 9) }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        setWidening({ x: e.clientX, y: e.clientY, startMm: (sideways ? frame.h : frame.w) / zoom / PX_PER_MM, max: fitLabel({ ...s, textWidthMm: 1000 }, item).textMm });
+        setWidening({ x: e.clientX, y: e.clientY, startMm: s.pos ? narrowFrom() : (sideways ? frame.h : frame.w) / zoom / PX_PER_MM, max: fitLabel({ ...s, textWidthMm: 1000 }, item).textMm });
       }}
       onPointerMove={(e) => {
         if (!widening) return;
