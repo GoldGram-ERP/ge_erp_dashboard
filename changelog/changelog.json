@@ -1,5 +1,22 @@
 [
  {
+  "version": "next",
+  "changes": [
+   {
+    "kind": "fixed",
+    "en": "Price board requests: choosing the outcome or sending a new attempt now finishes and returns to the request, and a notification opens its request even when you are already on the price board.",
+    "ar": "طلبات لوحة الأسعار: اختيار نتيجة الطلب أو إرسال محاولة جديدة بقى بيخلص ويرجعك للطلب، والإشعار بيفتح طلبه حتى لو انت واقف على لوحة الأسعار.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "new",
+    "en": "A request that became a customer order now shows the outcome and the order number, with a button that opens the customer order.",
+    "ar": "الطلب اللي بقى طلب عميل بيعرض دلوقتي نتيجته ورقم طلب العميل، ومعاه زرار بيفتح طلب العميل.",
+    "route": "/sales/price-board"
+   }
+  ]
+ },
+ {
   "version": "2.0.0",
   "date": "2026-11-29",
   "changes": [

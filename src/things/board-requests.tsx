@@ -12,11 +12,12 @@ import { backendFieldErrors, initialViewState } from "@/lib/fields";
 import { dateTimeText, intText, milligramsText } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { useT } from "@/lib/t";
+import { useRouter } from "@/i18n/navigation";
 import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
-import { REQUEST_KINDS, REQUEST_NOTE_MAX, isRequestDecider, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone } from "./price-requests-rules";
+import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, outcomeText, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone } from "./price-requests-rules";
 import { buildRequestsConfig } from "./price-requests";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
@@ -128,7 +129,7 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
 }
 
 /** «الطلبات»: own requests for a plain user, every branch's for a decider; the record in a sheet with its items, notes and the decision. */
-export function BoardRequests({ openId }: { openId?: string | null }) {
+export function BoardRequests({ openId, onClosed }: { openId?: string | null; onClosed?: () => void }) {
   const tr = useT();
   const { L, errorText } = tr;
   const { data: me } = useMe();
@@ -143,6 +144,8 @@ export function BoardRequests({ openId }: { openId?: string | null }) {
   const branches = useLookup(decider ? { path: "/branches", value: "id", label: "branchName", query: { pageSize: undefined } } : undefined).options ?? [];
   const datesWrong = Boolean(vs.filters.fromDate && vs.filters.toDate && vs.filters.toDate < vs.filters.fromDate);
   const [open, setOpen] = useState<Rec | null>(openId ? { id: openId } : null);
+  // A notification clicked while this list is already showing changes only the address: open that request.
+  useEffect(() => { if (openId) setOpen({ id: openId }); }, [openId]);
   const count = Number.isFinite(total) ? total : rows.length;
   const clear = () => { setQText(""); setVs(initialViewState(view)); };
 
@@ -203,7 +206,7 @@ export function BoardRequests({ openId }: { openId?: string | null }) {
         </div>
       )}
 
-      {open && <RequestSheet row={open} onClose={() => setOpen(null)} />}
+      {open && <RequestSheet key={String(open.id)} row={open} onClose={() => { setOpen(null); onClosed?.(); }} />}
     </div>
   );
 }
@@ -212,6 +215,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const [confirm, dialog] = useConfirm();
   const tr = useT();
   const { L, errorText } = tr;
+  const { data: me } = useMe();
   const qc = useQueryClient();
   const key = ["thing", "price-requests", "record", String(row.id)];
   const rec = useQuery<Rec>({ queryKey: key, queryFn: () => api(`/price-requests/${row.id}`) });
@@ -227,6 +231,10 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const subs: Rec[] = Array.isArray(full.subRequests) ? full.subRequests : [];
   const waiting = subs.find((s) => s.status === "pending");
   const reload = () => { void qc.invalidateQueries({ queryKey: ["thing", "price-requests"] }); };
+  // The outcome and new-attempt forms call this once saved; as a page it closed them, so here the sheet goes back to the request.
+  const formSaved = () => { setForm(""); reload(); };
+  const router = useRouter();
+  const orderHref = customerOrderHref(me, full.customerOrderId);
 
   async function act(what: Act) {
     if (busy) return;
@@ -274,8 +282,8 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }} kind="side" width="md" title={<>{L("طلب", "Request")} <Ltr>{code6(full.requestNumber)}</Ltr></>} footer={footer}>
       {form ? (form === "outcome"
-        ? <PriceRequestOutcomeForm row={full} close={() => setForm("")} reload={reload} tr={tr} />
-        : <PriceSubRequestForm row={full} close={() => setForm("")} reload={reload} tr={tr} />) : <div className="flex flex-col gap-4">
+        ? <PriceRequestOutcomeForm row={full} close={() => setForm("")} reload={formSaved} tr={tr} />
+        : <PriceSubRequestForm row={full} close={() => setForm("")} reload={formSaved} tr={tr} />) : <div className="flex flex-col gap-4">
         {fail && <Banner tone="error" live>{fail}</Banner>}
         {rec.isError && <Banner tone="warn" live>{L("ماعرفناش نجيب تفاصيل الطلب.", "Couldn't load the request.")}</Banner>}
         <Group>
@@ -286,6 +294,11 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
           <Row label={L("الوقت", "Time")}><Ltr>{dateTimeText(full.createdAt)}</Ltr></Row>
           {full.decidedByName ? <Row label={L("القرار", "Decision")}>{full.decidedByName} · <Ltr>{dateTimeText(full.decidedAt)}</Ltr></Row> : null}
           {full.decisionNote ? <Row label={L("ملاحظة القرار", "Decision note")}>{full.decisionNote}</Row> : null}
+          {full.outcome ? <Row label={L("نتيجة الطلب", "Outcome")}>{outcomeText(L, String(full.outcome))}</Row> : null}
+          {full.customerOrderNumber ? <Row label={L("طلب العميل", "Customer order")}>
+            <span className="flex flex-wrap items-center justify-between gap-2"><Ltr>{code6(full.customerOrderNumber)}</Ltr>
+              {orderHref && <Button size="sm" variant="soft" id="prq-open-order" onClick={() => router.push(orderHref)}>{L("افتح طلب العميل", "Open the customer order")}</Button>}</span>
+          </Row> : null}
         </Group>
         <Group title={L("الأصناف", "Items")}>
           {lines.map((l, i) => <Row key={i}><span className="flex justify-between gap-2"><b>{l.itemName}</b><span dir="ltr">× {l.quantity}</span></span></Row>)}
