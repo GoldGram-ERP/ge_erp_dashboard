@@ -15,7 +15,9 @@ import { milligramsText, piastresText } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { useT } from "@/lib/t";
 import { allPages } from "./sales-form-parts";
-import { useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { ToastHost } from "@/components/engine";
+import { withParams } from "@/components/engine/query";
 import { useSearchParams } from "next/navigation";
 import { boardTabs, tabFromAddress, type BoardTab } from "./price-requests-rules";
 import { BoardRequests, BoardSend } from "./board-requests";
@@ -121,6 +123,16 @@ export default function Page() {
   // The tabs (owner, 2026-11-25, backend #228), as main's old board: the board, Send a request and Requests; a notification link opens ?tab=requests&open=<id>.
   const search = useSearchParams();
   const [wantedTab, setTab] = useState<string>(() => search.get("tab") ?? "board");
+  // A notification clicked while the board is already open changes only the address: follow its tab.
+  const asked = search.get("tab"), address = search.toString();
+  useEffect(() => { if (asked) setTab(asked); }, [asked, address]);
+  // Closing a request takes it out of the address, so the same notification opens it again.
+  const pathname = usePathname();
+  const forgetRequest = () => {
+    if (!search.get("open")) return;
+    const rest = withParams(search.toString(), { open: null });
+    router.replace(rest ? `${pathname}?${rest}` : pathname, { scroll: false });
+  };
   const pageTabs = boardTabs();
   const tab: BoardTab = tabFromAddress(wantedTab);
   const lean = winner(netA, netB, "lower");
@@ -170,7 +182,7 @@ export default function Page() {
       )}
       {tab === "send" && <BoardSend picked={chosen.map((e) => ({ id: e.id, itemName: e.itemName, brandName: e.brandName, weightMg: e.weightMg, quantity: pickOf(e.id) }))} boardBranchId={branchId}
         onStep={pickBump} onRemove={toggle} onPickMore={() => setTab("board")} onSent={() => { setSelected([]); setPicks({}); setTab("requests"); }} />}
-      {tab === "requests" && <BoardRequests openId={search.get("open")} />}
+      {tab === "requests" && <BoardRequests openId={search.get("open")} onClosed={forgetRequest} />}
 
       {tab === "board" && <>
       {board.isError && <Banner tone="warn" live>{L("مش قادر أحدّث دلوقتي، الأسعار دي آخر حاجة وصلت", "Can't refresh now; these are the last prices received")}</Banner>}
@@ -292,6 +304,7 @@ export default function Page() {
         <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
       </ActionBar>
       </>}
+      <ToastHost />{/* the saved messages of the request tabs and a new notification's «Open» */}
     </div>
   );
 }

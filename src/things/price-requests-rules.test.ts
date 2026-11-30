@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL_REQUEST_KINDS, OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, isRequestDecider, outcomeText, readOutcomeForm,
+  ALL_REQUEST_KINDS, OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, isRequestDecider, outcomeText, readOutcomeForm,
   readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress,
 } from "./price-requests-rules";
 
@@ -8,6 +8,18 @@ import {
 const L = (_ar: string, en: string) => en;
 const item = "00000000-0000-4000-8000-000000000001";
 const item2 = "00000000-0000-4000-8000-000000000002";
+
+describe("the link to the customer order of a request", () => {
+  const me = { userType: "user", businessRole: "accountant", screens: ["gold-sales/customer-orders"] };
+  it("opens the order for a person with the Customer orders screen", () => {
+    expect(customerOrderHref(me, item)).toBe(`/sales/customer-orders?open=${item}`);
+  });
+  it("is absent without the screen or without an order", () => {
+    expect(customerOrderHref({ ...me, screens: ["gold-sales/price-board"] }, item)).toBeNull();
+    expect(customerOrderHref(me, null)).toBeNull();
+    expect(customerOrderHref(undefined, item)).toBeNull();
+  });
+});
 
 describe("who decides and who gets the tabs", () => {
   it("an Admin, the Super admin and an accountant decide", () => {

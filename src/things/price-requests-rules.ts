@@ -47,6 +47,10 @@ export type Outcome = (typeof OUTCOMES)[number];
 export const outcomeText = (L: L, outcome: string): string => (outcome === "customer_order" ? L("طلب عميل", "Customer order") : requestKindText(L, outcome));
 export const isOutcome = (v: string): v is Outcome => (OUTCOMES as readonly string[]).includes(v);
 
+/** The page of the customer order a request became, for a person with the Customer orders screen; otherwise none (the number alone is shown). */
+export const customerOrderHref = (me: Person, orderId: unknown): string | null =>
+  typeof orderId === "string" && orderId !== "" && me?.screens?.includes("gold-sales/customer-orders") ? `/sales/customer-orders?open=${encodeURIComponent(orderId)}` : null;
+
 export const cancelReasonText = (L: L, reason: string): string =>
   reason === "expired" ? L("انتهت مهلة الـ10 دقائق من غير محاولة جديدة", "The 10 minutes ran out with no new attempt")
     : reason === "order_cancelled" ? L("تم إلغاء طلب العميل", "The customer order was cancelled")
