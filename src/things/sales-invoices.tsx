@@ -32,6 +32,9 @@ const categorySpec = { path: "/categories", value: "id", label: "categoryName", 
 
 // The invoice types that are confirmed with the Taslem button.
 const TASLEM_TYPES = ["delivery", "handover", "shipping"];
+/** The Cairo day an invoice was delivered; an older backend sends only the Taslem stamp. */
+const deliveredDay = (r: Row): string | null => { const at = r.deliveredAt ?? r.taslemAt; return at ? dateTimeText(at).slice(0, 10) : null; };
+
 export const makeConfig: MakeConfig = (tr): ThingConfig => {
   const { t, L } = tr;
   const m = (k: string, v?: Record<string, string>) => t("gold-sales", `salesInvoices.${k}`, v);
@@ -64,6 +67,8 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     { key: "sellerName", label: m("seller") },
     { key: "lineCount", label: m("lineCount"), type: "int" },
     { key: "cashTotal", label: m("cashTotal"), type: "money" },
+    // The day it was delivered, beside a delivered invoice (owner, 2026-12-01); the server does not sort by it.
+    { key: "deliveredAt", label: tr.L("تاريخ التسليم", "Delivery date"), type: "date", sortable: false, get: (r) => deliveredDay(r) },
   ];
 
   const sc = (key: string, type: Column["type"], get: (r: Row) => unknown, extra: Partial<Column> = {}): Column => ({ key, label: t("gold-sales", `salesReport.columns.${key}`), type, get, ...extra });
@@ -76,6 +81,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     sc("averagePricePerGram", "money", (r) => r.averagePricePerGram), sc("goldPricePerGram", "money", (r) => r.goldPricePerGram),
     sc("discount", "money", (r) => r.discount, { sortable: false }),             // not a sort column of the backend
     sc("totalSalePrice", "money", (r) => r.totalSalePrice),
+    sc("deliveredAt", "date", (r) => deliveredDay(r), { sortable: false }),
   ];
   const pc = (key: string, type: Column["type"], get: (r: Row) => unknown): Column => ({ key, label: t("gold-sales", `salesByPeriod.columns.${key}`), type, get });
   const periodCols: Column[] = [pc("date", "date", (r) => r.date), pc("invoices", "int", (r) => r.invoices), pc("pieces", "int", (r) => r.pieces), pc("weight", "weight", (r) => r.weightMg), pc("cash", "money", (r) => r.cash), pc("bank", "money", (r) => r.bank), { ...pc("discount", "money", (r) => r.discount), sortable: false }, pc("total", "money", (r) => r.total)];

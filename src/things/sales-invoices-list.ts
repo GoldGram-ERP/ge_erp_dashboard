@@ -5,7 +5,7 @@ import type { Row } from "@/lib/engine-types";
 import { latinNumber } from "@/lib/format";
 import { PIECE_CODE } from "@/lib/piece-code";
 
-const asListItem = (inv: Row) => ({ branchChangedAt: inv.branchChange?.changedAt ?? null, id: inv.id, invoiceType: inv.invoiceType, employeeId: inv.employeeId, sellerName: inv.employeeName, invoiceNumber: inv.invoiceNumber, branchId: inv.branchId, invoiceDate: inv.invoiceDate, customerName: inv.customerName, customerPhone: inv.customerPhone, isGift: inv.isGift, lineCount: inv.totals.lineCount, cashTotal: inv.cashTotal, createdAt: inv.createdAt, deletedAt: inv.deletedAt });
+const asListItem = (inv: Row) => ({ branchChangedAt: inv.branchChange?.changedAt ?? null, id: inv.id, invoiceType: inv.invoiceType, employeeId: inv.employeeId, sellerName: inv.employeeName, invoiceNumber: inv.invoiceNumber, branchId: inv.branchId, invoiceDate: inv.invoiceDate, customerName: inv.customerName, customerPhone: inv.customerPhone, isGift: inv.isGift, lineCount: inv.totals.lineCount, cashTotal: inv.cashTotal, createdAt: inv.createdAt, deletedAt: inv.deletedAt, taslemAt: inv.taslemAt ?? null, deliveredAt: inv.deliveredAt ?? inv.taslemAt ?? null });
 const nothingFound = () => ({ items: [], page: 1, pageSize: 20, total: 0, totals: { invoices: 0, pieces: 0, totalPiastres: 0 } });
 /** `only`: the list holds one invoice type, so a piece sold on an invoice of another type is not shown there. */
 async function findByPiece(code: string, signal?: AbortSignal, only?: string) {

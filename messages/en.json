@@ -2017,6 +2017,7 @@
     "averagePricePerGram": "Average price per gram",
     "goldPricePerGram": "Gold price per gram at the sale",
     "discount": "Cash discount",
+    "deliveredAt": "Delivery date",
     "totalSalePrice": "Total sale price after the discount",
     "pieceImage": "Piece image"
    }

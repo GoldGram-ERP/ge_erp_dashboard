@@ -36,6 +36,10 @@ describe("the Sales invoices list", () => {
 describe("a list of one type", () => {
   const found = (invoiceType: string) => ({ id: "i1", invoiceType, invoiceNumber: 5, cashTotal: 100, totals: { lineCount: 1 } });
   const load = historyLoader(async () => page, "shipping");
+  it("keeps the delivery date of an invoice found by its piece code (owner, 2026-12-01)", async () => {
+    asked.mockResolvedValue({ ...found("shipping"), taslemAt: "2026-11-30T10:00:00.000Z" });
+    expect((await load({ search: "AB1234" }, {})).items[0]).toMatchObject({ deliveredAt: "2026-11-30T10:00:00.000Z" });
+  });
   it("shows a piece sold on an invoice of its type only", async () => {
     asked.mockResolvedValue(found("shipping"));
     expect((await load({ search: "AB1234" }, {})).total).toBe(1);

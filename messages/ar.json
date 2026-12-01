@@ -2017,6 +2017,7 @@
     "averagePricePerGram": "متوسط سعر الجرام",
     "goldPricePerGram": "سعر الذهب وقت البيع",
     "discount": "خصم نقدي",
+    "deliveredAt": "تاريخ التسليم",
     "totalSalePrice": "إجمالي سعر البيع بعد الخصم",
     "pieceImage": "صورة القطعة"
    }
