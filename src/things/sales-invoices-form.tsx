@@ -29,6 +29,8 @@ import { Link as NavLink } from "@/i18n/navigation";
 import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
 import { HmGiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
 import { PieceScanner } from "./piece-scanner";
+import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
+import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
 
 type Line = Row;
 const fills = (line: Row, piece: Row) => line.itemName === piece.itemName && line.karat === piece.karat;
@@ -79,6 +81,9 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const [gift, setGift] = useState(Boolean(edit?.isGift));
   const [recipient, setRecipient] = useState<Recipient>({ name: edit?.giftRecipientName ?? "", phone: edit?.giftRecipientPhone ?? "" });
   const [recipientErr, setRecipientErr] = useState<RecipientErrors>({});
+  // Another receiver (owner, 2026-12-01): the saved one, or on a new invoice from a reservation the reservation's.
+  const [receiver, setReceiver] = useState(() => receiverStateOf(edit));
+  const [receiverErr, setReceiverErr] = useState<ReceiverErrors>({});
   const [saving, setSaving] = useState(false);
   const [governorate, setGovernorate] = useState<string>(edit?.deliveryGovernorate ?? "");
   const saveKey = useRef(newSaveKey());
@@ -90,6 +95,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     let r: Row | null = null, g = false;
     try { r = await api(`/reservations/${reservationId}`); g = Boolean(r?.deletedAt); } catch (e) { g = e instanceof ApiFailure && e.status === 404; }
     setMade(r); setGone(g);
+    if (r && !edit) setReceiver(receiverStateOf(r));
     // The invoice made from a reservation sells the pieces it holds (issue #36): they are the lines, read with their prices; nothing is scanned here.
     if (r && !edit && r.pieces?.length) {
       const found = await Promise.all((r.pieces as Row[]).map((p) => api("/piece-look-up", { query: { pieceCode: p.pieceCode } }).catch(() => null)));
@@ -225,6 +231,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
       else if ((row = /^lines\.(\d+)\.(pieceCode|linePrice)$/.exec(f.field))) { const line = lines[+row[1]]; if (line) lerr[line.pieceCode] = key === "pieceNotForSale" ? errorText({ message: key }) : texts[f.field]; }
       else if (f.field === "giftRecipientName" || f.field === "giftRecipientPhone") setRecipientErr((prev) => ({ ...prev, [f.field === "giftRecipientName" ? "name" : "phone"]: texts[f.field] }));
       else if (f.field === "lines") out.pieceCode = texts[f.field];
+      else if (f.field === "receiverName" || f.field === "receiverPhone") setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "phone"]: texts[f.field] }));
       else if (["invoiceType", "branchId", "cashDiscount", "customerPhone", "customerName", "nationalId", "deliveryGovernorate"].includes(f.field)) {
         if (f.field.startsWith("customer") || f.field === "nationalId") cust.setError(f.field, { type: "server", message: texts[f.field] }); else out[f.field] = texts[f.field];
       } else gen = texts[f.field] ?? errorText(e.error);
@@ -246,6 +253,9 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     const rErr = gift ? checkRecipient(tr, recipient) : {};
     setRecipientErr(rErr);
     if (rErr.name || rErr.phone) e.giftRecipient = "x";
+    const xErr = checkReceiver(tr, receiver);
+    setReceiverErr(xErr);
+    if (xErr.name || xErr.phone) e.receiver = "x";
     let gen = "";
     if (made && today() < String(made.date).slice(0, 10)) gen = m("invoiceBeforeReservation", { date: String(made.date).slice(0, 10) });   // the day cannot precede the reservation
     setSubmitted(true); setErrs(e); setGeneral(gen);
@@ -265,6 +275,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
       ...(d.sent && !made ? { cashDiscount: d.sent } : {}),   // the kind and the number typed; the backend works the discount out itself (a reservation invoice has the reservation's)
       ...(fromHolds ? {} : { lines: lines.map((l) => ({ pieceCode: l.pieceCode })) }),   // from a reservation: the backend sells the held pieces
       ...(gift ? { isGift: true, giftRecipientName: recipient.name.trim(), giftRecipientPhone: latinNumber(recipient.phone.trim()) } : {}),
+      ...receiverBody(receiver, Boolean((edit ?? made)?.receiverName)),
       ...(made ? (edit ? {} : { reservationId: made.id }) : { customerName: String(c.customerName).trim(), customerPhone: latinNumber(String(c.customerPhone).trim()), nationalId: latinNumber(String(c.nationalId ?? "").trim()) }),
     };
     try {
@@ -405,6 +416,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
                   onChange={(v) => { setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); edited(); }} />
               </Field></div>}
             <HmGiftFields tr={tr} on={gift} onToggle={(v) => { setGift(v); setRecipientErr({}); edited(); }} value={recipient} onChange={(v) => { setRecipient(v); setRecipientErr({}); }} errors={recipientErr} />
+            <HmReceiverFields value={receiver} onChange={(v) => { setReceiver(v); setReceiverErr({}); edited(); }} errors={receiverErr} disabled={saving} />
           </div>
         </Group></div>}
 

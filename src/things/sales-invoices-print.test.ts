@@ -21,7 +21,7 @@ const groupsFrom = (lines: any[]) => lines.map((l) => ({ itemName: l.itemName, k
 const weightsFrom = (lines: any[]) => ["24", "21"].flatMap((k) => { const of = lines.filter((l) => l.karat === k); return of.length ? [{ karat: k, weight: of.reduce((s, l) => s + l.weight, 0) }] : []; });
 const invoice = (over: Record<string, any> = {}) => ({
   layout: "a4", shopName: "GoldGram", branchName: "كايرو بيزنس بلازا", invoiceNumber: 142, invoiceDate: "2026-10-21", invoiceTime: "18:03",
-  isGift: false, customerName: "أحمد محمد علي", customerPhone: "01012345678", nationalId: "29001011234567",
+  isGift: false, receiver: null, customerName: "أحمد محمد علي", customerPhone: "01012345678", nationalId: "29001011234567",
   karatPrices: [{ karat: "24", pricePerGram: 684_200 }, { karat: "21", pricePerGram: 598_500 }],
   footer: null,
   lines: [line(1, "21", 5000, 2_992_500, 24_944), line(2, "24", 1000, 684_200, 24_944)],
@@ -122,6 +122,14 @@ describe("the preprinted invoice", () => {
     const html = renderInvoice(invoice({ totals: { ...invoice().totals, discount: 100_00, total: 3_716_588 } }), tFor("ar"), true);
     expect(html).toContain("خصم نقدي");
     expect(html).toContain("LE -100.00");
+  });
+
+  it("prints another receiver under the customer, who stays (owner, 2026-12-01)", () => {
+    for (const layout of ["a4", "receipt", "thermal"]) {
+      const html = renderInvoice(invoice({ layout, receiver: { name: "عمر", phone: "01055555555" } }), tFor("ar"), true);
+      for (const must of ["أحمد محمد علي", "01012345678", "المستلم", "عمر", "تليفون المستلم", "01055555555"]) expect(html, `${layout}: ${must}`).toContain(must);
+      expect(renderInvoice(invoice({ layout }), tFor("ar"), true), layout).not.toContain("المستلم");
+    }
   });
 
   it("a gift has the same shape with no National ID and no prices", () => {

@@ -1765,6 +1765,7 @@
    "seller": "Seller",
    "customer": "Customer",
    "recipient": "Recipient",
+   "recipientPhone": "Recipient phone",
    "phone": "Phone",
    "pieceCode": "Piece code",
    "item": "Item",

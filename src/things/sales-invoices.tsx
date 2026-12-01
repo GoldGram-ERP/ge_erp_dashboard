@@ -19,6 +19,7 @@ import { SwitchPieces } from "@/components/fields/SwitchPieces";
 import { SalesInvoiceForm } from "./sales-invoices-form";
 import { historyLoader, readCounterList } from "./sales-invoices-list";
 import { useAccess } from "./sales-access";
+import { ReceiverSection } from "@/components/fields/ReceiverSection";
 import { BankKvs, TotalsBar, bankNamesOf, savedBar } from "./payment-block";
 import { governorateName } from "@/lib/governorates";
 import { INVOICE_PAGE_KINDS, kindFilters } from "./sales-invoices-filters";
@@ -182,6 +183,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
           <Section title={r.isGift ? m("buyerInternal") : m("customer")}>
             <Kv k={m("customerName")}>{r.customerName ?? ""}</Kv><Kv k={m("customerPhone")}><Ltr>{r.customerPhone ?? ""}</Ltr></Kv><Kv k={m("nationalId")}><Ltr>{r.nationalId ?? ""}</Ltr></Kv>
           </Section>
+          <ReceiverSection row={r} />
           <Section title={m("pieces")} wide>
             <SortedTable tableId="invoice-lines" rows={r.lines as Row[]} rowKey={(l) => String(l.lineNumber)} cols={[
               { key: "n", label: m("lineHeading"), kind: "number", get: (l) => l.lineNumber, show: (l) => l.lineNumber },
