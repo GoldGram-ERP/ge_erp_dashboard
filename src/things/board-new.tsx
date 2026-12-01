@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Option } from "@/lib/engine-types";
-import { milligramsText, piastresText } from "@/lib/format";
+import { milligramsShort, milligramsText, piastresShort, piastresText } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { useT } from "@/lib/t";
 import { allPages } from "./sales-form-parts";
@@ -24,7 +24,7 @@ import { BoardRequests, BoardSend } from "./board-requests";
 import { dateText, timeText } from "@/lib/format";
 import type { BoardPrice } from "./price-board-rules";
 import { brandsOf } from "@/lib/items";
-import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, toggleId, totalsOf, winner, type Board, type BoardItem, type Entry } from "./price-board-rules";
+import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
 import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td, Tr } from "@/components/hallmark";
 
 const money = (p: number | null | undefined) => (p === null || p === undefined ? "—" : piastresText(p));
@@ -78,8 +78,16 @@ export default function Page() {
   const optionsA = useMemo(() => entries.map(optionOf), [entries]);
   const optionsB = useMemo(() => candidates.map(optionOf), [candidates]);
 
-  // Stock shows a word only, never a count (owner, 2026-11-25): in stock or not.
-  const stockText = (e: BoardItem) => (e.sellable ? L("متاح", "In stock") : L("مش متاح", "Out of stock"));
+  // Stock says in stock or not; at 1 to 3 pieces it says how many are left, in amber (owner, 2026-12-01).
+  const stockChip = (e: BoardItem) => {
+    const stock = stockStateOf(e);
+    if (stock.kind === "out") return <Chip tone="carnelian">{L("مش متاح", "Out of stock")}</Chip>;
+    if (stock.kind === "low") return <Chip tone="amber">{L(`باقي ${stock.left}`, `${stock.left} left`)}</Chip>;
+    return <Chip tone="malachite">{L("متاح", "In stock")}</Chip>;
+  };
+  // The cards show a sale to the customer unless a person switches to buying from them.
+  const [side, setSide] = useState<BoardSide>("sell");
+  const charge = (label: string, p: number | null) => <span>{label} <span dir="ltr">{piastresShort(p)}</span></span>;
 
   const price = board.data?.price;
 
@@ -196,6 +204,7 @@ export default function Page() {
           </Group>
 
           <div role="search" className="flex flex-wrap items-center gap-2">
+            <Segmented<BoardSide> label={L("بيع ولا شراء", "Sell or buy")} value={side} onChange={setSide} options={[{ value: "sell", label: L("بيع", "Sell") }, { value: "buy", label: L("شراء", "Buy") }]} />
             {brandCount > 1 && (brandCount <= 3
               ? <Segmented label={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} />
               : <span><Select prefix={L("الماركة", "Brand")} ariaLabel={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} /></span>)}
@@ -217,15 +226,22 @@ export default function Page() {
                     <Row key={it.id} className={selected.includes(it.id) ? "bg-selected" : undefined}>
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <Checkbox checked={selected.includes(it.id)} onChange={() => toggle(it.id)} label={it.itemName}
-                          hint={<><span dir="ltr">{grams(it.weightMg)}</span> · {L("عيار", "Karat")} <span dir="ltr">{it.karat}</span>{it.nickname ? ` · ${it.nickname}` : ""}</>} />
+                          hint={<span className="font-bold text-secondary"><span dir="ltr">{milligramsShort(it.weightMg)} g</span> · {L("عيار", "Karat")} <span dir="ltr">{it.karat}</span>{it.nickname ? ` · ${it.nickname}` : ""}</span>} />
                         <span className="flex flex-col items-end gap-1">
-                          <b className="text-[0.9375rem] font-bold" dir="ltr">{money(it.total)}</b>
-                          <Chip tone={it.sellable ? "malachite" : "carnelian"}>{stockText(it)}</Chip>
+                          <b className="text-[0.9375rem] font-bold" dir="ltr">{money(side === "sell" ? it.total : it.buyTotal)}</b>
+                          {stockChip(it)}
                         </span>
                       </div>
-                      <div className="meta mt-0.5 flex flex-wrap gap-x-3 ps-[2.125rem]">
-                        <span>{L("مصنعية", "Workmanship")} <span dir="ltr">{money(it.workmanship)}</span></span>
-                        <span>{L("كاش باك", "Cashback")} <span dir="ltr">{money(it.cashback)}</span></span>
+                      {/* A sale: workmanship per gram and for the piece, cashback per gram only. A buy: cashback per gram and for the piece (owner, 2026-12-01). */}
+                      <div className="meta mt-0.5 flex flex-wrap gap-x-3 ps-[2.125rem] font-bold text-secondary">
+                        {side === "sell" ? <>
+                          {charge(L("مصنعية الجرام", "Workmanship / g"), it.workmanshipPerGram)}
+                          {charge(L("إجمالي المصنعية", "Workmanship total"), it.workmanship)}
+                          {charge(L("كاش باك الجرام", "Cashback / g"), it.cashbackPerGram)}
+                        </> : <>
+                          {charge(L("كاش باك الجرام", "Cashback / g"), it.cashbackPerGram)}
+                          {charge(L("إجمالي الكاش باك", "Cashback total"), it.cashback)}
+                        </>}
                       </div>
                     </Row>
                   ))}

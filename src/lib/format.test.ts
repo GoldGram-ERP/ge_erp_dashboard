@@ -35,6 +35,25 @@ describe("gold weight is whole milligrams", () => {
   it("latinNumber maps digits", () => { expect(latinNumber("٠١٢٫٥")).toBe("012.5"); });
 });
 
+import { milligramsShort, piastresShort } from "./format";
+describe("the short forms", () => {
+  it("drop the piastres only when there are none", () => {
+    expect(piastresShort(550000)).toBe("5,500");
+    expect(piastresShort(550050)).toBe("5,500.50");
+    expect(piastresShort(550005)).toBe("5,500.05");
+    expect(piastresShort(0)).toBe("0");
+    expect(piastresShort(null)).toBe("—");
+  });
+  it("drop the zeros a weight does not need", () => {
+    expect(milligramsShort(100000)).toBe("100");
+    expect(milligramsShort(1000000)).toBe("1,000");
+    expect(milligramsShort(2500)).toBe("2.5");
+    expect(milligramsShort(31104)).toBe("31.104");
+    expect(milligramsShort(0)).toBe("0");
+    expect(milligramsShort(undefined)).toBe("—");
+  });
+});
+
 import { dateTimeText as dtt, timeText as tt } from "./format";
 describe("12-hour time", () => {
   it("shows the Cairo clock with AM/PM, never 24 hours", () => {

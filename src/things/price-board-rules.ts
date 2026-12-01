@@ -1,10 +1,13 @@
 import { typedMilligrams } from "@/lib/format";
+import { lowStockOf } from "@/lib/items";
 // The Price board's pure rules (owner, 2026-11-22): what the comparison offers as the second item, and the numbers of its table.
 // Money is whole piastres, weight whole milligrams, as the API sends them.
 export type BoardItem = {
   id: string; itemCode: number; itemName: string; nickname: string | null; karat: string; weightMg: number;
   workmanshipPerGram: number; cashbackPerGram: number;
   goldValue: number | null; workmanship: number | null; cashback: number | null; total: number | null;
+  /** What the shop pays the customer for one piece: gold at the buy price + cashback. */
+  buyTotal: number | null;
   stockCount: number; stockAvailable: boolean; sellable: boolean;
 };
 export type BoardBrand = { id: string; name: string; items: BoardItem[] };
@@ -13,6 +16,17 @@ export type Board = { price: BoardPrice | null; brands: BoardBrand[] };
 
 export type Entry = BoardItem & { brandId: string; brandName: string };
 
+
+/** What a card says about stock (owner, 2026-12-01): out when it cannot be sold now; low, with the pieces left, at 1 to 3; plain in stock above that. */
+export type StockState = { kind: "in" } | { kind: "low"; left: number } | { kind: "out" };
+export function stockStateOf(e: Pick<BoardItem, "sellable" | "stockCount">): StockState {
+  if (!e.sellable) return { kind: "out" };
+  const left = lowStockOf(e.stockCount);
+  return left === null ? { kind: "in" } : { kind: "low", left };
+}
+
+/** Which prices the cards show (owner, 2026-12-01): a sale to the customer, or a buy from the customer. */
+export type BoardSide = "sell" | "buy";
 
 /** Every item of the board, each with its brand. */
 export const entriesOf = (brands: readonly BoardBrand[]): Entry[] => brands.flatMap((b) => b.items.map((i) => ({ ...i, brandId: b.id, brandName: b.name })));
