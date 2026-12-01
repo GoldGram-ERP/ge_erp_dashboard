@@ -57,19 +57,27 @@ export const times = (value: number | null, n: number): number | null => (value 
 /** A card selected or freed: added at the end of the selection, or removed. */
 export const toggleId = (ids: readonly string[], id: string): string[] => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
-/** One row of the selected list for n pieces: the price of one piece, and workmanship, cashback and total for all n. */
-export type SelectedRow = { price: number | null; workmanship: number | null; cashback: number | null; total: number | null };
-export const rowOf = (e: Pick<BoardItem, "total" | "workmanship" | "cashback">, n: number): SelectedRow => ({
-  price: e.total, workmanship: times(e.workmanship, n), cashback: times(e.cashback, n), total: times(e.total, n),
-});
+/** One row of the selected list for n pieces: the price of one piece, and gold value, workmanship, cashback and total for all n.
+ *  A sale's price holds the workmanship; a buy's holds the cashback (paid on top of the gold) and no workmanship at all (owner, 2026-12-01). */
+export type SelectedRow = { price: number | null; goldValue: number | null; workmanship: number | null; cashback: number | null; total: number | null };
+export function rowOf(e: Pick<BoardItem, "total" | "workmanship" | "cashback" | "buyTotal">, n: number, side: BoardSide = "sell"): SelectedRow {
+  const price = side === "sell" ? e.total : e.buyTotal;
+  const fee = side === "sell" ? e.workmanship : e.cashback;
+  return {
+    price,
+    goldValue: times(price === null || fee === null ? null : price - fee, n),   // never price + fee
+    workmanship: side === "sell" ? times(e.workmanship, n) : 0,
+    cashback: times(e.cashback, n),
+    total: times(price, n),
+  };
+}
 
 /** The foot of the selected list. `incomplete` when some row has no price (no gold price today): then the sums would be wrong and the screen shows a dash. */
 export function totalsOf(rows: readonly SelectedRow[]): { workmanship: number; cashback: number; total: number; goldValue: number; incomplete: boolean } {
   const sum = (pick: (r: SelectedRow) => number | null) => rows.reduce((s, r) => s + (pick(r) ?? 0), 0);
   return {
     workmanship: sum((r) => r.workmanship), cashback: sum((r) => r.cashback), total: sum((r) => r.total),
-    // A piece's price already holds its workmanship, so the gold alone is the total less the workmanship (never total + workmanship).
-    goldValue: sum((r) => r.total) - sum((r) => r.workmanship),
+    goldValue: sum((r) => r.goldValue),
     incomplete: rows.some((r) => r.total === null || r.workmanship === null || r.cashback === null),
   };
 }

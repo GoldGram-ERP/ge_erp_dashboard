@@ -80,15 +80,25 @@ describe("the selected cards", () => {
     expect(toggleId(["a"], "b")).toEqual(["a", "b"]);
     expect(toggleId(["a", "b"], "a")).toEqual(["b"]);
   });
-  it("prices a row: one piece's price, and workmanship, cashback and total for n pieces", () => {
-    expect(rowOf({ total: 1_659_00, workmanship: 43, cashback: 28 }, 3)).toEqual({ price: 1_659_00, workmanship: 129, cashback: 84, total: 4_977_00 });
-    expect(rowOf({ total: null, workmanship: null, cashback: null }, 3)).toEqual({ price: null, workmanship: null, cashback: null, total: null });
+  const none = { total: null, workmanship: null, cashback: null, buyTotal: null };
+  it("prices a row: one piece's price, and gold, workmanship, cashback and total for n pieces", () => {
+    expect(rowOf({ total: 1_659_00, workmanship: 43, cashback: 28, buyTotal: 1_500_00 }, 3)).toEqual({ price: 1_659_00, goldValue: 4_975_71, workmanship: 129, cashback: 84, total: 4_977_00 });
+    expect(rowOf(none, 3)).toEqual({ price: null, goldValue: null, workmanship: null, cashback: null, total: null });
   });
   it("adds the rows for the foot, and flags a row without a price", () => {
-    const rows = [rowOf({ total: 100, workmanship: 10, cashback: 4 }, 2), rowOf({ total: 50, workmanship: 5, cashback: 1 }, 1)];
+    const rows = [rowOf({ total: 100, workmanship: 10, cashback: 4, buyTotal: 90 }, 2), rowOf({ total: 50, workmanship: 5, cashback: 1, buyTotal: 41 }, 1)];
     expect(totalsOf(rows)).toEqual({ workmanship: 25, cashback: 9, total: 250, goldValue: 225, incomplete: false });
-    expect(totalsOf([...rows, rowOf({ total: null, workmanship: null, cashback: null }, 1)]).incomplete).toBe(true);
+    expect(totalsOf([...rows, rowOf(none, 1)]).incomplete).toBe(true);
     expect(totalsOf([])).toEqual({ workmanship: 0, cashback: 0, total: 0, goldValue: 0, incomplete: false });
+  });
+  it("on a buy, uses the buy price, counts no workmanship, and takes the cashback out of the gold value", () => {
+    const e = { total: 100, workmanship: 10, cashback: 4, buyTotal: 90 };
+    expect(rowOf(e, 2, "buy")).toEqual({ price: 90, goldValue: 172, workmanship: 0, cashback: 8, total: 180 });
+    const rows = [rowOf(e, 2, "buy"), rowOf({ total: 50, workmanship: 5, cashback: 1, buyTotal: 41 }, 1, "buy")];
+    expect(totalsOf(rows)).toEqual({ workmanship: 0, cashback: 9, total: 221, goldValue: 212, incomplete: false });
+  });
+  it("flags a buy row without a buy price, though the sale is priced", () => {
+    expect(totalsOf([rowOf({ total: 100, workmanship: 10, cashback: 4, buyTotal: null }, 1, "buy")]).incomplete).toBe(true);
   });
 });
 
