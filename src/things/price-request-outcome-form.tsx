@@ -58,7 +58,7 @@ export default function PriceRequestOutcomeForm({ row, close, reload, tr }: Cust
     <form id="prout" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); void submit(); }}>
       <div id="banners">{general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}</div>
       <div className="card"><h3>{L(`نتيجة الطلب ${code6(row?.requestNumber)}`, `Outcome of request ${code6(row?.requestNumber)}`)}</h3>
-        <div className="help"><ItemQuantities lines={((row?.lines ?? []) as Row[]).map((l) => ({ name: l.itemName, quantity: l.quantity }))} /></div>
+        <div className="help"><ItemQuantities lines={((row?.acceptedLines ?? row?.lines ?? []) as Row[]).map((l) => ({ name: l.itemName, quantity: l.quantity }))} /></div>
         <div className="formgrid">
           <div className="field" data-k="outcome" data-err={errs.outcome ? "" : undefined}><label htmlFor="prout-outcome">{L("نتيجة الطلب", "What it becomes")} *</label>
             <Choice tr={tr} id="prout-outcome" searchable={false} options={PICKABLE_OUTCOMES.map((o) => [o, outcomeText(L, o)])} value={form.outcome} invalid={Boolean(errs.outcome)} onChange={(v) => set("outcome", v)} />{err("outcome")}</div>

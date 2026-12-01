@@ -94,7 +94,7 @@ export const buildRequestsConfig = (tr: Tr, decider: boolean): ThingConfig => {
         { key: "kind", label: L("النوع", "Type"), sortable: false, render: (r) => requestKindText(L, String(r.kind ?? "")) },
         ...branchColumn,
         { key: "requesterName", label: L("المرسل", "Sent by") },
-        { key: "lines", label: L("الأصناف", "Items"), sortable: false, render: (r) => <ItemQuantities lines={(r.lines ?? []).map((l: Row) => ({ name: l.itemName, quantity: l.quantity }))} /> },
+        { key: "lines", label: L("الأصناف", "Items"), sortable: false, render: (r) => <ItemQuantities lines={(r.acceptedLines ?? r.lines ?? []).map((l: Row) => ({ name: l.itemName, quantity: l.quantity }))} /> },
         { key: "status", label: L("الحالة", "Status"), sortable: false, render: badge },
         { key: "notesCount", label: L("الملاحظات", "Notes"), type: "int" },
       ],
@@ -104,7 +104,7 @@ export const buildRequestsConfig = (tr: Tr, decider: boolean): ThingConfig => {
       endpoint: (r) => `/price-requests/${r.id}`,
       render: (full) => {
         const notes: Row[] = Array.isArray(full.notes) ? full.notes : [];
-        const lines: Row[] = Array.isArray(full.lines) ? full.lines : [];
+        const lines: Row[] = Array.isArray(full.acceptedLines ?? full.lines) ? (full.acceptedLines ?? full.lines) : [];
         const subs: Row[] = Array.isArray(full.subRequests) ? full.subRequests : [];
         return (
           <>
@@ -180,7 +180,7 @@ export const buildRequestsConfig = (tr: Tr, decider: boolean): ThingConfig => {
       preliminary: decideForm("preliminary", L("تأكيد مبدئي", "Preliminary confirmation"), L("تم التأكيد المبدئي.", "Preliminarily confirmed.")),
       accept: decideForm("accepted", L("قبول الطلب", "Accept the request"), L("تم قبول الطلب.", "Request accepted.")),
       reject: decideForm("rejected", L("رفض الطلب", "Reject the request"), L("تم رفض الطلب.", "Request rejected.")),
-      subAccept: decideForm("accepted", L("قبول الطلب الفرعي", "Accept the new attempt"), L("تم قبول الطلب.", "Request accepted."), true),
+      subAccept: decideForm("accepted", L("قبول الطلب الفرعي", "Accept the new attempt"), L("تم قبول الطلب الفرعي.", "The new attempt was accepted."), true),
       subReject: decideForm("rejected", L("رفض الطلب الفرعي", "Reject the new attempt"), L("تم رفض الطلب الفرعي.", "The new attempt was rejected."), true),
       outcome: { title: L("نتيجة الطلب", "Outcome of the request"), display: "page", fields: [], path: (r) => `/price-requests/${r?.id}/outcome`, method: "PUT", custom: PriceRequestOutcomeForm },
       subRequest: { title: L("طلب فرعي جديد", "New attempt"), display: "page", fields: [], path: (r) => `/price-requests/${r?.id}/sub-requests`, method: "POST", custom: PriceSubRequestForm },

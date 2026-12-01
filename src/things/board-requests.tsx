@@ -188,7 +188,7 @@ export function BoardRequests({ openId, onClosed }: { openId?: string | null; on
                 <Chip><Ltr>{code6(r.requestNumber)}</Ltr></Chip>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{requestKindText(L, String(r.kind ?? ""))} · {r.requesterName}{decider && r.branchName ? ` · ${r.branchName}` : ""}</span>
-                  <span className="meta truncate"><ItemQuantities lines={((r.lines ?? []) as Rec[]).map((l) => ({ name: String(l.itemName), quantity: Number(l.quantity) }))} /></span>
+                  <span className="meta truncate"><ItemQuantities lines={((r.acceptedLines ?? r.lines ?? []) as Rec[]).map((l) => ({ name: String(l.itemName), quantity: Number(l.quantity) }))} /></span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
                   <Chip tone={toneOf(String(r.status))}>{requestStatusText(L, String(r.status))}</Chip>
@@ -229,7 +229,9 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const [fail, setFail] = useState("");
   const saveKey = useRef(newSaveKey());
   const notes: Rec[] = Array.isArray(full.notes) ? full.notes : [];
-  const lines: Rec[] = Array.isArray(full.lines) ? full.lines : [];
+  // After an accepted attempt the request is about the attempt's items.
+  const lines: Rec[] = Array.isArray(full.acceptedLines ?? full.lines) ? (full.acceptedLines ?? full.lines) : [];
+  const weight = full.kind === "confirm_weight";   // an accepted attempt of it is a preliminary confirmation: the sender still picks the outcome
   const subs: Rec[] = Array.isArray(full.subRequests) ? full.subRequests : [];
   const waiting = subs.find((s) => s.status === "pending");
   const reload = () => { void qc.invalidateQueries({ queryKey: ["thing", "price-requests"] }); };
@@ -252,7 +254,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
       saveKey.current = newSaveKey();
       if (answer && typeof answer === "object" && "id" in answer) qc.setQueryData(key, answer);
       reload();
-      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
+      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: weight ? L("المحاولة اتأكدت مبدئيًا.", "New attempt confirmed preliminarily.") : L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
       setText("");
     } catch (error) {
       setFail(error instanceof ApiFailure ? errorText(error.error) : L("حصلت مشكلة، حاول تاني.", "Something went wrong. Try again."));
@@ -275,7 +277,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         {can("canDecideSub") && <Button variant="danger" id="prq-sub-reject" pending={busy === "subRejected"} onClick={() => void act("subRejected")}>{L("رفض المحاولة", "Reject the attempt")}</Button>}
         {can("canPreliminary") && <Button variant="primary" id="prq-preliminary" pending={busy === "preliminary"} onClick={() => void act("preliminary")}>{L("تأكيد مبدئي", "Preliminary confirmation")}</Button>}
         {can("canAccept") && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
-        {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{L("قبول المحاولة", "Accept the attempt")}</Button>}
+        {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{weight ? L("تأكيد مبدئي للمحاولة", "Confirm the attempt preliminarily") : L("قبول المحاولة", "Accept the attempt")}</Button>}
         {can("canPickOutcome") && <Button variant="primary" id="prq-outcome" onClick={() => setForm("outcome")}>{L("اختار نتيجة الطلب", "Choose the outcome")}</Button>}
       </div>
     </div>
