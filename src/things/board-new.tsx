@@ -61,9 +61,13 @@ export default function Page() {
   const pickOf = (id: string) => picks[id] ?? 1;
   const pickBump = (id: string, by: number) => setPicks((c) => ({ ...c, [id]: clampCount((c[id] ?? 1) + by) }));
 
+  // The board shows a sale to the customer unless a person switches to buying from them: then every price on it is the buy price.
+  const [side, setSide] = useState<BoardSide>("sell");
+  const buying = side === "buy";
+
   const entries = useMemo(() => entriesOf(board.data?.brands ?? []), [board.data]);
   const chosen = selected.flatMap((id) => entries.find((e) => e.id === id) ?? []);   // an item that left the board drops out
-  const pickedRows = chosen.map((e) => rowOf(e, pickOf(e.id)));
+  const pickedRows = chosen.map((e) => rowOf(e, pickOf(e.id), side));
   const totals = totalsOf(pickedRows);
   const [aId, setAId] = useState("");
   const [bId, setBId] = useState("");
@@ -85,8 +89,11 @@ export default function Page() {
     if (stock.kind === "low") return <Chip tone="amber">{L(`باقي ${stock.left}`, `${stock.left} left`)}</Chip>;
     return <Chip tone="malachite">{L("متاح", "In stock")}</Chip>;
   };
-  // The cards show a sale to the customer unless a person switches to buying from them.
-  const [side, setSide] = useState<BoardSide>("sell");
+  const buyWarning = (className: string) => (
+    <Banner tone="warn" live className={`justify-center border-2 border-current py-6 text-center ${className}`}>
+      <b className="block text-[1.75rem] font-bold leading-snug">{L("بنشترى من العميل خلي بالك", "We are buying from the customer, be careful")}</b>
+    </Banner>
+  );
   const charge = (label: string, p: number | null) => <span>{label} <span dir="ltr">{piastresShort(p)}</span></span>;
 
   const price = board.data?.price;
@@ -103,6 +110,8 @@ export default function Page() {
     router.push(`/sales/desk?new=draft&held=${encodeURIComponent(JSON.stringify(held))}${items ? `&items=${encodeURIComponent(items)}` : ""}${!isUser && branchId ? `&branch=${encodeURIComponent(branchId)}` : ""}`);
   };
   const shared = filters.all ?? noFilter;   // one filter bar narrows every brand (the copied per-brand state, under one key)
+  // Stock does not matter when buying (owner, 2026-12-01): its filter is hidden and ignored; the choice comes back on a sale.
+  const applied: BrandFilter = buying ? { ...shared, stock: "all" } : shared;
   const setShared = (patch: Partial<BrandFilter>) => setFilter("all", patch);
   const [brandShown, setBrandShown] = useState("all");
   const bounds = weightBounds(shared);
@@ -151,10 +160,14 @@ export default function Page() {
   const brandOptions = (items: Entry[]) => [{ value: "", label: L("كل الماركات", "All brands") }, ...brandsOf(items).map((x) => ({ value: x.id, label: x.name }))];
   const metal = (key: string, label: string, sell: number | null | undefined, buy: number | null | undefined) => (
     <Row key={key} label={label}>
-      <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <b className="text-title font-bold" dir="ltr">{money(sell)}</b>
-        <span className="meta">{L("شراء", "Buy")} <span dir="ltr">{money(buy)}</span></span>
-        {moves[key] && <Chip tone={moves[key] === "up" ? "malachite" : "carnelian"}>{moves[key] === "up" ? L("طلع", "Up") : L("نزل", "Down")}</Chip>}
+      <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+        {!buying && <b className="text-title font-bold" dir="ltr">{money(sell)}</b>}
+        <span className="inline-flex items-baseline gap-1.5">
+          {!buying && <span className="font-bold text-secondary">{L("شراء", "Buy")}</span>}
+          <b className="text-title font-bold" dir="ltr">{money(buy)}</b>
+        </span>
+        {/* The arrow follows the sell price, so a buy shows none. */}
+        {!buying && moves[key] && <Chip tone={moves[key] === "up" ? "malachite" : "carnelian"}>{moves[key] === "up" ? L("طلع", "Up") : L("نزل", "Down")}</Chip>}
       </span>
     </Row>
   );
@@ -197,29 +210,32 @@ export default function Page() {
 
       <div className="grid items-start gap-5 wide:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Group title={L("أسعار النهارده · بيع", "Today's prices · sell")}>
+          <Group title={buying ? L("أسعار النهارده · شراء", "Today's prices · buy") : L("أسعار النهارده · بيع", "Today's prices · sell")}>
             {metal("21", L("دهب ٢١", "Gold 21"), price?.sell21, price?.buy21)}
             {metal("24", L("دهب ٢٤", "Gold 24"), price?.sell24, price?.buy24)}
             {metal("ag", L("فضة", "Silver"), price?.silverSell, price?.silverBuy)}
           </Group>
+
+          {/* On a narrow screen the chosen column is far below: the warning sits above the filters instead. */}
+          {buying && buyWarning("wide:hidden")}
 
           <div role="search" className="flex flex-wrap items-center gap-2">
             <Segmented<BoardSide> label={L("بيع ولا شراء", "Sell or buy")} value={side} onChange={setSide} options={[{ value: "sell", label: L("بيع", "Sell") }, { value: "buy", label: L("شراء", "Buy") }]} />
             {brandCount > 1 && (brandCount <= 3
               ? <Segmented label={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} />
               : <span><Select prefix={L("الماركة", "Brand")} ariaLabel={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} /></span>)}
-            <Segmented<StockFilter> label={L("المخزون", "Stock")} value={shared.stock} onChange={(v) => setShared({ stock: v })} options={[{ value: "all", label: L("الكل", "All") }, { value: "in", label: L("متاح", "In stock") }, { value: "out", label: L("مش متاح", "Out of stock") }]} />
+            {!buying && <Segmented<StockFilter> label={L("المخزون", "Stock")} value={shared.stock} onChange={(v) => setShared({ stock: v })} options={[{ value: "all", label: L("الكل", "All") }, { value: "in", label: L("متاح", "In stock") }, { value: "out", label: L("مش متاح", "Out of stock") }]} />}
             <RangePill label={L("الوزن", "Weight")} unit={L("جم", "g")} fromLabel={L("الوزن من", "Weight from")} toLabel={L("الوزن لحد", "Weight to")}
               from={shared.from} to={shared.to} onFrom={(v) => setShared({ from: v })} onTo={(v) => setShared({ to: v })} invalid={bounds.invalid || undefined} />
             <PillInput search width="14rem" placeholder={L("دوّر بالاسم", "Search by name")} ariaLabel={L("دوّر بالاسم", "Search by name")} value={shared.q} onChange={(v) => setShared({ q: v })} />
-            {isFiltering(shared) && <Button variant="soft" size="sm" icon={<Icons.X aria-hidden />} onClick={() => setFilter("all", noFilter)}>{L("شيل الفلتر", "Clear filters")}</Button>}
+            {isFiltering(applied) && <Button variant="soft" size="sm" icon={<Icons.X aria-hidden />} onClick={() => setFilter("all", noFilter)}>{L("شيل الفلتر", "Clear filters")}</Button>}
           </div>
           {bounds.invalid && <Banner tone="error" live>{L("«من» أكبر من «لحد»: صلّح الوزن", "“From” is more than “to”: fix the weight")}</Banner>}
 
           {board.isPending && branchId !== "" && <Skeleton lines={4} />}
           <div className="grid items-start gap-5 reg:grid-cols-2">
             {shownBrands.map((br) => {
-              const items = filterItems(br.items, shared);
+              const items = filterItems(br.items, applied);
               return (
                 <Group key={br.id} title={br.name} action={<Chip><span dir="ltr">{items.length}/{br.items.length}</span></Chip>}>
                   {items.length === 0 ? <Row><span className="text-tertiary">{L("مفيش أصناف بالفلتر ده", "No items match these filters")}</span></Row> : items.map((it) => (
@@ -229,7 +245,7 @@ export default function Page() {
                           hint={<span className="font-bold text-secondary"><span dir="ltr">{milligramsShort(it.weightMg)} g</span> · {L("عيار", "Karat")} <span dir="ltr">{it.karat}</span>{it.nickname ? ` · ${it.nickname}` : ""}</span>} />
                         <span className="flex flex-col items-end gap-1">
                           <b className="text-[0.9375rem] font-bold" dir="ltr">{money(side === "sell" ? it.total : it.buyTotal)}</b>
-                          {stockChip(it)}
+                          {!buying && stockChip(it)}
                         </span>
                       </div>
                       {/* A sale: workmanship per gram and for the piece, cashback per gram only. A buy: cashback per gram and for the piece (owner, 2026-12-01). */}
@@ -304,18 +320,19 @@ export default function Page() {
               </Group>
               <Group title={L("الحساب", "Totals")}>
                 <Row label={L("قيمة الدهب", "Gold value")}><span className="block text-end" dir="ltr">{totals.incomplete ? "—" : money(totals.goldValue)}</span></Row>
-                <Row label={L("المصنعية", "Workmanship")}><span className="block text-end" dir="ltr">{totals.incomplete ? "—" : money(totals.workmanship)}</span></Row>
+                {!buying && <Row label={L("المصنعية", "Workmanship")}><span className="block text-end" dir="ltr">{totals.incomplete ? "—" : money(totals.workmanship)}</span></Row>}
                 <Row label={L("الكاش باك", "Cashback")}><span className="block text-end" dir="ltr">{totals.incomplete ? "—" : money(totals.cashback)}</span></Row>
                 <Row label={L("الإجمالي", "Total")}><b className="block text-end text-title" dir="ltr">{totals.incomplete ? "—" : money(totals.total)}</b></Row>
               </Group>
             </>
           )}
+          {buying && buyWarning("hidden wide:flex")}
         </section>
       </div>
 
       <ActionBar label={L("الخطوة الجاية", "Next step")} summary={chosen.length > 0
         ? <span className="flex flex-col"><span className="meta">{L("الإجمالي", "Total")}</span><b className="text-title font-bold" dir="ltr">{totals.incomplete ? "—" : money(totals.total)}</b></span>
-        : <span className="flex flex-col"><span className="meta">{L("دهب ٢١ · بيع", "Gold 21 · sell")}</span><b className="text-title font-bold" dir="ltr">{money(price?.sell21)}</b></span>}>
+        : <span className="flex flex-col"><span className="meta">{buying ? L("دهب ٢١ · شراء", "Gold 21 · buy") : L("دهب ٢١ · بيع", "Gold 21 · sell")}</span><b className="text-title font-bold" dir="ltr">{money(buying ? price?.buy21 : price?.sell21)}</b></span>}>
         {chosen.length > 0 && pageTabs.includes("send") && <Button variant="soft" id="ask-approval" onClick={() => setTab("send")}>{L("اطلب موافقة", "Ask for approval")}</Button>}
         <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
       </ActionBar>
