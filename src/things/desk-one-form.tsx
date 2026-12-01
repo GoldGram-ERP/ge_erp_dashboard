@@ -35,6 +35,7 @@ import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
 import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
+import { noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 /** The Price board's picked items (?items=id:n,id:n, counts 1..999) and its branch (?branch=) for a new draft. */
@@ -209,6 +210,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The price of everything on the screen is the backend's quote (debounced); nothing is worked out here.
   // One payment list and one discount (issue #35): Visa is what a Visa row says; the discount is an amount or a percent, the same one the draft saves.
   const buy = operation === "buy";
+  // The call center has no Sale (owner, 2026-12-01): a new sell starts as Hand over, also after switching back from Buy.
+  const noSale = noCounterSale(me);
+  useEffect(() => { if (!row?.id && !draft && noSale && !buy && type === "sale") setType("handover"); }, [row?.id, draft, noSale, buy, type]);
   // Someone else's draft (an accountant edits it; no other plain user can): its saved discount travels back as it is, so saving never drops it.
   const foreign = isForeignDraft(me, draft);
   const accountantEdits = foreign && mayEditForeignDraft(me);
@@ -574,7 +578,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const setupLocked = !isNew || locked;
   const opItems = [{ id: "sell" as Operation, label: L("بيع", "Sell") }, { id: "buy" as Operation, label: L("شراء", "Buy") }];
   const metalItems = [{ id: "gold" as Metal, label: L("دهب", "Gold") }, { id: "silver" as Metal, label: L("فضة", "Silver") }];
-  const typeItems = deskTypes(type, isNew).map((k) => ({ id: k, label: typeLabels[k] ?? k }));
+  const typeItems = deskTypes(type, isNew, noSale).map((k) => ({ id: k, label: typeLabels[k] ?? k }));
   // The priced governorates; a saved draft's own governorate and price stay offered even when the list no longer prices it, or prices it differently.
   const savedGov = draft?.deliveryGovernorate && (keptFee || listFee === undefined) ? [{ governorate: String(draft.deliveryGovernorate), pricePiastres: Number(draft.totals?.deliveryFee ?? 0) }] : [];
   const govOptions = [...savedGov, ...delivery.prices.filter((p) => p.governorate !== savedGov[0]?.governorate)].map((p) => ({ value: p.governorate, label: `${governorateName(p.governorate, tr.isAr)} · ${piastresText(p.pricePiastres)}` }));

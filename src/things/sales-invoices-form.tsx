@@ -17,6 +17,7 @@ import { latinNumber, milligramsText, piastresInput, piastresText, today, typedP
 import { isPhone } from "@/lib/phone";
 import { backendFieldErrors } from "@/lib/fields";
 import { useMe } from "@/lib/session";
+import { noCounterSale } from "@/lib/actions";
 import { FormFields, useFieldsForm } from "@/components/fields/useFieldsForm";
 import { toast } from "@/components/engine";
 import { revealFirstError } from "@/lib/submit-guard";
@@ -42,6 +43,9 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
 
   // From a reservation the type is حجز and cannot be changed (owner, 2026-11-26): the backend saves it so.
   const [type, setType] = useState<string>(edit?.invoiceType ?? (reservationId ? "reservation" : fixedType ?? ""));
+  // The call center makes تسليم only here (owner, 2026-12-01), so it is chosen for them.
+  const noSale = noCounterSale(me);
+  useEffect(() => { if (!edit && !reservationId && !fixedType && noSale) setType("delivery"); }, [edit, reservationId, fixedType, noSale]);
   const [branchId, setBranchId] = useState<string>(edit?.branchId ?? me?.branchId ?? "");
   const [branchName, setBranchName] = useState("");
   const [branches, setBranches] = useState<Row[]>([]);
@@ -279,7 +283,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
       <Field label={`${m("invoiceType")} *`} error={errs.invoiceType}>
         {locked ? <Input id="invoiceType" data-type={locked} disabled readOnly value={m(`invoiceTypes.${locked}`)} />
           : <Segmented size="sm" label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
-            options={["sale", "delivery"].map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
+            options={(noSale ? ["delivery"] : ["sale", "delivery"]).map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
       </Field>
     </div>
   );
