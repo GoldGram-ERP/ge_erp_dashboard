@@ -30,7 +30,7 @@ export function useProtection(draftId: string | undefined) {
   const offset = useRef(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (query.data) offset.current = Date.parse(query.data.serverNow) - Date.now(); }, [query.dataUpdatedAt]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // only a running window counts down; an expired sales loop or an ended accountant window stays still (no refetch loop)
+  // only a running window counts down; a stopped loop stays still (no refetch loop)
   const live = Boolean(query.data?.current && query.data.stage && (query.data.state ?? "running") === "running");
   useEffect(() => {
     if (!live) return;
@@ -177,10 +177,13 @@ export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord, buy }: 
   );
 }
 
+const priceExpiredText = (L: L) => L("السعر وقف آخر اليوم: سجّل الفلوس تاني عشان يبدأ من جديد.", "The price stopped at day end: record the money again to start it.");
+
 /** Why Complete is refused (409 of the complete call, or the settlement shown now), in masri. */
 export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): string {
   if (!pp || !pp.stage) return "";
   if (pp.stage === "sales") return L("لسه العميل مابعتش الفلوس: دوس «العميل بعت الفلوس» الأول.", "The customer has not sent the money yet: press “Customer sent the money” first.");
+  if (pp.state === "expired") return priceExpiredText(L);
   if (!pp.settlement) return buy ? L("سجّل اللي اتدفع للعميل الأول.", "Record the money paid to the customer first.") : L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
   if (pp.settlement.outcome === "balance_due") return L(`باقي على العميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه: حصّلهم الأول.`, `The customer still owes ${piastresText(pp.settlement.amountDuePiastres)}: collect it first.`);
   if (pp.settlement.outcome === "refund_due") return buy ? L(`لسه هندفع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه.`, `The shop still pays the customer ${piastresText(pp.settlement.amountDuePiastres)}.`) : L(`لازم نرجّع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه الأول.`, `Refund ${piastresText(pp.settlement.amountDuePiastres)} to the customer first.`);
@@ -189,6 +192,7 @@ export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): 
 /** The 409 of Complete, Confirm reservation or Complete buy on a protected draft, in masri; null for any other refusal. */
 export function completeRefusal(message: string, values: Record<string, unknown> | undefined, L: L, buy?: boolean): string | null {
   const due = piastresText(Number(values?.amountDue ?? 0));
+  if (message === "priceExpired") return priceExpiredText(L);
   if (message === "customerNotSent") return L("العميل لسه مابعتش الفلوس.", "The customer has not sent the money yet.");
   if (message === "nothingReceived") return buy ? L("سجّل اللي اتدفع للعميل الأول.", "Record the money paid to the customer first.") : L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
   if (message === "balanceDue") return L(`باقي على العميل ${due} جنيه.`, `The customer still owes ${due}.`);

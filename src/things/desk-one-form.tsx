@@ -363,7 +363,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     done: (saved) => { fill(saved); reload(); },
     failed: (text, code) => {
       // a price-protection refusal sits with the payment it is about, as the sale's Complete does
-      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
+      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue", "priceExpired"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
       revealFirstError();
       if (draft && ["draftLocked", "draftReserved"].includes(code ?? "")) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(text)).catch(() => {});
     },
