@@ -33,7 +33,7 @@ import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
-import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
+import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
@@ -379,6 +379,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     catch (err) { setGeneral(err instanceof ApiFailure ? tr.errorText(err.error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); }
   }
 
+  // Not while the typed money is short of the price (owner, 2026-12-01); the comparison is of the saved draft, so changes are saved first.
+  const gate = pp.data?.stage === "sales" ? pp.data.sentGate : null;
+  const sentWhy = !gate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
+
   // «العميل بعت الفلوس»: 5 s to undo (the pill turns into «تراجع»), then the sales loop stops on the server.
   function customerSent() {
     if (!draft || sending !== null || sendBusy) return;
@@ -391,7 +395,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         toast(L("اتبعتت للمحاسب على السعر ده", "Sent to the accountant at this price"));
       } catch (err) {
         if (!(err instanceof ApiFailure && (err.status === 0 || err.status >= 500))) sendKey.current = newSaveKey();
-        toast(err instanceof ApiFailure && err.error.message === "notInSalesLoop" ? L("المسودة دي مش في مرحلة المبيعات خلاص.", "This draft is no longer with sales.") : L("ماتبعتتش. حاول تاني.", "Not sent. Try again."), { error: true });
+        toast(err instanceof ApiFailure && err.error.message === "notInSalesLoop" ? L("المسودة دي مش في مرحلة المبيعات خلاص.", "This draft is no longer with sales.")
+          : err instanceof ApiFailure && err.error.message === "paidBelowHeldTotal" ? sentShortText(Number(err.error.values?.amountDue ?? 0), L) : L("ماتبعتتش. حاول تاني.", "Not sent. Try again."), { error: true });
         void pp.refetch();
       } finally { setSendBusy(false); }
     }, 5000);
@@ -948,13 +953,15 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         </div>
       </div>
 
+      {sentWhy && draft && !locked && <div id="pp-sent-why"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{sentWhy}</Banner></div>}
+
       <ActionBar label={L("الإجمالي والحفظ", "Total and save")}
         summary={<span className="flex items-baseline gap-1.5"><span className="meta">{L("الإجمالي", "Total")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{totalText}<small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b></span>}>
         <CopyButton className="one-copy" text={waShown} disabled={!waShown} label={L("انسخ الرسالة", "Copy the message")}>{L("انسخ", "Copy")}</CopyButton>
         {draft && note?.state === "editable" && mayDeleteDraft(me, draft) && <Button variant="danger" icon={<Icons.Trash2 aria-hidden />} onClick={() => void remove()}>{L("امسح المسودة", "Delete")}</Button>}
         {draft && !locked && ppOn && pp.data?.stage === "sales" && (sending !== null
           ? <Button variant="soft" id="pp-undo" icon={<Icons.Undo2 aria-hidden />} onClick={undoSent}>{L("تراجع", "Undo")}</Button>
-          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent}>{L("العميل بعت الفلوس", "Customer sent the money")}</Button>)}
+          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("العميل بعت الفلوس", "Customer sent the money")}</Button>)}
         {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void complete()}>
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
         {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {

@@ -16,7 +16,10 @@ export type PpSettlement = { totalPiastres: number; receivedPiastres: number; to
 export type Protection = {
   stage: "sales" | "accountant" | null; state?: "running" | "expired" | "ended" | null; serverNow: string; current: PpWindow | null; history: PpWindow[];
   customerSentAt: string | null; received: { method: string; amountPiastres: number }[] | null; settlement: PpSettlement | null;
+  /** In the sales stage of a sale: what «العميل بعت الفلوس» compares. Missing from an older backend: nothing is blocked. */
+  sentGate?: SentGate | null;
 };
+export type SentGate = { totalPiastres: number; paidPiastres: number; tolerancePiastres: number };
 export type HeldFromBoard = { takenAt: string; sell21: number; buy21: number | null; silverSell: number | null; silverBuy: number | null };
 type L = (ar: string, en: string) => string;
 
@@ -178,6 +181,10 @@ export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord, buy }: 
 }
 
 const priceExpiredText = (L: L) => L("السعر وقف آخر اليوم: سجّل الفلوس تاني عشان يبدأ من جديد.", "The price stopped at day end: record the money again to start it.");
+
+/** How much the typed payments are short of the price beyond the tolerance; 0 when «العميل بعت الفلوس» may be pressed. */
+export const sentShort = (gate: SentGate | null | undefined): number => (gate && gate.totalPiastres - gate.paidPiastres > gate.tolerancePiastres ? gate.totalPiastres - gate.paidPiastres : 0);
+export const sentShortText = (short: number, L: L): string => L(`المدفوع أقل من السعر بـ ${piastresText(short)} جنيه: خلّي العميل يدفع الفرق، واكتبه في الدفع واحفظ.`, `The money paid is ${piastresText(short)} below the price: collect the difference, type it in the payment and save.`);
 
 /** Why Complete is refused (409 of the complete call, or the settlement shown now), in masri. */
 export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): string {
