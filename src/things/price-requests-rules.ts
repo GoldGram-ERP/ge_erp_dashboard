@@ -45,7 +45,9 @@ export const requestStatusTone = (status: string): "good" | "warn" | "off" | "in
 export const OUTCOMES = ["sale", "reservation", "handover", "delivery", "customer_order"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 export const outcomeText = (L: L, outcome: string): string => (outcome === "customer_order" ? L("طلب عميل", "Customer order") : requestKindText(L, outcome));
-export const isOutcome = (v: string): v is Outcome => (OUTCOMES as readonly string[]).includes(v);
+/** What may be picked now: not a reservation (owner, 2026-12-01). A request saved with it before keeps its words. */
+export const PICKABLE_OUTCOMES = ["sale", "handover", "delivery", "customer_order"] as const satisfies readonly Outcome[];
+export const isOutcome = (v: string): v is Outcome => (PICKABLE_OUTCOMES as readonly string[]).includes(v);
 
 /** The page of the customer order a request became, for a person with the Customer orders screen; otherwise none (the number alone is shown). */
 export const customerOrderHref = (me: Person, orderId: unknown): string | null =>
