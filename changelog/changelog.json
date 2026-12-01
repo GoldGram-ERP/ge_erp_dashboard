@@ -19,6 +19,12 @@
     "en": "Test printer: drag the text, the logo or the QR code and drop it anywhere on the label; a button brings the automatic layout back.",
     "ar": "تجربة الطابعة: بقى تقدر تسحب النص أو اللوجو أو الـ QR وتسيبه في أي مكان على الليبل، وفيه زرار بيرجّع الترتيب التلقائي.",
     "route": "/setup/test-printer"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: switch between Sell and Buy prices; items with 1 to 3 pieces show how many are left; weights and charges are bolder and without extra zeros.",
+    "ar": "لوحة الأسعار: بقى فيه اختيار بين أسعار البيع والشراء، والصنف اللي فاضل منه ١ لـ ٣ قطع بيظهر عدده، والوزن والمصنعية والكاش باك بقوا أوضح ومن غير أصفار زيادة.",
+    "route": "/sales/price-board"
    }
   ]
  },

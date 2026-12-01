@@ -43,6 +43,10 @@ export function labelGramsText(mg: unknown): string {
   const d = String(Math.round(Math.abs(n) / 10)).padStart(3, "0");
   return `${n < 0 ? "-" : ""}${group(d.slice(0, -2))}.${d.slice(-2)}`;
 }
+// The short forms, for reading at a glance (owner, 2026-12-01: "100.000" and "5,500.00" confuse): zeros that add nothing are dropped.
+// Money keeps both decimals when there are piastres (550000 -> "5,500", 550050 -> "5,500.50"); a weight keeps only the digits it has (100000 -> "100", 2500 -> "2.5").
+export const piastresShort = (p: unknown) => piastresText(p).replace(/\.00$/, "");
+export const milligramsShort = (mg: unknown) => milligramsText(mg).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 // Whole piastres as the text a form field starts with (no thousands marks): 512550 -> "5125.50".
 export const piastresInput = (p: unknown) => piastresText(p).replace(/,/g, "");
 export const milligramsInput = (mg: unknown) => milligramsText(mg).replace(/,/g, "");

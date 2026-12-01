@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, type BoardBrand, type BoardItem } from "./price-board-rules";
+import { filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, type BoardBrand, type BoardItem } from "./price-board-rules";
 
 const item = (id: string, karat: string, weightMg: number, extra: Partial<BoardItem> = {}): BoardItem => ({
   id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, workmanshipPerGram: 0, cashbackPerGram: 0,
-  goldValue: 100, workmanship: 10, cashback: 4, total: 110, stockCount: 1, stockAvailable: true, sellable: true, ...extra,
+  goldValue: 100, workmanship: 10, cashback: 4, total: 110, buyTotal: 94, stockCount: 1, stockAvailable: true, sellable: true, ...extra,
+});
+
+describe("what a card says about stock", () => {
+  it("names the pieces left only at 1 to 3", () => {
+    expect(stockStateOf({ sellable: true, stockCount: 1 })).toEqual({ kind: "low", left: 1 });
+    expect(stockStateOf({ sellable: true, stockCount: 3 })).toEqual({ kind: "low", left: 3 });
+    expect(stockStateOf({ sellable: true, stockCount: 4 })).toEqual({ kind: "in" });
+  });
+  it("is out when the item cannot be sold, whatever its count", () => {
+    expect(stockStateOf({ sellable: false, stockCount: 0 })).toEqual({ kind: "out" });
+    expect(stockStateOf({ sellable: false, stockCount: 2 })).toEqual({ kind: "out" });   // switched off by hand
+  });
 });
 const brands: BoardBrand[] = [
   { id: "b1", name: "Gold Era", items: [item("a", "21", 4000), item("a2", "21", 8000)] },
