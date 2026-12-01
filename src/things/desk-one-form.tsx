@@ -1,6 +1,6 @@
 "use client";
 import "./desk-one.css";
-import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as ListRow, Segmented, Select, Skeleton } from "@/components/hallmark";
+import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as ListRow, Segmented, Select, Skeleton, TextArea } from "@/components/hallmark";
 // The Sales desk draft page (issue #6): ONE page for a new draft, an edit and an Admin opening it. Type -> customer -> item + count lines
 // (each price read only, the system's) -> planned payment + cash discount -> totals -> WhatsApp summary -> (Admin) Complete with the real pieces.
 // The page STAYS on the saved draft (it shows the number). Locked / completed / deleted drafts are read only; the SERVER decides (`locked`).
@@ -33,9 +33,10 @@ import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
-import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
+import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
-import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
+import { noCounterSale } from "@/lib/actions";
+import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 /** The Price board's picked items (?items=id:n,id:n, counts 1..999) and its branch (?branch=) for a new draft. */
 export function readCarried(search = typeof window === "undefined" ? "" : window.location.search): { lines: DeskLine[]; branchId: string } {
@@ -109,6 +110,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const stock = stockMapOf(stockAnswer.data);
   const [channelId, setChannelId] = useState("");
   const [cust, setCust] = useState({ customerName: "", customerPhone: "", nationalId: "" });
+  const [waNote, setWaNote] = useState("");   // added to the WhatsApp message (owner, 2026-12-01)
   const [lines, setLines] = useState<DeskLine[]>([]);
   const [cash, setCash] = useState("");
   const [banks, setBanks] = useState<DeskBank[]>([]);
@@ -162,7 +164,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
   const fill = (x: Row) => {
     setDraft(x); setType(x.invoiceType ?? "sale"); setGovernorate(x.deliveryGovernorate ?? ""); setBranchId(x.branchId ?? ""); setChannelId(x.salesChannelId ?? "");
-    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "" });
+    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "" }); setWaNote(x.note ?? "");
     setLines(x.lines?.length ? x.lines.map((l: Row) => ({ itemId: l.itemId, count: String(l.quantity) })) : []);
     const r = restoreChoices(x);   // the desk's choices come back exactly as saved
     setCash(r.cash); setBanks(r.banks);
@@ -209,6 +211,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The price of everything on the screen is the backend's quote (debounced); nothing is worked out here.
   // One payment list and one discount (issue #35): Visa is what a Visa row says; the discount is an amount or a percent, the same one the draft saves.
   const buy = operation === "buy";
+  // The call center has no Sale (owner, 2026-12-01): a new sell starts as Hand over, also after switching back from Buy.
+  const noSale = noCounterSale(me);
+  useEffect(() => { if (!row?.id && !draft && noSale && !buy && type === "sale") setType("handover"); }, [row?.id, draft, noSale, buy, type]);
   // Someone else's draft (an accountant edits it; no other plain user can): its saved discount travels back as it is, so saving never drops it.
   const foreign = isForeignDraft(me, draft);
   const accountantEdits = foreign && mayEditForeignDraft(me);
@@ -318,6 +323,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, ...(shipping ? { deliveryGovernorate: governorate } : {}), salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
       ...(isNew && local && !rsv && !buy ? { heldFromBoard: local.held } : {}),
+      ...(waNote.trim() || draft?.note ? { note: waNote.trim() } : {}),
     };
     try {
       const saved = await api(isNew ? "/sales-drafts" : `/sales-drafts/${draft!.id}`, { method: isNew ? "POST" : "PUT", body, saveKey: saveKey.current });
@@ -345,7 +351,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       else if (f.field === "manualSellPrice" || f.field === "manualBuyPrice") gen = d("desk.manualInvalid");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Count"}`] = texts[f.field];
-      else if (["customerName", "customerPhone", "nationalId", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
+      else if (["customerName", "customerPhone", "nationalId", "note", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
@@ -359,7 +365,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     done: (saved) => { fill(saved); reload(); },
     failed: (text, code) => {
       // a price-protection refusal sits with the payment it is about, as the sale's Complete does
-      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
+      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue", "priceExpired"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
       revealFirstError();
       if (draft && ["draftLocked", "draftReserved"].includes(code ?? "")) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(text)).catch(() => {});
     },
@@ -375,6 +381,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     catch (err) { setGeneral(err instanceof ApiFailure ? tr.errorText(err.error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); }
   }
 
+  // Not while the typed money is short of the price (owner, 2026-12-01); the comparison is of the saved draft, so changes are saved first.
+  const gate = pp.data?.stage === "sales" ? pp.data.sentGate : null;
+  const sentWhy = !gate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
+
   // «العميل بعت الفلوس»: 5 s to undo (the pill turns into «تراجع»), then the sales loop stops on the server.
   function customerSent() {
     if (!draft || sending !== null || sendBusy) return;
@@ -387,7 +397,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         toast(L("اتبعتت للمحاسب على السعر ده", "Sent to the accountant at this price"));
       } catch (err) {
         if (!(err instanceof ApiFailure && (err.status === 0 || err.status >= 500))) sendKey.current = newSaveKey();
-        toast(err instanceof ApiFailure && err.error.message === "notInSalesLoop" ? L("المسودة دي مش في مرحلة المبيعات خلاص.", "This draft is no longer with sales.") : L("ماتبعتتش. حاول تاني.", "Not sent. Try again."), { error: true });
+        toast(err instanceof ApiFailure && err.error.message === "notInSalesLoop" ? L("المسودة دي مش في مرحلة المبيعات خلاص.", "This draft is no longer with sales.")
+          : err instanceof ApiFailure && err.error.message === "paidBelowHeldTotal" ? sentShortText(Number(err.error.values?.amountDue ?? 0), L) : L("ماتبعتتش. حاول تاني.", "Not sent. Try again."), { error: true });
         void pp.refetch();
       } finally { setSendBusy(false); }
     }, 5000);
@@ -508,7 +519,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const localOn = isNew && !row?.id && !rsv && !buy && local;
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
   const heldUntil = pp.data?.stage === "sales" && pp.data.current ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
-  const waShown = waText && heldUntil ? `${waText}\nالسعر ثابت لحد ${heldUntil}` : waText;
+  const waShown = shownMessage(waText, heldUntil, waNote);
   const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
@@ -574,7 +585,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const setupLocked = !isNew || locked;
   const opItems = [{ id: "sell" as Operation, label: L("بيع", "Sell") }, { id: "buy" as Operation, label: L("شراء", "Buy") }];
   const metalItems = [{ id: "gold" as Metal, label: L("دهب", "Gold") }, { id: "silver" as Metal, label: L("فضة", "Silver") }];
-  const typeItems = deskTypes(type, isNew).map((k) => ({ id: k, label: typeLabels[k] ?? k }));
+  const typeItems = deskTypes(type, isNew, noSale).map((k) => ({ id: k, label: typeLabels[k] ?? k }));
   // The priced governorates; a saved draft's own governorate and price stay offered even when the list no longer prices it, or prices it differently.
   const savedGov = draft?.deliveryGovernorate && (keptFee || listFee === undefined) ? [{ governorate: String(draft.deliveryGovernorate), pricePiastres: Number(draft.totals?.deliveryFee ?? 0) }] : [];
   const govOptions = [...savedGov, ...delivery.prices.filter((p) => p.governorate !== savedGov[0]?.governorate)].map((p) => ({ value: p.governorate, label: `${governorateName(p.governorate, tr.isAr)} · ${piastresText(p.pricePiastres)}` }));
@@ -773,6 +784,11 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     onChange={(v) => { touch(); setCust({ ...cust, customerName: v }); setErrs({ ...errs, customerName: "" }); }} />
                   <TextBox name="nationalId" label={`${L("الرقم القومي", "National ID")} *`} value={cust.nationalId} ltr maxLength={14} disabled={locked} error={errs.nationalId}
                     help={L("14 رقم بالظبط", "Exactly 14 digits")} onChange={(v) => { touch(); setCust({ ...cust, nationalId: v }); setErrs({ ...errs, nationalId: "" }); }} />
+                  <div className="w-full" data-k="note">
+                    <Field label={L("ملاحظة (بتتضاف لرسالة الواتساب)", "Note (added to the WhatsApp message)")} htmlFor="sd-note" error={errs.note || undefined}>
+                      <TextArea id="sd-note" value={waNote} maxLength={1000} disabled={locked} onChange={(e) => { touch(); setWaNote(e.target.value); setErrs({ ...errs, note: "" }); }} />
+                    </Field>
+                  </div>
                   {shipping && (
                     <div className="w-56 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
                       <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}
@@ -944,13 +960,15 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         </div>
       </div>
 
+      {sentWhy && draft && !locked && <div id="pp-sent-why"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{sentWhy}</Banner></div>}
+
       <ActionBar label={L("الإجمالي والحفظ", "Total and save")}
         summary={<span className="flex items-baseline gap-1.5"><span className="meta">{L("الإجمالي", "Total")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{totalText}<small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b></span>}>
         <CopyButton className="one-copy" text={waShown} disabled={!waShown} label={L("انسخ الرسالة", "Copy the message")}>{L("انسخ", "Copy")}</CopyButton>
         {draft && note?.state === "editable" && mayDeleteDraft(me, draft) && <Button variant="danger" icon={<Icons.Trash2 aria-hidden />} onClick={() => void remove()}>{L("امسح المسودة", "Delete")}</Button>}
         {draft && !locked && ppOn && pp.data?.stage === "sales" && (sending !== null
           ? <Button variant="soft" id="pp-undo" icon={<Icons.Undo2 aria-hidden />} onClick={undoSent}>{L("تراجع", "Undo")}</Button>
-          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent}>{L("العميل بعت الفلوس", "Customer sent the money")}</Button>)}
+          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("العميل بعت الفلوس", "Customer sent the money")}</Button>)}
         {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void complete()}>
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
         {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {

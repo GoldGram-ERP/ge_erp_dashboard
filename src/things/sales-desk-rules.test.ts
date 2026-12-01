@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { noCounterSale } from "@/lib/actions";
 import { madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
@@ -170,6 +171,16 @@ describe("the type choice and the reservation draft", () => {
     expect(deskTypes("handover", false)).toEqual(["sale", "handover", "shipping"]);
     expect(deskTypes("reservation", false)).toEqual(["sale", "handover", "shipping", "reservation"]);
     expect(deskTypes("delivery", false)).toEqual(["sale", "delivery", "handover", "shipping"]);
+  });
+  it("leaves Sale out for the call center, but a draft already saved as a sale keeps showing it", () => {
+    expect(deskTypes("handover", true, true)).toEqual(["handover", "shipping", "reservation"]);
+    expect(deskTypes("sale", true, true)).toEqual(["handover", "shipping", "reservation"]);
+    expect(deskTypes("shipping", false, true)).toEqual(["handover", "shipping"]);
+    expect(deskTypes("sale", false, true)).toEqual(["sale", "handover", "shipping"]);
+  });
+  it("only a plain user with the call_center role is without Sale", () => {
+    expect(noCounterSale({ userType: "user", businessRole: "call_center" })).toBe(true);
+    for (const me of [{ userType: "user", businessRole: "call_center_admin" }, { userType: "user", businessRole: "accountant" }, { userType: "admin", businessRole: "call_center" }, null]) expect(noCounterSale(me)).toBe(false);
   });
   it("lets an Admin, the Super admin and the accountant confirm an open reservation draft, nobody else", () => {
     const draft = { status: "open", invoiceType: "reservation", locked: false };

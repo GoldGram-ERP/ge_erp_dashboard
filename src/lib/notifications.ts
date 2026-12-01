@@ -58,6 +58,7 @@ function updatedText(L: L, num: string, v: Record<string, unknown>): string {
     }
     case "sub-request": return L(`طلب فرعي جديد على ${ar}`, `New attempt on ${en}`);
     case "sub-accepted": return L(`تمت الموافقة على الطلب الفرعي في ${ar}${byAr}`, `New attempt accepted on ${en}${byEn}`);
+    case "sub-preliminary": return L(`تأكيد مبدئي على المحاولة الجديدة في ${ar}${byAr}`, `New attempt confirmed preliminarily on ${en}${byEn}`);
     case "sub-rejected": return L(`تم رفض الطلب الفرعي في ${ar}${byAr}`, `New attempt rejected on ${en}${byEn}`);
     case "cancelled": return L(`تم إلغاء ${ar}${byAr}`, `Cancelled: ${en}${byEn}`);
     case "expired": return L(`تم إلغاء ${ar} تلقائيًا لانتهاء المهلة`, `Cancelled by itself, the time ran out: ${en}`);

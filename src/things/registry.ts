@@ -11,6 +11,7 @@ things["setup/gold-prices"] = { load: () => import("./gold-prices") };
 things["setup/activity-log"] = { load: () => import("./activity-log") };
 things["sales/price-board"] = { load: () => import("./board-new") };
 things["sales/invoices"] = { load: () => import("./sales-invoices") };
+things["sales/deliveries"] = { load: () => import("./sales-deliveries") };
 things["sales/desk"] = { load: () => import("./desk-one") };
 things["sales/returns"] = { load: () => import("./sales-returns") };
 things["sales/reservations"] = { load: () => import("./sales-reservations") };

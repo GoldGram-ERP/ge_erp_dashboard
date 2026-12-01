@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankMethodChoices, blankDeskBank, deskChoices, messageInput, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type DraftChoices, type Quote, type QuoteForm } from "./sales-desk-quote";
+import { bankMethodChoices, blankDeskBank, deskChoices, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type DraftChoices, type Quote, type QuoteForm } from "./sales-desk-quote";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
 
 const form: QuoteForm = { operation: "sell", metal: "gold", payment: "cash", manualSell: "", manualBuy: "", wrapping: "wrapped", lines: [{ itemId: "a", count: "2" }] };
@@ -110,6 +110,16 @@ describe("the desk rebuilt from a draft", () => {
     expect(restoreChoices({ totals: { discount: 0 }, lines: [{ wrapping: null }] })).toEqual({ operation: "sell", metal: "gold", wrapping: "wrapped", cash: "", banks: [], kind: "amount", disc: "", manual: { sell: "", buy: "" } });
     expect(restoreChoices({ payByVisa: true, paymentMethods: null, totals: { discount: 0 } }).banks).toEqual([{ bankAccountId: "", amount: "", method: "visa" }]);
   });
+});
+
+describe("the message as shown: the held time and the desk's note after the reference text (owner, 2026-12-01)", () => {
+  it("adds each only when there is one", () => {
+    expect(shownMessage("نص", "", "")).toBe("نص");
+    expect(shownMessage("نص", "3:00 PM", "  ")).toBe("نص\nالسعر ثابت لحد 3:00 PM");
+    expect(shownMessage("نص", "", " يتصل الأول ")).toBe("نص\nملاحظة: يتصل الأول");
+    expect(shownMessage("نص", "3:00 PM", "سطر\nتاني")).toBe("نص\nالسعر ثابت لحد 3:00 PM\nملاحظة: سطر\nتاني");
+  });
+  it("shows nothing before there is a message", () => { expect(shownMessage("", "3:00 PM", "x")).toBe(""); });
 });
 
 describe("the WhatsApp text of a quote", () => {

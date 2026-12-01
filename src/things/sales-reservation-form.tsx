@@ -22,6 +22,8 @@ import { LINES_MAX, makingBase, paymentErrors, paymentKeyOf, readDiscount, sentB
 import { allPages, code6, customerRules, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
 import { revealFirstError } from "@/lib/submit-guard";
 import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
+import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
+import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
 import { pricePerGram, typedHundredths } from "./item-math";
 
 const PIECES_MAX = 100;       // pieces on one reservation, all items together (dashboard and backend agree)
@@ -51,6 +53,8 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const [employeeId, setEmployeeId] = useState<string>(edit?.employeeId ?? me?.id ?? "");
   const [date, setDate] = useState<string>(edit ? String(edit.date).slice(0, 10) : today());
   const [cust, setCust] = useState<Record<string, string>>({ customerPhone: edit?.customerPhone ?? "", customerName: edit?.customerName ?? "", nationalId: edit?.nationalId ?? "" });
+  const [receiver, setReceiver] = useState(() => receiverStateOf(edit));   // another receiver (owner, 2026-12-01)
+  const [receiverErr, setReceiverErr] = useState<ReceiverErrors>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines?.length ? edit.lines.map((l: Row) => ({ itemId: l.itemId, quantity: String(l.quantity) })) : [blankLine()]);
   const [priced, setPriced] = useState<Record<string, Priced>>({});
   const [how, setHow] = useState(-1);   // the line whose price breakdown is open
@@ -147,6 +151,10 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     });
     const root = sum(lines.map((l) => qOf(l) ?? 0)) > PIECES_MAX ? rm("tooManyPieces") : "";
     Object.assign(e, payErrorTexts(tr, paymentErrors(cash, banks)));
+    const xErr = checkReceiver(tr, receiver);
+    setReceiverErr(xErr);
+    if (xErr.name) e.receiverName = xErr.name;
+    if (xErr.phone) e.receiverPhone = xErr.phone;
     setErrs(e); setRootErr(root);
     if (Object.keys(e).length || root) { setGeneral(t("common", "couldNotSave", { count: Object.keys(e).length + (root ? 1 : 0) })); revealFirstError(); return; }
     if (d.invalid || d.tooBig) { revealFirstError(); return; }
@@ -157,6 +165,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
       ...(edit ? {} : { branchId, date }), employeeId,   // an edit never changes the branch or the date
       customerName: cust.customerName.trim(), customerPhone: latinNumber(cust.customerPhone.trim()),
       nationalId: latinNumber(cust.nationalId.trim()),
+      ...receiverBody(receiver, Boolean(edit?.receiverName)),
       lines: lines.map((l) => ({ itemId: l.itemId, quantity: qOf(l) })),
       ...(cash !== "" ? { cash: typedPiastres(cash) } : {}),
       bankPayments: sentBanks(banks),
@@ -181,6 +190,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
       else if (f.field === "lines") root = rm("tooManyPieces");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Quantity"}`] = r[2] === "quantity" ? rm("quantityInvalid") : f.message === "duplicateItem" ? fe(tr, "duplicateItem") : whyText(f.message ?? "invalid");
+      else if (f.field === "receiverName" || f.field === "receiverPhone") { e[f.field] = texts[f.field]; setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "phone"]: texts[f.field] })); }
       else if (["branchId", "employeeId", "date", "customerName", "customerPhone", "nationalId"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
@@ -227,7 +237,8 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
         </Group></div>
 
         {shown.customer && <div id="sec-customer"><Group title={sg(tr, "customer")}>
-          <div className="p-3"><HmCustomerBoxes tr={tr} v={cust} set={(k, val) => { touch(); setCust((c) => ({ ...c, [k]: val })); }} errors={errs} /></div>
+          <div className="grid gap-3 p-3"><HmCustomerBoxes tr={tr} v={cust} set={(k, val) => { touch(); setCust((c) => ({ ...c, [k]: val })); }} errors={errs} />
+            <HmReceiverFields value={receiver} onChange={(v) => { touch(); setReceiver(v); setReceiverErr({}); }} errors={receiverErr} disabled={saving} /></div>
         </Group></div>}
 
         {shown.items && <div id="sec-items"><Group title={rm("items")}

@@ -17,7 +17,9 @@ import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
-import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, outcomeText, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone } from "./price-requests-rules";
+import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone } from "./price-requests-rules";
+import { ItemQuantities } from "@/components/fields/ItemQuantity";
+import { RequestLine } from "@/components/fields/RequestLine";
 import { buildRequestsConfig } from "./price-requests";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
@@ -186,7 +188,7 @@ export function BoardRequests({ openId, onClosed }: { openId?: string | null; on
                 <Chip><Ltr>{code6(r.requestNumber)}</Ltr></Chip>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{requestKindText(L, String(r.kind ?? ""))} · {r.requesterName}{decider && r.branchName ? ` · ${r.branchName}` : ""}</span>
-                  <span className="meta truncate">{requestLinesSummary(r.lines)}</span>
+                  <span className="meta truncate"><ItemQuantities lines={((r.acceptedLines ?? r.lines ?? []) as Rec[]).map((l) => ({ name: String(l.itemName), quantity: Number(l.quantity) }))} /></span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
                   <Chip tone={toneOf(String(r.status))}>{requestStatusText(L, String(r.status))}</Chip>
@@ -227,7 +229,9 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const [fail, setFail] = useState("");
   const saveKey = useRef(newSaveKey());
   const notes: Rec[] = Array.isArray(full.notes) ? full.notes : [];
-  const lines: Rec[] = Array.isArray(full.lines) ? full.lines : [];
+  // After an accepted attempt the request is about the attempt's items.
+  const lines: Rec[] = Array.isArray(full.acceptedLines ?? full.lines) ? (full.acceptedLines ?? full.lines) : [];
+  const weight = full.kind === "confirm_weight";   // an accepted attempt of it is a preliminary confirmation: the sender still picks the outcome
   const subs: Rec[] = Array.isArray(full.subRequests) ? full.subRequests : [];
   const waiting = subs.find((s) => s.status === "pending");
   const reload = () => { void qc.invalidateQueries({ queryKey: ["thing", "price-requests"] }); };
@@ -250,7 +254,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
       saveKey.current = newSaveKey();
       if (answer && typeof answer === "object" && "id" in answer) qc.setQueryData(key, answer);
       reload();
-      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
+      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: weight ? L("المحاولة اتأكدت مبدئيًا.", "New attempt confirmed preliminarily.") : L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
       setText("");
     } catch (error) {
       setFail(error instanceof ApiFailure ? errorText(error.error) : L("حصلت مشكلة، حاول تاني.", "Something went wrong. Try again."));
@@ -273,7 +277,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         {can("canDecideSub") && <Button variant="danger" id="prq-sub-reject" pending={busy === "subRejected"} onClick={() => void act("subRejected")}>{L("رفض المحاولة", "Reject the attempt")}</Button>}
         {can("canPreliminary") && <Button variant="primary" id="prq-preliminary" pending={busy === "preliminary"} onClick={() => void act("preliminary")}>{L("تأكيد مبدئي", "Preliminary confirmation")}</Button>}
         {can("canAccept") && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
-        {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{L("قبول المحاولة", "Accept the attempt")}</Button>}
+        {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{weight ? L("تأكيد مبدئي للمحاولة", "Confirm the attempt preliminarily") : L("قبول المحاولة", "Accept the attempt")}</Button>}
         {can("canPickOutcome") && <Button variant="primary" id="prq-outcome" onClick={() => setForm("outcome")}>{L("اختار نتيجة الطلب", "Choose the outcome")}</Button>}
       </div>
     </div>
@@ -301,13 +305,15 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
           </Row> : null}
         </Group>
         <Group title={L("الأصناف", "Items")}>
-          {lines.map((l, i) => <Row key={i}><span className="flex justify-between gap-2"><b>{l.itemName}</b><span dir="ltr">× {l.quantity}</span></span></Row>)}
+          {lines.map((l, i) => <Row key={i}><RequestLine line={l} /></Row>)}
         </Group>
         {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
           {[...subs].reverse().map((s) => (
             <Row key={String(s.id)}>
               <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(String(s.status))}>{requestStatusText(L, String(s.status))}</Chip></span>
-              <span className="meta">{requestLinesSummary(Array.isArray(s.lines) ? s.lines : [])}</span>
+              <div className="hm-grp my-1.5">
+                {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} /></div>)}
+              </div>
               {s.note ? <p className="mt-0.5 whitespace-pre-wrap">{String(s.note)}</p> : null}
               {s.decisionNote ? <p className="mt-0.5 whitespace-pre-wrap">{s.decidedByName}: {String(s.decisionNote)}</p> : null}
             </Row>

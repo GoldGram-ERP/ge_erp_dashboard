@@ -17,6 +17,7 @@ import { latinNumber, milligramsText, piastresInput, piastresText, today, typedP
 import { isPhone } from "@/lib/phone";
 import { backendFieldErrors } from "@/lib/fields";
 import { useMe } from "@/lib/session";
+import { noCounterSale } from "@/lib/actions";
 import { FormFields, useFieldsForm } from "@/components/fields/useFieldsForm";
 import { toast } from "@/components/engine";
 import { revealFirstError } from "@/lib/submit-guard";
@@ -24,27 +25,29 @@ import { LINES_MAX, makingBase, paymentErrors, paymentKeyOf, readDiscount, sentB
 import { PIECE_CODE, allPages, checkedCustomer, code6, customerFields, customerNameOf, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
 import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { pricePerGram } from "./item-math";
-import { Link as NavLink, useRouter } from "@/i18n/navigation";
-import { canOpen } from "@/nav/tree";
-import { ReservationForm } from "./sales-reservation-form";
+import { Link as NavLink } from "@/i18n/navigation";
 import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
 import { HmGiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
 import { PieceScanner } from "./piece-scanner";
+import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
+import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
 
 type Line = Row;
 const fills = (line: Row, piece: Row) => line.itemName === piece.itemName && line.karat === piece.karat;
 
-export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
+export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFormProps & { fixedType?: "shipping" }) {
   const { t, L, errorText } = tr;
   const m = (k: string, v?: Record<string, string | number>) => sg(tr, k, v);
   const { data: me } = useMe();
-  const router = useRouter();
   const isUser = me?.userType === "user";
   const edit = row?.id ? row : null;   // a saved invoice: the form starts with its values
   const reservationId: string = edit ? (edit.reservation?.id ?? "") : typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("reservation") ?? "";
 
   // From a reservation the type is حجز and cannot be changed (owner, 2026-11-26): the backend saves it so.
-  const [type, setType] = useState<string>(edit?.invoiceType ?? (reservationId ? "reservation" : ""));
+  const [type, setType] = useState<string>(edit?.invoiceType ?? (reservationId ? "reservation" : fixedType ?? ""));
+  // The call center makes تسليم only here (owner, 2026-12-01), so it is chosen for them.
+  const noSale = noCounterSale(me);
+  useEffect(() => { if (!edit && !reservationId && !fixedType && noSale) setType("delivery"); }, [edit, reservationId, fixedType, noSale]);
   const [branchId, setBranchId] = useState<string>(edit?.branchId ?? me?.branchId ?? "");
   const [branchName, setBranchName] = useState("");
   const [branches, setBranches] = useState<Row[]>([]);
@@ -78,6 +81,9 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
   const [gift, setGift] = useState(Boolean(edit?.isGift));
   const [recipient, setRecipient] = useState<Recipient>({ name: edit?.giftRecipientName ?? "", phone: edit?.giftRecipientPhone ?? "" });
   const [recipientErr, setRecipientErr] = useState<RecipientErrors>({});
+  // Another receiver (owner, 2026-12-01): the saved one, or on a new invoice from a reservation the reservation's.
+  const [receiver, setReceiver] = useState(() => receiverStateOf(edit));
+  const [receiverErr, setReceiverErr] = useState<ReceiverErrors>({});
   const [saving, setSaving] = useState(false);
   const [governorate, setGovernorate] = useState<string>(edit?.deliveryGovernorate ?? "");
   const saveKey = useRef(newSaveKey());
@@ -89,6 +95,7 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
     let r: Row | null = null, g = false;
     try { r = await api(`/reservations/${reservationId}`); g = Boolean(r?.deletedAt); } catch (e) { g = e instanceof ApiFailure && e.status === 404; }
     setMade(r); setGone(g);
+    if (r && !edit) setReceiver(receiverStateOf(r));
     // The invoice made from a reservation sells the pieces it holds (issue #36): they are the lines, read with their prices; nothing is scanned here.
     if (r && !edit && r.pieces?.length) {
       const found = await Promise.all((r.pieces as Row[]).map((p) => api("/piece-look-up", { query: { pieceCode: p.pieceCode } }).catch(() => null)));
@@ -224,6 +231,7 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
       else if ((row = /^lines\.(\d+)\.(pieceCode|linePrice)$/.exec(f.field))) { const line = lines[+row[1]]; if (line) lerr[line.pieceCode] = key === "pieceNotForSale" ? errorText({ message: key }) : texts[f.field]; }
       else if (f.field === "giftRecipientName" || f.field === "giftRecipientPhone") setRecipientErr((prev) => ({ ...prev, [f.field === "giftRecipientName" ? "name" : "phone"]: texts[f.field] }));
       else if (f.field === "lines") out.pieceCode = texts[f.field];
+      else if (f.field === "receiverName" || f.field === "receiverPhone") setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "phone"]: texts[f.field] }));
       else if (["invoiceType", "branchId", "cashDiscount", "customerPhone", "customerName", "nationalId", "deliveryGovernorate"].includes(f.field)) {
         if (f.field.startsWith("customer") || f.field === "nationalId") cust.setError(f.field, { type: "server", message: texts[f.field] }); else out[f.field] = texts[f.field];
       } else gen = texts[f.field] ?? errorText(e.error);
@@ -245,6 +253,9 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
     const rErr = gift ? checkRecipient(tr, recipient) : {};
     setRecipientErr(rErr);
     if (rErr.name || rErr.phone) e.giftRecipient = "x";
+    const xErr = checkReceiver(tr, receiver);
+    setReceiverErr(xErr);
+    if (xErr.name || xErr.phone) e.receiver = "x";
     let gen = "";
     if (made && today() < String(made.date).slice(0, 10)) gen = m("invoiceBeforeReservation", { date: String(made.date).slice(0, 10) });   // the day cannot precede the reservation
     setSubmitted(true); setErrs(e); setGeneral(gen);
@@ -264,6 +275,7 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
       ...(d.sent && !made ? { cashDiscount: d.sent } : {}),   // the kind and the number typed; the backend works the discount out itself (a reservation invoice has the reservation's)
       ...(fromHolds ? {} : { lines: lines.map((l) => ({ pieceCode: l.pieceCode })) }),   // from a reservation: the backend sells the held pieces
       ...(gift ? { isGift: true, giftRecipientName: recipient.name.trim(), giftRecipientPhone: latinNumber(recipient.phone.trim()) } : {}),
+      ...receiverBody(receiver, Boolean((edit ?? made)?.receiverName)),
       ...(made ? (edit ? {} : { reservationId: made.id }) : { customerName: String(c.customerName).trim(), customerPhone: latinNumber(String(c.customerPhone).trim()), nationalId: latinNumber(String(c.nationalId ?? "").trim()) }),
     };
     try {
@@ -274,27 +286,18 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
     } catch (x) { setSaving(false); refusal(x); }
   };
 
-  // The type choice of a new invoice. Its third choice, Reservation (owner, 2026-11-26), is not an invoice: the page shows the reservation's own form.
+  // The type of a new invoice (owner, 2026-12-01): بيع or تسليم here. توصيل is made on its own page (the type is fixed there), and a
+  // reservation on the Reservations page; an invoice made from a reservation keeps the type «حجز» (main, 2026-11-26). Both fixed types are read-only.
+  const locked = reservationId ? "reservation" : fixedType;
   const typeCard = (
     <div data-k="invoiceType" data-err={errs.invoiceType ? "" : undefined}>
       <Field label={`${m("invoiceType")} *`} error={errs.invoiceType}>
-        {/* an invoice made from a reservation keeps the type «حجز», read-only (main, 2026-11-26) */}
-        {reservationId ? <Input id="invoiceType" data-type="reservation" disabled readOnly value={m("invoiceTypes.reservation")} />
+        {locked ? <Input id="invoiceType" data-type={locked} disabled readOnly value={m(`invoiceTypes.${locked}`)} />
           : <Segmented size="sm" label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
-            options={["sale", "delivery", "shipping", "reservation"].map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
+            options={(noSale ? ["delivery"] : ["sale", "delivery"]).map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
       </Field>
     </div>
   );
-  if (!edit && !reservationId && type === "reservation") {
-    return (
-      <>
-        <div className="hallmark mb-3" id="sec-head"><Group title={L("العملية", "Operation")}><div className="p-3">{typeCard}</div></Group></div>
-        {/* Saved: it is opened on the Reservations page; a person without that list stays here, told its number. */}
-        <ReservationForm row={null} close={close} reload={reload} tr={tr}
-          onSaved={(saved) => { if (canOpen(me, ["gold-sales/reservations-list"])) router.push(`/sales/reservations?open=${saved.id}`); else reload(); }} />
-      </>
-    );
-  }
 
   // ── draw (Hallmark kit, owner 2026-11-26: white cards with group labels, facts as rows, the finalizing actions in the floating bar) ──
   const warn = (body: ReactNode, action?: ReactNode) => <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live action={action}>{body}</Banner></div>;
@@ -413,6 +416,7 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
                   onChange={(v) => { setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); edited(); }} />
               </Field></div>}
             <HmGiftFields tr={tr} on={gift} onToggle={(v) => { setGift(v); setRecipientErr({}); edited(); }} value={recipient} onChange={(v) => { setRecipient(v); setRecipientErr({}); }} errors={recipientErr} />
+            <HmReceiverFields value={receiver} onChange={(v) => { setReceiver(v); setReceiverErr({}); edited(); }} errors={receiverErr} disabled={saving} />
           </div>
         </Group></div>}
 

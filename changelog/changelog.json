@@ -31,6 +31,60 @@
     "en": "Price board: choosing Buy now shows buy prices everywhere, hides workmanship and stock, and shows a large warning that we are buying from the customer; the buy price is bolder.",
     "ar": "لوحة الأسعار: لما تختار شراء كل الأسعار بقت أسعار الشراء، والمصنعية والمخزون بيستخبوا، وبتظهر رسالة كبيرة إننا بنشترى من العميل، وسعر الشراء بقى أوضح.",
     "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price requests: each item now shows the branch's current stock and the pieces accepted today (for the accountant and admins), and a new attempt's items are listed one per line.",
+    "ar": "طلبات لوحة الأسعار: كل صنف بقى ظاهر جنبه المخزون الحالي والقطع اللي اتقبلت النهارده (للمحاسب والأدمن)، وأصناف المحاولة الجديدة بقت كل صنف في سطر.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "new",
+    "en": "Delivery invoices now have their own page under Reservations; Sales invoices lists sales and hand-overs only.",
+    "ar": "فواتير التوصيل بقى ليها صفحة لوحدها تحت الحجوزات، وفواتير المبيعات بقت بتعرض البيع والتسليم بس.",
+    "route": "/sales/deliveries"
+   },
+   {
+    "kind": "new",
+    "en": "Another receiver: a sales invoice or a reservation can name someone else who collects the gold, with their phone; it prints under the customer.",
+    "ar": "مستلم آخر: الفاتورة أو الحجز بقى ينفع يتكتب فيهم اسم وتليفون حد تاني هيستلم الدهب، وبيتطبع تحت اسم العميل.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "The delivery date now shows beside delivered invoices, on the invoice lists and the gold sales report.",
+    "ar": "تاريخ التسليم بقى ظاهر جنب الفاتورة اللي اتسلمت، في قوائم الفواتير وتقرير مبيعات الدهب.",
+    "route": "/sales/invoices"
+   },
+   {
+    "kind": "fixed",
+    "en": "Price requests: a request accepted on a new attempt now lets its sender pick the outcome; reservation is no longer an outcome.",
+    "ar": "طلبات لوحة الأسعار: الطلب اللي اتقبل في محاولة جديدة بقى صاحبه يقدر يختار نتيجته، والحجز اتشال من النتائج.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Sales desk: the accountant's timer restarts with the new price instead of ending; a draft cannot be sent to the accountant while the money typed is below the price.",
+    "ar": "مكتب المبيعات: تايمر المحاسب بقى يعد من تاني بالسعر الجديد ومش بيقف، والمسودة مبتتبعتش للمحاسب طول ما المدفوع أقل من السعر.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "new",
+    "en": "Sales desk: a note field that is added to the WhatsApp message.",
+    "ar": "مكتب المبيعات: خانة ملاحظة بتتضاف لرسالة الواتساب.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "The call center now makes hand-over, delivery and reservation only, not a counter sale.",
+    "ar": "الكول سنتر بقى يعمل تسليم وتوصيل وحجز بس، من غير بيع.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "fixed",
+    "en": "A shipping draft with a delivery price can be completed after the accountant records the money.",
+    "ar": "مسودة التوصيل اللي ليها سعر توصيل بقت تتكمل بعد ما المحاسب يسجل الفلوس.",
+    "route": "/sales/desk"
    }
   ]
  },

@@ -18,7 +18,7 @@ export function HmHoldTimer({ stage, state, windowNumber, startsAt, endsAt, left
   const part = left === null ? 1 : Math.min(1, Math.max(0, left / span));
   const ending = left !== null && left <= 30_000;
   const until = timeText(endsAt, locale);
-  // stopped (owner, 2026-11-26): the sales loop at midnight with nobody touching the draft, or the accountant's one window ran out
+  // stopped: the loop at midnight with nobody touching the draft ("ended": the single accountant window of an older backend)
   const stopped = state === "expired" || state === "ended";
   const tone = ending ? "var(--amber)" : stage === "accountant" ? "var(--lapis)" : "var(--tint)";
   return (
@@ -36,7 +36,9 @@ export function HmHoldTimer({ stage, state, windowNumber, startsAt, endsAt, left
         <span className="grid min-w-0 flex-1 gap-0.5">
           <b dir="ltr" role="timer" aria-label={L("الوقت الباقي", "Time left")} className={`justify-self-start text-[2rem] font-bold leading-none tracking-[-0.02em] tabular-nums ${ending ? "text-[var(--amber)]" : "text-label"}`}>{left === null ? "—" : mmss(left)}</b>
           <span className="text-body font-semibold text-label">{stopped
-            ? (state === "ended" ? L(`خلصت مهلة المحاسب ${until}`, `Accountant time ended ${until}`) : L("السعر وقف آخر اليوم: عدّل المسودة عشان يبدأ من جديد", "The price stopped at day end: edit the draft to start again"))
+            ? (state === "ended" ? L(`خلصت مهلة المحاسب ${until}`, `Accountant time ended ${until}`)
+              : stage === "accountant" ? L("السعر وقف آخر اليوم: سجّل الفلوس تاني عشان يبدأ من جديد", "The price stopped at day end: record the money again to start again")
+              : L("السعر وقف آخر اليوم: عدّل المسودة عشان يبدأ من جديد", "The price stopped at day end: edit the draft to start again"))
             : L(`السعر ثابت لحد ${until}`, `Price held until ${until}`)}</span>
           <span className="meta">{silver ? L("فضة · بيع", "Silver · sell") : L("عيار 21 · بيع", "Karat 21 · sell")} <span dir="ltr" className="tabular-nums">{held === null ? "—" : piastresText(held)}</span></span>
         </span>

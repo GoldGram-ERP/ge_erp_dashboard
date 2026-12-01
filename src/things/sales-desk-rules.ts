@@ -10,8 +10,9 @@ export { LINES_MAX };
 
 /** The types the desk's type choice offers (owner, 2026-11-18): Sale, Hand over, Shipping (توصيل, owner 2026-11-26), and Reservation on a new draft.
  *  A saved draft keeps its own type: a reservation draft (owner, 2026-11-26), or "delivery" from before Hand over replaced it. */
-export const deskTypes = (current: string, isNew: boolean): string[] =>
-  ["sale", ...(current === "delivery" ? ["delivery"] : []), "handover", "shipping", ...(isNew || current === "reservation" ? ["reservation"] : [])];
+export const deskTypes = (current: string, isNew: boolean, noSale = false): string[] =>
+  // Without Sale (the call center, owner 2026-12-01); a draft already saved as a sale still shows its own type.
+  [...(!noSale || (!isNew && current === "sale") ? ["sale"] : []), ...(current === "delivery" ? ["delivery"] : []), "handover", "shipping", ...(isNew || current === "reservation" ? ["reservation"] : [])];
 
 /** A reservation draft shows one main button at a time (owner, 2026-11-26), so saving and confirming are never mixed up: a new one is saved;
  *  a saved one is confirmed until something on it changes, then the changes are saved. Every other draft always offers its save. */

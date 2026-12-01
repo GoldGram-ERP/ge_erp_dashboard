@@ -75,7 +75,7 @@ function payments(d: any) {
 }
 
 function header(d: any) {
-  const facts = [[p("invoiceNumber"), ltr(d.invoiceNumber)], [p("date"), ltr(String(d.invoiceDate).slice(0, 10))], [p("branch"), esc(d.branchName)], [d.isGift ? p("recipient") : p("customer"), esc(d.customerName)], [p("phone"), ltr(d.customerPhone)]];
+  const facts = [[p("invoiceNumber"), ltr(d.invoiceNumber)], [p("date"), ltr(String(d.invoiceDate).slice(0, 10))], [p("branch"), esc(d.branchName)], [d.isGift ? p("recipient") : p("customer"), esc(d.customerName)], [p("phone"), ltr(d.customerPhone)], ...(d.receiver ? [[p("recipient"), esc(d.receiver.name)], [p("recipientPhone"), ltr(d.receiver.phone)]] : [])];
   return `<div class="head"><p>${esc(d.shopName || "GoldGram")}</p><h2>${esc(d.layout === "receipt" ? p("receiptTitle") : p("title"))}</h2></div>
     <dl class="facts">${facts.map(([k, v]: any) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
@@ -136,6 +136,8 @@ function a4(d: any) {
     fld(d.isGift ? p("recipient") : p("name"), d.customerName ? esc(d.customerName) : ""),
     ...(d.isGift ? [] : [fld(p("nationalId"), d.nationalId ? `<b dir="ltr">${esc(d.nationalId)}</b>` : "")]),
     fld(p("mobile"), d.customerPhone ? `<b dir="ltr">${esc(d.customerPhone)}</b>` : ""),
+    // Who collects the gold instead of the customer (owner, 2026-12-01), under the customer, who stays.
+    ...(d.receiver ? [fld(p("recipient"), esc(d.receiver.name)), fld(p("recipientPhone"), `<b dir="ltr">${esc(d.receiver.phone)}</b>`)] : []),
     fld(p("branch"), d.branchName ? esc(d.branchName) : ""),
   ].join("");
   const prices = withPrice ? (d.karatPrices ?? []).filter((x: any) => amountText(x.pricePerGram) !== null) : [];

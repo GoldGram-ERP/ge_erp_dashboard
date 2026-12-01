@@ -1,5 +1,5 @@
 "use client";
-// What a preliminarily confirmed price request becomes (owner, 2026-11-29), one workspace page: sale, reservation, handover or delivery accept it; "customer
+// What a preliminarily confirmed price request becomes (owner, 2026-11-29), one workspace page: sale, handover or delivery accept it; "customer
 // order" also asks for the customer's name and phone and a note, and makes the customer order with the request's items.
 import { useRef, useState } from "react";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
@@ -11,7 +11,7 @@ import { Button, Textarea } from "@/components/ui";
 import { ItemQuantities } from "@/components/fields/ItemQuantity";
 import { revealFirstError } from "@/lib/submit-guard";
 import { Choice, ErrBox, TextBox, code6, customerNameOf } from "./sales-form-parts";
-import { OUTCOMES, REQUEST_NOTE_MAX, outcomeText, readOutcomeForm, type OutcomeForm } from "./price-requests-rules";
+import { PICKABLE_OUTCOMES, REQUEST_NOTE_MAX, outcomeText, readOutcomeForm, type OutcomeForm } from "./price-requests-rules";
 
 export default function PriceRequestOutcomeForm({ row, close, reload, tr }: CustomFormProps) {
   const { t, L } = tr;
@@ -58,10 +58,10 @@ export default function PriceRequestOutcomeForm({ row, close, reload, tr }: Cust
     <form id="prout" noValidate aria-busy={saving} onSubmit={(ev) => { ev.preventDefault(); void submit(); }}>
       <div id="banners">{general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}</div>
       <div className="card"><h3>{L(`نتيجة الطلب ${code6(row?.requestNumber)}`, `Outcome of request ${code6(row?.requestNumber)}`)}</h3>
-        <div className="help"><ItemQuantities lines={((row?.lines ?? []) as Row[]).map((l) => ({ name: l.itemName, quantity: l.quantity }))} /></div>
+        <div className="help"><ItemQuantities lines={((row?.acceptedLines ?? row?.lines ?? []) as Row[]).map((l) => ({ name: l.itemName, quantity: l.quantity }))} /></div>
         <div className="formgrid">
           <div className="field" data-k="outcome" data-err={errs.outcome ? "" : undefined}><label htmlFor="prout-outcome">{L("نتيجة الطلب", "What it becomes")} *</label>
-            <Choice tr={tr} id="prout-outcome" searchable={false} options={OUTCOMES.map((o) => [o, outcomeText(L, o)])} value={form.outcome} invalid={Boolean(errs.outcome)} onChange={(v) => set("outcome", v)} />{err("outcome")}</div>
+            <Choice tr={tr} id="prout-outcome" searchable={false} options={PICKABLE_OUTCOMES.map((o) => [o, outcomeText(L, o)])} value={form.outcome} invalid={Boolean(errs.outcome)} onChange={(v) => set("outcome", v)} />{err("outcome")}</div>
         </div>
       </div>
 

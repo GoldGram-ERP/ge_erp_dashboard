@@ -18,6 +18,7 @@ import { ReservationPiecesForm } from "@/components/fields/ReservationPieces";
 import { DeliveryButton } from "@/components/fields/ReservationDelivery";
 import { code6 } from "./sales-form-parts";
 import { openPrint } from "./sales-invoices-print";
+import { ReceiverSection } from "@/components/fields/ReceiverSection";
 import { BankKvs, TotalsBar, bankNamesOf, savedBar } from "./payment-block";
 
 // `undoer`: the person may undo a delivery (an Admin, the Super admin; owner 2026-11-26), so the delivered tab carries that button.
@@ -184,6 +185,7 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
             <Section title={si("customer")}>
               <Kv k={si("customerName")}>{r.customerName ?? ""}</Kv><Kv k={si("customerPhone")}><Ltr>{r.customerPhone ?? ""}</Ltr></Kv><Kv k={si("nationalId")}><Ltr>{r.nationalId ?? ""}</Ltr></Kv>
             </Section>
+            <ReceiverSection row={r} />
             <Section title={m("items")} wide>
               <SortedTable tableId="reservation-lines" rows={r.lines as Row[]} rowKey={(l) => String(l.lineNumber)} cols={[
                 { key: "n", label: si("lineHeading"), kind: "number", get: (l) => l.lineNumber, show: (l) => l.lineNumber },

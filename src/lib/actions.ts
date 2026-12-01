@@ -11,5 +11,8 @@ export const isDeskWideRole = (role: string | null | undefined): boolean => !!ro
 export const businessRoleOf = (me: { userType?: string; businessRole?: string | null } | null | undefined): (typeof BUSINESS_ROLES)[number] | null =>
   me?.userType === "user" ? (BUSINESS_ROLES.find((role) => role === me.businessRole) ?? null) : null;
 
+/** The call center makes no counter sale (بيع), only تسليم, توصيل and حجز (owner, 2026-12-01). Keep in step with saleTypeRefused of the backend. */
+export const noCounterSale = (me: { userType?: string; businessRole?: string | null } | null | undefined): boolean => businessRoleOf(me) === "call_center";
+
 export const hasAction = (me: { userType?: string; actions?: string[] } | null | undefined, key: string): boolean =>
   !!me && (me.userType === "admin" || me.userType === "super_admin" || (me.actions ?? []).includes(key));

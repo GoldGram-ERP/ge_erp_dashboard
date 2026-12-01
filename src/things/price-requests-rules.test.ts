@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL_REQUEST_KINDS, OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, isRequestDecider, outcomeText, readOutcomeForm,
+  ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, isRequestDecider, outcomeText, readOutcomeForm,
   readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress,
 } from "./price-requests-rules";
 
@@ -77,9 +77,11 @@ describe("the request type", () => {
 describe("the outcome", () => {
   const tr: any = { L, t: (_ns: string, key: string) => key };
   const blank = { outcome: "", customerName: "", customerPhone: "", note: "" };
-  it("five choices", () => {
-    expect(OUTCOMES.map((o) => outcomeText(L, o))).toEqual(["Sale", "Reservation", "Handover", "Delivery", "Customer order"]);
+  it("four choices: a reservation is no longer one, though an old request keeps its words", () => {
+    expect(PICKABLE_OUTCOMES.map((o) => outcomeText(L, o))).toEqual(["Sale", "Handover", "Delivery", "Customer order"]);
+    expect(OUTCOMES.map((o) => outcomeText(L, o))).toContain("Reservation");
     expect(Object.keys(readOutcomeForm(tr, blank).errors)).toEqual(["outcome"]);
+    expect(Object.keys(readOutcomeForm(tr, { ...blank, outcome: "reservation" }).errors)).toEqual(["outcome"]);
   });
   it("the first four send only the choice, whatever was typed", () => {
     expect(readOutcomeForm(tr, { ...blank, outcome: "sale", customerName: "x" }).payload).toEqual({ outcome: "sale" });

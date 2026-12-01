@@ -936,6 +936,8 @@
   "aboveMakingCharge": "The cash discount cannot be more than the workmanship.",
   "draftLocked": "Not saved: this draft was made on {day} and is locked. Only Delete remains.",
   "documentLocked": "Not saved: this was made on {day} and is locked. A normal user edits on the day it was made; ask an Admin.",
+  "priceExpired": "The price stopped at day end: record the money again to start it.",
+  "paidBelowHeldTotal": "The money paid is below the price: collect the difference, type it in the payment and save.",
   "draftCompleted": "This draft is already completed. It cannot be edited, deleted or completed again.",
   "draftReserved": "This reservation is already confirmed. The draft cannot be edited, deleted or confirmed again.",
   "draftItemsMismatch": "The scanned pieces do not match the draft's items and counts. Check the table and scan again.",
@@ -1763,6 +1765,7 @@
    "seller": "Seller",
    "customer": "Customer",
    "recipient": "Recipient",
+   "recipientPhone": "Recipient phone",
    "phone": "Phone",
    "pieceCode": "Piece code",
    "item": "Item",
@@ -2014,6 +2017,7 @@
     "averagePricePerGram": "Average price per gram",
     "goldPricePerGram": "Gold price per gram at the sale",
     "discount": "Cash discount",
+    "deliveredAt": "Delivery date",
     "totalSalePrice": "Total sale price after the discount",
     "pieceImage": "Piece image"
    }
@@ -3233,6 +3237,7 @@
   "item": {
    "invoices": "Sales invoices",
    "reservations": "Reservations",
+   "deliveries": "Delivery invoices",
    "returns": "Returns",
    "pieces": "Pieces and balances",
    "items": "Items",
