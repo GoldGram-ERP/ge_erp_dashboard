@@ -46,6 +46,13 @@ export const NAV: NavGroup[] = [
     ]
    },
    {
+    "id": "deliveries",
+    "route": "/sales/deliveries",
+    "screens": [
+     "gold-sales/sales-invoices-list"
+    ]
+   },
+   {
     "id": "customer-orders",
     "route": "/sales/customer-orders",
     "screens": [

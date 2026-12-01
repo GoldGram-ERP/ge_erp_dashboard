@@ -17,7 +17,9 @@ import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
-import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, outcomeText, readRequestForm, requestKindText, requestLinesSummary, requestStatusText, requestStatusTone } from "./price-requests-rules";
+import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone } from "./price-requests-rules";
+import { ItemQuantities } from "@/components/fields/ItemQuantity";
+import { RequestLine } from "@/components/fields/RequestLine";
 import { buildRequestsConfig } from "./price-requests";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
@@ -186,7 +188,7 @@ export function BoardRequests({ openId, onClosed }: { openId?: string | null; on
                 <Chip><Ltr>{code6(r.requestNumber)}</Ltr></Chip>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{requestKindText(L, String(r.kind ?? ""))} · {r.requesterName}{decider && r.branchName ? ` · ${r.branchName}` : ""}</span>
-                  <span className="meta truncate">{requestLinesSummary(r.lines)}</span>
+                  <span className="meta truncate"><ItemQuantities lines={((r.lines ?? []) as Rec[]).map((l) => ({ name: String(l.itemName), quantity: Number(l.quantity) }))} /></span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
                   <Chip tone={toneOf(String(r.status))}>{requestStatusText(L, String(r.status))}</Chip>
@@ -301,13 +303,15 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
           </Row> : null}
         </Group>
         <Group title={L("الأصناف", "Items")}>
-          {lines.map((l, i) => <Row key={i}><span className="flex justify-between gap-2"><b>{l.itemName}</b><span dir="ltr">× {l.quantity}</span></span></Row>)}
+          {lines.map((l, i) => <Row key={i}><RequestLine line={l} /></Row>)}
         </Group>
         {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
           {[...subs].reverse().map((s) => (
             <Row key={String(s.id)}>
               <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(String(s.status))}>{requestStatusText(L, String(s.status))}</Chip></span>
-              <span className="meta">{requestLinesSummary(Array.isArray(s.lines) ? s.lines : [])}</span>
+              <div className="hm-grp my-1.5">
+                {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} /></div>)}
+              </div>
               {s.note ? <p className="mt-0.5 whitespace-pre-wrap">{String(s.note)}</p> : null}
               {s.decisionNote ? <p className="mt-0.5 whitespace-pre-wrap">{s.decidedByName}: {String(s.decisionNote)}</p> : null}
             </Row>

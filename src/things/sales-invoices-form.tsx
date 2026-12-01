@@ -24,9 +24,7 @@ import { LINES_MAX, makingBase, paymentErrors, paymentKeyOf, readDiscount, sentB
 import { PIECE_CODE, allPages, checkedCustomer, code6, customerFields, customerNameOf, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
 import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { pricePerGram } from "./item-math";
-import { Link as NavLink, useRouter } from "@/i18n/navigation";
-import { canOpen } from "@/nav/tree";
-import { ReservationForm } from "./sales-reservation-form";
+import { Link as NavLink } from "@/i18n/navigation";
 import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
 import { HmGiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
 import { PieceScanner } from "./piece-scanner";
@@ -34,17 +32,16 @@ import { PieceScanner } from "./piece-scanner";
 type Line = Row;
 const fills = (line: Row, piece: Row) => line.itemName === piece.itemName && line.karat === piece.karat;
 
-export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
+export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFormProps & { fixedType?: "shipping" }) {
   const { t, L, errorText } = tr;
   const m = (k: string, v?: Record<string, string | number>) => sg(tr, k, v);
   const { data: me } = useMe();
-  const router = useRouter();
   const isUser = me?.userType === "user";
   const edit = row?.id ? row : null;   // a saved invoice: the form starts with its values
   const reservationId: string = edit ? (edit.reservation?.id ?? "") : typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("reservation") ?? "";
 
   // From a reservation the type is حجز and cannot be changed (owner, 2026-11-26): the backend saves it so.
-  const [type, setType] = useState<string>(edit?.invoiceType ?? (reservationId ? "reservation" : ""));
+  const [type, setType] = useState<string>(edit?.invoiceType ?? (reservationId ? "reservation" : fixedType ?? ""));
   const [branchId, setBranchId] = useState<string>(edit?.branchId ?? me?.branchId ?? "");
   const [branchName, setBranchName] = useState("");
   const [branches, setBranches] = useState<Row[]>([]);
@@ -274,27 +271,18 @@ export function SalesInvoiceForm({ close, reload, tr, row }: CustomFormProps) {
     } catch (x) { setSaving(false); refusal(x); }
   };
 
-  // The type choice of a new invoice. Its third choice, Reservation (owner, 2026-11-26), is not an invoice: the page shows the reservation's own form.
+  // The type of a new invoice (owner, 2026-12-01): بيع or تسليم here. توصيل is made on its own page (the type is fixed there), and a
+  // reservation on the Reservations page; an invoice made from a reservation keeps the type «حجز» (main, 2026-11-26). Both fixed types are read-only.
+  const locked = reservationId ? "reservation" : fixedType;
   const typeCard = (
     <div data-k="invoiceType" data-err={errs.invoiceType ? "" : undefined}>
       <Field label={`${m("invoiceType")} *`} error={errs.invoiceType}>
-        {/* an invoice made from a reservation keeps the type «حجز», read-only (main, 2026-11-26) */}
-        {reservationId ? <Input id="invoiceType" data-type="reservation" disabled readOnly value={m("invoiceTypes.reservation")} />
+        {locked ? <Input id="invoiceType" data-type={locked} disabled readOnly value={m(`invoiceTypes.${locked}`)} />
           : <Segmented size="sm" label={m("invoiceType")} value={type} onChange={(k) => { setType(k); setErrs({}); setGeneral(""); setSubmitted(false); edited(); }}
-            options={["sale", "delivery", "shipping", "reservation"].map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
+            options={["sale", "delivery"].map((k) => ({ value: k, label: <span data-type={k}>{m(`invoiceTypes.${k}`)}</span> }))} />}
       </Field>
     </div>
   );
-  if (!edit && !reservationId && type === "reservation") {
-    return (
-      <>
-        <div className="hallmark mb-3" id="sec-head"><Group title={L("العملية", "Operation")}><div className="p-3">{typeCard}</div></Group></div>
-        {/* Saved: it is opened on the Reservations page; a person without that list stays here, told its number. */}
-        <ReservationForm row={null} close={close} reload={reload} tr={tr}
-          onSaved={(saved) => { if (canOpen(me, ["gold-sales/reservations-list"])) router.push(`/sales/reservations?open=${saved.id}`); else reload(); }} />
-      </>
-    );
-  }
 
   // ── draw (Hallmark kit, owner 2026-11-26: white cards with group labels, facts as rows, the finalizing actions in the floating bar) ──
   const warn = (body: ReactNode, action?: ReactNode) => <div data-field-error><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live action={action}>{body}</Banner></div>;

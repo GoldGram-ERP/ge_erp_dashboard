@@ -3233,6 +3233,7 @@
   "item": {
    "invoices": "Sales invoices",
    "reservations": "Reservations",
+   "deliveries": "Delivery invoices",
    "returns": "Returns",
    "pieces": "Pieces and balances",
    "items": "Items",

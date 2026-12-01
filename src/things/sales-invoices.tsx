@@ -17,11 +17,11 @@ import { CustomPrintBox } from "@/components/invoice/CustomPrintBox";
 import { ChangeInvoiceBranch } from "@/components/fields/ChangeInvoiceBranch";
 import { SwitchPieces } from "@/components/fields/SwitchPieces";
 import { SalesInvoiceForm } from "./sales-invoices-form";
-import { PIECE_CODE } from "./sales-form-parts";
+import { historyLoader, readCounterList } from "./sales-invoices-list";
 import { useAccess } from "./sales-access";
 import { BankKvs, TotalsBar, bankNamesOf, savedBar } from "./payment-block";
 import { governorateName } from "@/lib/governorates";
-import { kindFilters } from "./sales-invoices-filters";
+import { INVOICE_PAGE_KINDS, kindFilters } from "./sales-invoices-filters";
 
 import { code6 as code6 } from "@/lib/code6";
 const branchSpec = { path: "/branches", value: "id", label: "branchName", query: { pageSize: undefined } };
@@ -29,28 +29,8 @@ const userSpec = { path: "/users", value: "id", label: (r: Row) => [r.firstName,
 const bankAccountSpec = { path: "/bank-accounts", value: "id", label: (r: Row) => `${r.accountName} · ${r.bankName}`, query: { pageSize: undefined } };
 const categorySpec = { path: "/categories", value: "id", label: "categoryName", query: { pageSize: undefined } };
 
-// The history: a number (1-7 digits) or a phone (8+) goes to the list; a piece code (a letter in it, or digits the list does not know) to /find-invoice.
 // The invoice types that are confirmed with the Taslem button.
 const TASLEM_TYPES = ["delivery", "handover", "shipping"];
-const asListItem = (inv: Row) => ({ branchChangedAt: inv.branchChange?.changedAt ?? null, id: inv.id, invoiceType: inv.invoiceType, employeeId: inv.employeeId, sellerName: inv.employeeName, invoiceNumber: inv.invoiceNumber, branchId: inv.branchId, invoiceDate: inv.invoiceDate, customerName: inv.customerName, customerPhone: inv.customerPhone, isGift: inv.isGift, lineCount: inv.totals.lineCount, cashTotal: inv.cashTotal, createdAt: inv.createdAt, deletedAt: inv.deletedAt });
-async function findByPiece(code: string, signal?: AbortSignal) {
-  try {
-    const inv = await api("/find-invoice", { query: { pieceCode: code }, signal });
-    return { items: [asListItem(inv)], page: 1, pageSize: 20, total: 1, totals: { invoices: 1, pieces: inv.totals.lineCount, totalPiastres: inv.cashTotal } };
-  } catch (e) {
-    if (e instanceof ApiFailure && e.status === 404) return { items: [], page: 1, pageSize: 20, total: 0, totals: { invoices: 0, pieces: 0, totalPiastres: 0 } };
-    throw e;
-  }
-}
-async function loadHistory(query: Record<string, any>, { signal }: { signal?: AbortSignal }) {
-  const { pageSize: _p, order: _o, ...q } = query;          // the list takes neither: its page is fixed; sort/dir (serverSort) go on
-  const s = String(q.search ?? "").trim();
-  const code = PIECE_CODE.test(latinNumber(s)) ? latinNumber(s) : "";
-  if (code && /[A-Za-z]/.test(code)) return findByPiece(code, signal);
-  const list = await api("/sales-invoices", { query: q, signal });
-  return list.total === 0 && code && s ? findByPiece(code, signal).then((f) => (f.total ? f : list)) : list;
-}
-
 export const makeConfig: MakeConfig = (tr): ThingConfig => {
   const { t, L } = tr;
   const m = (k: string, v?: Record<string, string>) => t("gold-sales", `salesInvoices.${k}`, v);
@@ -115,11 +95,11 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     views: [
       {
         id: "list", label: m("listTitle"), keys: ["gold-sales/sales-invoices-list", "gold-sales/find-invoice"],
-        load: loadHistory, rowKey: "id",
+        load: historyLoader(readCounterList), rowKey: "id",
         search: { param: "search", placeholder: `${m("searchPlaceholder")} · ${t("gold-sales", "findInvoice.pieceCode")}` },
         chips: [{ id: "all", label: ALL }, { id: "moved", label: L("تم تغيير الفرع", "Branch changed"), query: { branchChanged: "true" } }, { id: "deleted", label: m("deletedOnly"), query: { deleted: "only" } }],
         // The branch filter is for an Admin and the Super admin; a User sells in their own branch.
-        filters: [from(), to(), ...(isPlainUser ? [] : [branch()]), ...kindFilters(tr), { name: "employeeId", label: m("seller"), type: "select", optionsFrom: userSpec, placeholder: ALL }],
+        filters: [from(), to(), ...(isPlainUser ? [] : [branch()]), ...kindFilters(tr, INVOICE_PAGE_KINDS), { name: "employeeId", label: m("seller"), type: "select", optionsFrom: userSpec, placeholder: ALL }],
         paging: { sizeParam: null, sizes: [20], size: 20 },
         // The backend (0.1.23) sorts this list on these ids: the column keys. More than one page: the server sorts across pages; one page: the browser.
         serverSort: { on: true, columns: Object.fromEntries(["invoiceNumber", "invoiceDate", "invoiceType", "customerName", "customerPhone", "sellerName", "lineCount", "cashTotal"].map((k) => [k, k])) },
