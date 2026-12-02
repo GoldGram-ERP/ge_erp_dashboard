@@ -9,6 +9,7 @@ import { ActionBar, Button } from "@/components/hallmark";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useWatch } from "react-hook-form";
+import { UnsoldPiecesSwitch } from "@/components/items/unsold-pieces-switch";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { Chip, Column, CustomFormProps, FieldConfig, FilterConfig, Option, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
 import { backendFieldErrors } from "@/lib/fields";
@@ -282,6 +283,7 @@ function ItemForm({ row, close, reload, tr }: CustomFormProps) {
       // workmanship: always per gram, so only its value
       { name: "workmanshipValue", label: m("items.workmanshipValue"), type: "money", required: true, help: m("items.valueHelp.per_gram"), section: work, validate: tooBig },
       example("workmanship", work),
+      ...(row ? [{ name: "unsoldPiecesNote", label: "", type: "html", wide: true, html: () => <UnsoldPiecesSwitch tr={tr} />, section: work } as FieldConfig] : []),
       // cashback: always per gram too, so only its value
       { name: "cashbackValue", label: m("items.cashbackValue"), type: "money", required: true, help: m("items.valueHelp.per_gram"), section: back, validate: tooBig },
       example("cashback", back),
@@ -290,7 +292,7 @@ function ItemForm({ row, close, reload, tr }: CustomFormProps) {
       { name: "stockAvailable", label: L("متوفر بالمخزون", "Has stock"), type: "checkbox", help: L("لو اتقفل، مكتب المبيعات مش هيسمح ببيع القطعة دي حتى لو فيها مخزون.", "When off, the Sales desk will not sell this item even if pieces are in stock."), section: m("items.status") },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cats.data, brands.data, karats.data, price.data, price.isPending, itemType, canSwitch, tr]);
+  }, [cats.data, brands.data, karats.data, price.data, price.isPending, itemType, canSwitch, tr, row]);
   const values = useMemo<Row>(() => (row
     ? { ...row, brandId: row.brandId ?? "", nickname: row.nickname ?? "", isCoded: String(row.isCoded), weight: row.weight ?? "", workmanshipValue: hundredthsOf(row.workmanshipValue), cashbackValue: hundredthsOf(row.cashbackValue), isActive: row.isActive !== false, stockAvailable: row.stockAvailable !== false }
     : { isCoded: "true", itemType: "gold", isActive: true, stockAvailable: true }), [row]);
@@ -316,10 +318,13 @@ function ItemForm({ row, close, reload, tr }: CustomFormProps) {
         workmanshipMode: "per_gram", workmanshipValue: valueText(BigInt(v.workmanshipValue)), cashbackMode: "per_gram", cashbackValue: valueText(BigInt(v.cashbackValue)),
         stockAvailable: v.stockAvailable !== false,
         ...(canSwitch ? { isActive: v.isActive } : {}),   // a normal user never sends it: the item keeps its state
+        // An edit: the toggle under the workmanship (on unless switched off). The backend acts on it only when the workmanship changed.
+        ...(row ? { updateUnsoldPieces: f.getValues("updateUnsoldPieces") !== false } : {}),
       };
       const a = await api(row ? `/items/${row.id}` : "/items", { method: row ? "PATCH" : "POST", body, saveKey });
       forget(qc);
       toast(row ? m("items.changesSaved") : m("items.savedNumber", { code: code6(a.itemCode) }));
+      if (row && Number(a.repricedPieces) > 0) toast(L(`اتحدثت مصنعية ${a.repricedPieces} قطعة متباعتش`, `${a.repricedPieces} unsold pieces took the new workmanship`));
       reload();
     } catch (e) {
       if (e instanceof ApiFailure) {

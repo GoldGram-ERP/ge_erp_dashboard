@@ -158,20 +158,21 @@ export default function Page() {
   // ───── The Hallmark render. Everything below only shows what the copied logic above and the rules computed. ─────
   const asCombo = (o: Option) => ({ value: String(o[0]), label: o[1], hint: o[3]?.sub });
   const brandOptions = (items: Entry[]) => [{ value: "", label: L("كل الماركات", "All brands") }, ...brandsOf(items).map((x) => ({ value: x.id, label: x.name }))];
+  // Sell and buy are always both shown, whichever side is picked (owner, 2026-12-02), in fixed columns so the three rows line up:
+  // the word, then the number at a fixed width. The picked side is in full colour, the other one muted.
+  const pricePair = (word: string, value: number | null | undefined, picked: boolean) => (
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="w-10 shrink-0 font-bold text-secondary">{word}</span>
+      <b className={`min-w-[6.5rem] text-end font-bold tabular-nums ${picked ? "text-title" : "text-secondary"}`} dir="ltr">{money(value)}</b>
+    </span>
+  );
   const metal = (key: string, label: string, sell: number | null | undefined, buy: number | null | undefined) => (
     <Row key={key} label={label}>
-      {/* Sell and buy in one shape, each with its own word (owner, 2026-12-02): an unlabelled sell beside a labelled buy confused people. */}
-      <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        {!buying && <span className="inline-flex items-baseline gap-1.5">
-          <span className="font-bold text-secondary">{L("بيع", "Sell")}</span>
-          <b className="text-title font-bold" dir="ltr">{money(sell)}</b>
-        </span>}
-        <span className="inline-flex items-baseline gap-1.5">
-          <span className="font-bold text-secondary">{L("شراء", "Buy")}</span>
-          <b className="text-title font-bold" dir="ltr">{money(buy)}</b>
-        </span>
-        {/* The arrow follows the sell price, so a buy shows none. */}
-        {!buying && moves[key] && <Chip tone={moves[key] === "up" ? "malachite" : "carnelian"}>{moves[key] === "up" ? L("طلع", "Up") : L("نزل", "Down")}</Chip>}
+      <span className="grid grid-cols-[auto_auto_1fr] items-baseline gap-x-6 gap-y-1">
+        {pricePair(L("بيع", "Sell"), sell, !buying)}
+        {pricePair(L("شراء", "Buy"), buy, buying)}
+        {/* The arrow follows the sell price. */}
+        <span>{moves[key] && <Chip tone={moves[key] === "up" ? "malachite" : "carnelian"}>{moves[key] === "up" ? L("طلع", "Up") : L("نزل", "Down")}</Chip>}</span>
       </span>
     </Row>
   );
@@ -214,7 +215,7 @@ export default function Page() {
 
       <div className="grid items-start gap-5 wide:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Group title={buying ? L("أسعار النهارده · شراء", "Today's prices · buy") : L("أسعار النهارده · بيع", "Today's prices · sell")}>
+          <Group title={L("أسعار النهارده", "Today's prices")}>
             {metal("21", L("دهب ٢١", "Gold 21"), price?.sell21, price?.buy21)}
             {metal("24", L("دهب ٢٤", "Gold 24"), price?.sell24, price?.buy24)}
             {metal("ag", L("فضة", "Silver"), price?.silverSell, price?.silverBuy)}

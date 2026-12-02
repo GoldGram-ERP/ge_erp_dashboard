@@ -61,6 +61,14 @@ export const cancelReasonText = (L: L, reason: string): string =>
 /** The status of one new attempt: a waiting one inside a cancelled request is cancelled with it. */
 export const subStatusOf = (subStatus: string, requestStatus: string): string => (subStatus === "pending" && requestStatus === "cancelled" ? "cancelled" : subStatus);
 
+/** The tag beside a list row's status (owner, 2026-12-02): the newest attempt and its status, e.g. «محاولة 2 · قيد الانتظار». Null when the request has none. */
+export const latestAttemptText = (L: L, latest: unknown, requestStatus: string): string | null => {
+  if (!latest || typeof latest !== "object") return null;
+  const { round, status } = latest as { round?: unknown; status?: unknown };
+  if (typeof round !== "number" || typeof status !== "string") return null;
+  return `${L(`محاولة ${round}`, `Attempt ${round}`)} · ${requestStatusText(L, subStatusOf(status, requestStatus))}`;
+};
+
 /** The tabs of the price board, in order: the board, Send a request and Requests, for everyone who can open the price board (owner, 2026-11-25: no second tick). A person
  *  sees only their own requests; the deciders see all. An address naming a tab that does not exist falls back to the board. */
 export type BoardTab = "board" | "send" | "requests";

@@ -17,7 +17,7 @@ import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
-import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone } from "./price-requests-rules";
+import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, latestAttemptText, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone, subStatusOf } from "./price-requests-rules";
 import { ItemQuantities } from "@/components/fields/ItemQuantity";
 import { RequestLine } from "@/components/fields/RequestLine";
 import { buildRequestsConfig } from "./price-requests";
@@ -191,7 +191,15 @@ export function BoardRequests({ openId, onClosed }: { openId?: string | null; on
                   <span className="meta truncate"><ItemQuantities lines={((r.acceptedLines ?? r.lines ?? []) as Rec[]).map((l) => ({ name: String(l.itemName), quantity: Number(l.quantity) }))} /></span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
-                  <Chip tone={toneOf(String(r.status))}>{requestStatusText(L, String(r.status))}</Chip>
+                  <span className="flex flex-wrap items-center justify-end gap-1">
+                    <Chip tone={toneOf(String(r.status))}>{requestStatusText(L, String(r.status))}</Chip>
+                    {/* The newest attempt beside the status (owner, 2026-12-02): a refused request may have been sent again. */}
+                    {latestAttemptText(L, r.latestSubRequest, String(r.status)) && (
+                      <Chip tone={toneOf(subStatusOf(String((r.latestSubRequest as Rec).status), String(r.status)))}>
+                        <Icons.RotateCcw aria-hidden className="inline size-3" /> {latestAttemptText(L, r.latestSubRequest, String(r.status))}
+                      </Chip>
+                    )}
+                  </span>
                   <span className="meta whitespace-nowrap"><Ltr>{dateTimeText(r.createdAt)}</Ltr>{Number(r.notesCount) > 0 && <> · <Icons.MessageSquare aria-label={L("ملاحظات", "Notes")} className="inline size-3" /> <Ltr>{intText(Number(r.notesCount))}</Ltr></>}</span>
                 </span>
               </TapRow>
@@ -310,7 +318,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
           {[...subs].reverse().map((s) => (
             <Row key={String(s.id)}>
-              <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(String(s.status))}>{requestStatusText(L, String(s.status))}</Chip></span>
+              <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(subStatusOf(String(s.status), String(full.status)))}>{requestStatusText(L, subStatusOf(String(s.status), String(full.status)))}</Chip></span>
               <div className="hm-grp my-1.5">
                 {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} /></div>)}
               </div>
