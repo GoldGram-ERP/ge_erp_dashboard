@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelGramsText, latinNumber, milligramsText, piastresText, typedMilligrams, typedPiastres } from "./format";
+import { labelGramsText, latinNumber, milligramsInput, milligramsText, piastresInput, piastresText, typedMilligrams, typedPiastres } from "./format";
 
 describe("money is whole piastres", () => {
   it("types to piastres", () => {
@@ -18,6 +18,14 @@ describe("money is whole piastres", () => {
     expect(piastresText(-100050)).toBe("-1,000.50");
     expect(piastresText(null)).toBe("—");
   });
+  it("drops the .00 of a whole amount, keeps real piastres (owner, 2026-12-02)", () => {
+    expect(piastresText(590000)).toBe("5,900");
+    expect(piastresText(674286)).toBe("6,742.86");
+    expect(piastresText(674280)).toBe("6,742.80");
+    expect(piastresText(0)).toBe("0");
+    expect(piastresText(-10000)).toBe("-100");
+    expect(piastresInput(590000)).toBe("5900.00");   // a form field still starts from the full form
+  });
 });
 
 describe("gold weight is whole milligrams", () => {
@@ -31,6 +39,11 @@ describe("gold weight is whole milligrams", () => {
     expect(milligramsText(12345)).toBe("12.345");
     expect(milligramsText(1234567)).toBe("1,234.567");
     expect(milligramsText(undefined)).toBe("—");
+  });
+  it("drops the .000 of whole grams only (owner, 2026-12-02)", () => {
+    expect(milligramsText(12000)).toBe("12");
+    expect(milligramsText(12500)).toBe("12.500");
+    expect(milligramsInput(12000)).toBe("12.000");
   });
   it("latinNumber maps digits", () => { expect(latinNumber("٠١٢٫٥")).toBe("012.5"); });
 });

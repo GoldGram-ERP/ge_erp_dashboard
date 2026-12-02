@@ -80,6 +80,9 @@ describe("the desk picker on a buy, the few left, and the hand switch (owner, 20
     expect(itemOption(chain, o)[3]).toMatchObject({ badge: "3 in stock", badgeTone: "warn" });
     expect(itemOption(old, o)[3]?.badge).toBe("4 in stock");
     expect(itemOption(old, o)[3]?.badgeTone).toBeUndefined();
+    // More than 3 shows only "in stock", no number (owner, 2026-12-02)
+    expect(itemOption(old, { ...o, inStock: "In stock" })[3]).toMatchObject({ badge: "In stock" });
+    expect(itemOption(ring, { ...o, inStock: "In stock" })[3]).toMatchObject({ badge: "2 in stock", badgeTone: "warn" });
     expect(itemOption({ ...ring, id: "none" }, o)[3]).toMatchObject({ badge: "None", badgeTone: "mute" });
     expect(itemOption(ring)[3]?.badge).toBeUndefined(); // no stock map: nothing
     expect(itemOption(ring, { ...o, mode: "buy" })[3]?.badge).toBeUndefined(); // a buy shows no stock

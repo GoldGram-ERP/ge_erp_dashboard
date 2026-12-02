@@ -1,11 +1,12 @@
 "use client";
 // الخزن: money/treasuries = treasuries/{treasuries, treasury-balances} + cash-accounts/treasury-statement. Ported from docs/nav-preview/app/things/treasuries.js.
-// Read only (no screen creates, edits or deletes a treasury). Views: the treasuries by branch, the balances report, the statement of one treasury.
+// No screen creates or deletes a treasury (it comes and goes with its branch); an Admin renames one (owner, 2026-12-02). Views: the treasuries by branch, the balances report, the statement of one treasury.
 // Decision (as in the HTML): the one treasury list names branch, treasury and kind, so the statement filter needs no separate kind choice.
 import type { Column, FilterConfig, LookupSpec, MakeConfig, ThingConfig, ViewConfig } from "@/lib/engine-types";
 import { intText, milligramsText, piastresText } from "@/lib/format";
 import type { Tr } from "@/lib/t";
-import { ThingPage, Ltr } from "@/components/engine";
+import { ThingPage, Kv, Ltr, Section } from "@/components/engine";
+import { useSession } from "@/stores/session";
 import { useAccess } from "./sales-access";
 import { branchSpec, code6, dict, foot, goldNode, KIND_TONE, lines, moneyNode } from "./money-shared";
 
@@ -14,6 +15,7 @@ export const makeConfig: MakeConfig = (tr: Tr): ThingConfig => {
   const m = (k: string) => t("treasuries", `treasuries.${k}`);
   const { rep, tr: trr, kindText } = dict(tr);
   const ALL = rep("all");
+  const isAdmin = () => { const me = useSession.getState().me; return me?.userType === "admin" || me?.userType === "super_admin"; };
   const branch = (): FilterConfig => ({ name: "branchId", label: trr("branch"), type: "select", optionsFrom: branchSpec, placeholder: ALL });
   const kindStatuses: Column["statuses"] = Object.fromEntries(["egp", "gold", "secondary"].map((k) => [k, [kindText(k), KIND_TONE[k]]]));
 
@@ -24,7 +26,7 @@ export const makeConfig: MakeConfig = (tr: Tr): ThingConfig => {
     filters: [branch(), { name: "handledByMe", label: L("الخزن التي أتعامل معها فقط", "Treasuries I handle only"), type: "checkbox" }],
     paging: false,
     groupBy: [{ get: (r) => r.branchName, label: trr("branch") }],
-    onRow: false,
+    onRow: (row, h) => h.open(row),
     columns: [
       { key: "treasuryCode", label: trr("columns.code"), render: (r) => <Ltr>{code6(r.treasuryCode)}</Ltr> },
       { key: "treasuryName", label: trr("columns.treasury") },
@@ -102,6 +104,27 @@ export const makeConfig: MakeConfig = (tr: Tr): ThingConfig => {
     unit: L("خزنة", "treasury"),
     keys: ["treasuries/treasuries", "treasuries/treasury-balances", "cash-accounts/treasury-statement"],
     views: [list, balances, statement],
+    // A treasury opens to its name, branch and kind; an Admin or the Super admin renames it (the name only, owner 2026-12-02).
+    record: {
+      title: (r) => `${m("title")} · ${code6(r.treasuryCode)}`,
+      endpoint: (r) => `/treasuries/${r.id}`,
+      render: (r) => (
+        <Section title={m("title")}>
+          <Kv k={trr("columns.code")}><Ltr>{code6(r.treasuryCode)}</Ltr></Kv>
+          <Kv k={trr("columns.treasury")}>{r.treasuryName}</Kv>
+          <Kv k={trr("columns.branch")}>{r.branchName}</Kv>
+          <Kv k={trr("columns.kind")}>{kindText(r.kind)}</Kv>
+        </Section>
+      ),
+      actions: [{ id: "edit", label: L("تعديل الاسم", "Rename"), icon: "edit", when: () => isAdmin(), run: (r, h) => { h.close(); h.openForm("edit", r); } }],
+    },
+    forms: {
+      edit: {
+        title: (r) => L(`تعديل اسم الخزنة ${code6(r!.treasuryCode)}`, `Rename treasury ${code6(r!.treasuryCode)}`), path: (r) => `/treasuries/${r!.id}`, method: "PATCH",
+        toPayload: (v) => ({ treasuryName: v.treasuryName }), load: (r) => ({ treasuryName: r!.treasuryName }),
+        fields: [{ name: "treasuryName", label: trr("columns.treasury"), type: "text", required: true, maxLength: 60 }],
+      },
+    },
   };
 };
 

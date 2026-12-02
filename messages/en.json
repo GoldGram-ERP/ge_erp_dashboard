@@ -216,7 +216,8 @@
     "complete-sales-draft": "Complete a sales draft",
     "confirm-taslem": "Confirm Taslem",
     "delete-records": "Delete records",
-    "change-invoice-branch": "Change a sales invoice's branch"
+    "change-invoice-branch": "Change a sales invoice's branch",
+    "sales-manual-price": "Type a price by hand"
    },
    "actionHint": {
     "give-cash-discount": "Types a cash discount on a sales invoice and a reservation, out of the making charge only, never the gold price.",
@@ -224,7 +225,8 @@
     "complete-sales-draft": "Presses Complete on an open sell draft to make the invoice.",
     "confirm-taslem": "Presses Taslem on a saved invoice; the system records who and when.",
     "delete-records": "May delete any record in the system and sees the Delete buttons.",
-    "change-invoice-branch": "Moves the invoice to another branch and removes its pieces and money."
+    "change-invoice-branch": "Moves the invoice to another branch and removes its pieces and money.",
+    "sales-manual-price": "Shows «Type a price» on the Sales desk to type the price per gram by hand."
    },
    "channelsHeading": "Allowed sales channels",
    "channelsHint": "The channels the person may pick on the sales desk.",
@@ -978,7 +980,8 @@
   "pieceNotOnInvoice": "This piece is not on the invoice. Open the invoice again.",
   "piecesNotAlike": "{reason, select, karat {The new piece has another karat.} weight {The new piece has another weight.} category {The new piece is of another category.} sameBrand {The new piece is the same brand. Pick another brand.} other {The new piece cannot take this one's place.}}",
   "priceChanged": "The price changed. Check the new total and enter the payment.",
-  "invoiceEmpty": "This invoice is empty after a change of branch. Add pieces with Edit first."
+  "invoiceEmpty": "This invoice is empty after a change of branch. Add pieces with Edit first.",
+  "treasuryNameTaken": "Another treasury of this branch already has this name."
  },
  "expenses": {
   "expenseTypes": {
@@ -3436,7 +3439,8 @@
   "prev": "Previous label",
   "next": "Next label",
   "batchOf": "{n} of {count}",
-  "logoMm": "Logo size (mm, the square it fits in)",
+  "logoMm": "Logo width (mm)",
+  "logoHMm": "Logo height (mm, 0 = same as the width)",
   "logoPct": "Logo size (% of the QR width)",
   "logoLevelH": "While the logo is inside the QR, the QR error level is forced to H so the code can still be read.",
   "logoTooBig30": "Above 30% the code may stop scanning. Test it with a scanner.",

@@ -52,13 +52,16 @@ export const lowStockOf = (count: number): number | null => (count >= 1 && count
  * One option of the picker. With a stock map (the Sales desk) an item that has pieces and is switched on is green; any other is red.
  * A sale cannot pick a red one; a buy can pick any item and shows no colour at all (owner, 2026-11-22). Few pieces left (1 to 3) are named under the item.
  */
-export function itemOption(it: Row, o: { stock?: StockMap; label?: (it: Row) => string; mode?: "sell" | "buy"; count?: (count: number) => string; none?: string } = {}): Option {
+export function itemOption(it: Row, o: { stock?: StockMap; label?: (it: Row) => string; mode?: "sell" | "buy"; count?: (count: number) => string; inStock?: string; none?: string } = {}): Option {
   const id = String(it.id);
   const count = o.stock?.get(id) ?? 0;
   const tone = o.stock === undefined || o.mode === "buy" ? undefined : count > 0 && !switchedOff(it) ? "good" : "bad";
   // The stock is a quiet count at the row's end (owner 2026-11-29: no tinted rows, no coloured edges): amber when few are left,
   // grey "none" when the item cannot be sold here.
-  const badge = tone === "good" && o.count ? { badge: o.count(count), ...(lowStockOf(count) !== null ? { badgeTone: "warn" as const } : {}) }
+  // The number shows only when 1 to 3 are left (owner, 2026-12-02); more is just "in stock" when the caller gives that word.
+  const few = lowStockOf(count) !== null;
+  const badge = tone === "good" && o.count && few ? { badge: o.count(count), badgeTone: "warn" as const }
+    : tone === "good" && o.count ? { badge: o.inStock ?? o.count(count) }
     : tone === "bad" && o.none ? { badge: o.none, badgeTone: "mute" as const } : {};
   const meta: OptionMeta = { sub: itemSubText(it), search: itemSearchText(it), group: it.brandId ?? "", ...(tone ? { tone } : {}), ...badge };
   return [it.id, o.label ? o.label(it) : `${it.itemName} · ${it.karat ?? ""}`, tone === "bad" && o.mode !== "buy", meta];

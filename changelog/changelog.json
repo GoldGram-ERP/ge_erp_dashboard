@@ -85,6 +85,64 @@
     "en": "A shipping draft with a delivery price can be completed after the accountant records the money.",
     "ar": "مسودة التوصيل اللي ليها سعر توصيل بقت تتكمل بعد ما المحاسب يسجل الفلوس.",
     "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "Prices and weights everywhere drop zeros that add nothing: 5,900.00 shows as 5,900 and 12.000 g as 12 g; 6,742.86 stays as it is.",
+    "ar": "الأسعار والأوزان في كل السيستم من غير أصفار زيادة: 5,900.00 بقت 5,900 و 12.000 جرام بقت 12؛ و 6,742.86 زي ما هي."
+   },
+   {
+    "kind": "fixed",
+    "en": "The sidebar link of the page you are on takes you back to its start, for example Sales desk from a new draft.",
+    "ar": "لينك الصفحة اللي انت فيها في القايمة الجانبية بيرجعك لأولها، زي مكتب المبيعات وانت في مسودة جديدة."
+   },
+   {
+    "kind": "better",
+    "en": "Price board: today's prices show Sell and Buy the same way, each with its own label.",
+    "ar": "لوحة الأسعار: أسعار النهارده بقت بتعرض البيع والشراء بنفس الشكل، وكل سعر جنبه اسمه.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price protection: the sales and accountant windows take 0 to 60 minutes; 0 turns that protection off and the draft follows the live price.",
+    "ar": "حماية السعر: مدة المبيعات ومدة المحاسب بقوا من 0 لـ 60 دقيقة؛ الـ 0 معناه من غير حماية والمسودة بتمشي بسعر اللحظة.",
+    "route": "/setup/price-protection"
+   },
+   {
+    "kind": "better",
+    "en": "Test printer: the logo beside the text can be any rectangle: drag its corner across for the width and down for the height (Shift keeps the shape), or type both.",
+    "ar": "تجربة الطابعة: اللوجو جنب النص بقى ممكن يبقى مستطيل: اسحب الركن بالعرض للعرض ولتحت للارتفاع (Shift بيحافظ على الشكل)، أو اكتب الاتنين.",
+    "route": "/setup/test-printer"
+   },
+   {
+    "kind": "better",
+    "en": "Sales desk: when adding a piece, the exact count shows only when 1 to 3 are left; more shows In stock.",
+    "ar": "مكتب المبيعات: في إضافة قطعة، العدد بيظهر بس لو فاضل من 1 لـ 3؛ أكتر من كده بيظهر متوفر.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "new",
+    "en": "Sales desk: typing a price by hand is now a permission (Type a price by hand) on the user's allowed actions; Admins always have it.",
+    "ar": "مكتب المبيعات: كتابة سعر بإيدك بقت صلاحية (كتابة سعر بإيدك) في الإجراءات المسموحة للمستخدم؛ الأدمن دايمًا معاه.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "new",
+    "en": "Treasuries: an Admin can rename a treasury. Deleting a branch also deletes its treasuries that were never used.",
+    "ar": "الخزن: الأدمن بقى يقدر يغيّر اسم الخزنة. ولما تحذف فرع، خزنه اللي عمرها ما اتستخدمت بتتحذف معاه.",
+    "route": "/money/treasuries"
+   },
+   {
+    "kind": "new",
+    "en": "Reservations: a new tab, Reservation invoices, lists the sales invoices made from reservations.",
+    "ar": "الحجوزات: فيه تاب جديد، فواتير الحجوزات، فيه فواتير البيع اللي اتعملت من حجوزات.",
+    "route": "/sales/reservations"
+   },
+   {
+    "kind": "better",
+    "en": "Reservations: Print reservation invoice is now in the Add pieces screen (the Reservations without pieces tab).",
+    "ar": "الحجوزات: طباعة فاتورة حجز بقت في شاشة إضافة القطع (تاب حجوزات بدون قطع).",
+    "route": "/sales/reservations"
    }
   ]
  },

@@ -18,6 +18,8 @@ export type Protection = {
   customerSentAt: string | null; received: { method: string; amountPiastres: number }[] | null; settlement: PpSettlement | null;
   /** In the sales stage of a sale: what «العميل بعت الفلوس» compares. Missing from an older backend: nothing is blocked. */
   sentGate?: SentGate | null;
+  /** The running loop's protection is off (a 0-minute window, owner 2026-12-02): the draft follows the live price, no countdown. */
+  off?: boolean;
 };
 export type SentGate = { totalPiastres: number; paidPiastres: number; tolerancePiastres: number };
 export type HeldFromBoard = { takenAt: string; sell21: number; buy21: number | null; silverSell: number | null; silverBuy: number | null };
@@ -29,12 +31,14 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 
 /** The draft's price protection, re-read when its window ends (the server works out the next window by the clock). */
 export function useProtection(draftId: string | undefined) {
-  const query = useQuery<Protection>({ queryKey: ["price-protection", draftId], enabled: Boolean(draftId), queryFn: () => api(`/sales-drafts/${draftId}/price-protection`), refetchOnWindowFocus: true });
+  const query = useQuery<Protection>({ queryKey: ["price-protection", draftId], enabled: Boolean(draftId), queryFn: () => api(`/sales-drafts/${draftId}/price-protection`), refetchOnWindowFocus: true,
+    // protection off: no window ends to trigger a read, so the live price is read again every 30 s
+    refetchInterval: (q) => (q.state.data?.off ? 30_000 : false) });
   const offset = useRef(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (query.data) offset.current = Date.parse(query.data.serverNow) - Date.now(); }, [query.dataUpdatedAt]);   // eslint-disable-line react-hooks/exhaustive-deps
   // only a running window counts down; a stopped loop stays still (no refetch loop)
-  const live = Boolean(query.data?.current && query.data.stage && (query.data.state ?? "running") === "running");
+  const live = Boolean(query.data?.current && query.data.stage && !query.data.off && (query.data.state ?? "running") === "running");
   useEffect(() => {
     if (!live) return;
     const id = setInterval(() => setNow(Date.now()), 1000);

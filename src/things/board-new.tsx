@@ -160,10 +160,14 @@ export default function Page() {
   const brandOptions = (items: Entry[]) => [{ value: "", label: L("كل الماركات", "All brands") }, ...brandsOf(items).map((x) => ({ value: x.id, label: x.name }))];
   const metal = (key: string, label: string, sell: number | null | undefined, buy: number | null | undefined) => (
     <Row key={key} label={label}>
+      {/* Sell and buy in one shape, each with its own word (owner, 2026-12-02): an unlabelled sell beside a labelled buy confused people. */}
       <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        {!buying && <b className="text-title font-bold" dir="ltr">{money(sell)}</b>}
+        {!buying && <span className="inline-flex items-baseline gap-1.5">
+          <span className="font-bold text-secondary">{L("بيع", "Sell")}</span>
+          <b className="text-title font-bold" dir="ltr">{money(sell)}</b>
+        </span>}
         <span className="inline-flex items-baseline gap-1.5">
-          {!buying && <span className="font-bold text-secondary">{L("شراء", "Buy")}</span>}
+          <span className="font-bold text-secondary">{L("شراء", "Buy")}</span>
           <b className="text-title font-bold" dir="ltr">{money(buy)}</b>
         </span>
         {/* The arrow follows the sell price, so a buy shows none. */}

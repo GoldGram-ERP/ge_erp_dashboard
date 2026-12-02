@@ -28,8 +28,8 @@ export type Settings = {
   fontPt: number; align: Align; paddingMm: number; gapMm: number;
   qrTopMm: number; qrSizeMm: number; level: QrLevel; copies: number;
   lines: ExtraLine[]; linesPlacement: LinesPlacement;
-  /** The logo as a data URL ("" = none). The places are the physical sides of the printed label. logoMm = the square the logo fits in (left/middle/right); logoPct = % of the QR width (inside). */
-  logo: string; logoPlacement: LogoPlacement; logoMm: number; logoPct: number;
+  /** The logo as a data URL ("" = none). The places are the physical sides of the printed label. logoMm = the width of the box the logo fits in (left/middle/right), logoHMm its height (0 = as wide as high, the square of old saved labels; owner 2026-12-02: a rectangle too); logoPct = % of the QR width (inside). */
+  logo: string; logoPlacement: LogoPlacement; logoMm: number; logoHMm: number; logoPct: number;
   /** The text box's width in mm (0 = automatic). Never wider than the label lets it be: fitLabel caps it. */
   textWidthMm: number;
   /** How the parts spread along the row (or column): together in the middle; to the edges (first at the start edge, the middle one exactly
@@ -59,7 +59,7 @@ export const DEFAULTS: Settings = {
   widthMm: 66, heightMm: 61, orientation: "portrait", direction: "stacked", order: ["logo", "text", "qr"], rotate: 0,
   fontPt: 14, align: "center", paddingMm: 1, gapMm: 0.5, qrTopMm: 6, qrSizeMm: 0, level: "M", copies: 1,
   lines: [], linesPlacement: "afterText",
-  logo: "", logoPlacement: "beside", logoMm: 10, logoPct: 20, textWidthMm: 0, spread: "together",
+  logo: "", logoPlacement: "beside", logoMm: 10, logoHMm: 0, logoPct: 20, textWidthMm: 0, spread: "together",
   cross: { text: "center", logo: "center", qr: "center" },
   qrCaption: "none", qrCaptionPt: 6, qrCaptionBold: false,
 };
@@ -67,7 +67,7 @@ export const PRESETS: [number, number][] = [[66, 61], [50, 30], [40, 30], [38, 1
 export const STORAGE_KEY = "test-printer-settings";
 
 // Wide on purpose (owner, 2026-11-09): the test page must take any size, 1 mm up; a smaller box used to snap back to 10.
-const RANGES = { widthMm: [1, 1000], heightMm: [1, 1000], fontPt: [1, 200], paddingMm: [0, 100], gapMm: [0, 100], qrTopMm: [0, 500], qrSizeMm: [0, 1000], copies: [1, 100], logoMm: [0.5, 500], logoPct: [1, 100], textWidthMm: [0, 1000], qrCaptionPt: [1, 200] } as const;
+const RANGES = { widthMm: [1, 1000], heightMm: [1, 1000], fontPt: [1, 200], paddingMm: [0, 100], gapMm: [0, 100], qrTopMm: [0, 500], qrSizeMm: [0, 1000], copies: [1, 100], logoMm: [0.5, 500], logoHMm: [0, 500], logoPct: [1, 100], textWidthMm: [0, 1000], qrCaptionPt: [1, 200] } as const;
 type NumKey = keyof typeof RANGES;
 
 const num = (v: unknown, key: NumKey): number => {
@@ -95,7 +95,7 @@ export function clampSettings(raw: unknown): Settings {
     level: pick(r.level, ["L", "M", "Q", "H"], DEFAULTS.level), copies: num(r.copies, "copies"),
     lines: normaliseLines(r.lines), linesPlacement: pick(r.linesPlacement, ["afterText", "afterQr"], DEFAULTS.linesPlacement),
     logo: cleanLogo(r.logo), logoPlacement: cleanLogoPlacement(r.logoPlacement),
-    logoMm: num(r.logoMm, "logoMm"), logoPct: num(r.logoPct, "logoPct"), textWidthMm: num(r.textWidthMm, "textWidthMm"), spread: pick(r.spread, ["together", "edges", "even"], DEFAULTS.spread),
+    logoMm: num(r.logoMm, "logoMm"), logoHMm: num(r.logoHMm, "logoHMm"), logoPct: num(r.logoPct, "logoPct"), textWidthMm: num(r.textWidthMm, "textWidthMm"), spread: pick(r.spread, ["together", "edges", "even"], DEFAULTS.spread),
     cross: cleanCross(r),
     qrCaption: pick(r.qrCaption, ["none", "above", "below"], DEFAULTS.qrCaption), qrCaptionPt: num(r.qrCaptionPt, "qrCaptionPt"), qrCaptionBold: typeof r.qrCaptionBold === "boolean" ? r.qrCaptionBold : DEFAULTS.qrCaptionBold,
   };
@@ -131,10 +131,16 @@ function cleanOrder(r: Record<string, unknown>): Part[] {
 }
 /** Resizing a part on the canvas: the part's size at pick-up times ratio, snapped to clean steps (text 0.5 pt, mm 0.5, % 1). start.qrMm = the QR's drawn size
  *  in mm at pick-up (when its size is automatic). The result goes through clampSettings like every other change. */
-export function resizePatch(part: Part, start: { fontPt: number; logoMm: number; logoPct: number; qrMm: number; textWidthMm?: number }, inside: boolean, ratio: number): Partial<Settings> {
-  const snap = (v: number, step: number) => Math.max(step, Math.round((v * ratio) / step) * step);
+export function resizePatch(part: Part, start: { fontPt: number; logoMm: number; logoHMm?: number; logoPct: number; qrMm: number; textWidthMm?: number }, inside: boolean, ratio: number, logoRatios?: { x: number; y: number }): Partial<Settings> {
+  const snap = (v: number, step: number, k = ratio) => Math.max(step, Math.round((v * k) / step) * step);
+  // A logo beside the text (owner, 2026-12-02) takes the pointer's two moves apart: across sets its width, down its height, so it can be a rectangle.
+  // Inside the QR it stays a square (it must fit the code's middle).
+  if (part === "logo" && !inside && logoRatios) {
+    const h = start.logoHMm || start.logoMm;
+    return { logoMm: snap(start.logoMm, 0.5, logoRatios.x), logoHMm: snap(h, 0.5, logoRatios.y) };
+  }
   // A text with a width limit scales as a whole (size and limit), else the limit would stop it from growing.
-  return part === "text" ? { fontPt: snap(start.fontPt, 0.5), ...(start.textWidthMm ? { textWidthMm: snap(start.textWidthMm, 0.5) } : {}) } : part === "qr" ? { qrSizeMm: snap(start.qrMm, 0.5) } : inside ? { logoPct: snap(start.logoPct, 1) } : { logoMm: snap(start.logoMm, 0.5) };
+  return part === "text" ? { fontPt: snap(start.fontPt, 0.5), ...(start.textWidthMm ? { textWidthMm: snap(start.textWidthMm, 0.5) } : {}) } : part === "qr" ? { qrSizeMm: snap(start.qrMm, 0.5) } : inside ? { logoPct: snap(start.logoPct, 1) } : { logoMm: snap(start.logoMm, 0.5), ...(start.logoHMm ? { logoHMm: snap(start.logoHMm, 0.5) } : {}) };
 }
 /** Dragging the text box's edge on the canvas: its width at pick-up (mm) plus the pointer's move (screen px, already times `scale`: 2 when the box is centred,
  *  so the edge stays under the pointer), snapped to 0.5 mm, at least 1 and at most `max` (the widest the label allows, so there is no dead zone past the limit). */
@@ -285,7 +291,8 @@ const PT_MM = 25.4 / 72, CHAR_EM = 0.6, LINE_H = 1.15;
 /** The sizes really drawn. The QR and the logo are squares no bigger than the label's free height (in a row) or width (in a column), and they leave room
  *  for the text. Each text line keeps one line and its font is scaled down until its estimated width (0.6 em a character, on the safe side) fits. */
 /** textMm = the text box's drawn width when the person set one (0 = automatic). */
-export type Fit = { qrMm: number; logoMm: number; fontPt: number; linePts: number[]; textMm: number; textRoomMm: number; count: number; capPt: number };
+/** logoMm × logoHMm = the logo's drawn box (width × height); a square logo has both the same. */
+export type Fit = { qrMm: number; logoMm: number; logoHMm: number; fontPt: number; linePts: number[]; textMm: number; textRoomMm: number; count: number; capPt: number };
 export function fitLabel(s: Settings, item: LabelItem): Fit {
   const r = rotation(pageSize(s), s.rotate), side = s.direction === "side";
   const w = Math.max(0.5, r.w - 2 * s.paddingMm), h = Math.max(0.5, r.h - 2 * s.paddingMm);
@@ -294,15 +301,19 @@ export function fitLabel(s: Settings, item: LabelItem): Fit {
   const gaps = Math.max(0, parts.length - 1) * s.gapMm, cross = side ? h : w;
   // The QR's words take one line above or below the code: that height is not the code's.
   const cap = hasQr && !!item.code && s.qrCaption !== "none" ? s.qrCaptionPt * PT_MM * LINE_H : 0, qrCross = Math.max(0.5, cross - (side ? cap : 0));
-  let qr = hasQr ? Math.min(s.qrSizeMm > 0 ? s.qrSizeMm : qrCross, qrCross) : 0, logo = hasLogo ? Math.min(s.logoMm, cross) : 0;
+  // The logo's box may be a rectangle (logoW × logoH). `logo` below is its size along the row (or column); it only ever shrinks, and the
+  // box keeps its shape: the drawn width and height are the set ones times logo / along.
+  const logoW = s.logoMm, logoH = s.logoHMm > 0 ? s.logoHMm : s.logoMm, along = side ? logoW : logoH, across = side ? logoH : logoW;
+  let qr = hasQr ? Math.min(s.qrSizeMm > 0 ? s.qrSizeMm : qrCross, qrCross) : 0, logo = hasLogo ? along * Math.min(1, cross / across) : 0;
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   const fit = (text: string, pt: number, roomMm: number) => { const need = textNeedMm(text, pt); return need > roomMm ? Math.max(1, Math.floor((pt * roomMm / need) * 4) / 4) : pt; };
-  const drawn = (textRoom: number, lineRoom: number): Fit => ({ qrMm: r3(qr), logoMm: r3(logo), fontPt: fit(item.text, s.fontPt, textRoom), linePts: lines.map((l) => fit(l.text, l.fontPt, lineRoom)), textMm: s.textWidthMm > 0 ? r3(textRoom) : 0, textRoomMm: r3(textRoom), count: parts.length, capPt: cap > 0 ? fit(item.code, s.qrCaptionPt, r3(qr)) : s.qrCaptionPt });
+  const logoK = () => (along > 0 ? logo / along : 0);
+  const drawn = (textRoom: number, lineRoom: number): Fit => ({ qrMm: r3(qr), logoMm: r3(logoW * logoK()), logoHMm: r3(logoH * logoK()), fontPt: fit(item.text, s.fontPt, textRoom), linePts: lines.map((l) => fit(l.text, l.fontPt, lineRoom)), textMm: s.textWidthMm > 0 ? r3(textRoom) : 0, textRoomMm: r3(textRoom), count: parts.length, capPt: cap > 0 ? fit(item.code, s.qrCaptionPt, r3(qr)) : s.qrCaptionPt });
   // Placed freely, the parts do not share the room (they may overlap, the person decides): each one only has to fit the label by itself.
   if (s.pos) {
     const qrMax = Math.max(0.5, Math.min(w, h - cap));
     qr = hasQr ? Math.min(s.qrSizeMm > 0 ? s.qrSizeMm : qrMax, qrMax) : 0;
-    logo = hasLogo ? Math.min(s.logoMm, w, h) : 0;
+    logo = hasLogo ? along * Math.min(1, w / logoW, h / logoH) : 0;
     const room = s.textWidthMm > 0 ? Math.min(s.textWidthMm, w) : w;
     return drawn(room, s.linesPlacement === "afterText" ? room : w);
   }
@@ -336,8 +347,9 @@ export const textNeedMm = (text: string, pt: number): number => [...text].length
 
 /** The first free move: what the automatic layout was drawing is kept as the parts' own sizes, so nothing changes size when it stops sharing the room.
  *  The text keeps the room it had as its width limit, so a long item name still never grows past it. */
-export function freeSizes(s: Pick<Settings, "textWidthMm" | "qrSizeMm" | "logoMm">, f: Pick<Fit, "textRoomMm" | "qrMm" | "logoMm">): Pick<Settings, "textWidthMm" | "qrSizeMm" | "logoMm"> {
-  return { textWidthMm: s.textWidthMm || f.textRoomMm, qrSizeMm: f.qrMm || s.qrSizeMm, logoMm: f.logoMm || s.logoMm };
+export function freeSizes(s: Pick<Settings, "textWidthMm" | "qrSizeMm" | "logoMm"> & Partial<Pick<Settings, "logoHMm">>, f: Pick<Fit, "textRoomMm" | "qrMm" | "logoMm"> & Partial<Pick<Fit, "logoHMm">>): Pick<Settings, "textWidthMm" | "qrSizeMm" | "logoMm"> & Partial<Pick<Settings, "logoHMm">> {
+  // A rectangular logo keeps its drawn height too; a square one stays square (0).
+  return { textWidthMm: s.textWidthMm || f.textRoomMm, qrSizeMm: f.qrMm || s.qrSizeMm, logoMm: f.logoMm || s.logoMm, ...(s.logoHMm ? { logoHMm: f.logoHMm || s.logoHMm } : {}) };
 }
 
 /** The row/column of the parts, with the fitted sizes (f): every part is exactly as big as it is drawn, so nothing leaves the label and a highlight covers the whole part.
@@ -393,7 +405,10 @@ export function placeCss(s: Pick<Settings, "spread" | "direction"> & Partial<Pic
 }
 
 /** The logo as a part of its own: the fitted square. */
-export const logoCss = (s: Pick<Settings, "logoMm"> & Partial<Pick<Settings, "cross">>, f?: Fit): Css => { const n = f?.logoMm ?? s.logoMm; return { display: "block", flex: "none", width: mm(n), height: mm(n), objectFit: "contain", alignSelf: flexAt(s.cross?.logo ?? "center") }; };
+export const logoCss = (s: Pick<Settings, "logoMm"> & Partial<Pick<Settings, "cross" | "logoHMm">>, f?: Fit): Css => {
+  const w = f?.logoMm ?? s.logoMm, h = f?.logoHMm ?? (s.logoHMm || s.logoMm);
+  return { display: "block", flex: "none", width: mm(w), height: mm(h), objectFit: "contain", alignSelf: flexAt(s.cross?.logo ?? "center") };
+};
 
 /** The style of one extra line: the text style with its own (fitted) size, alignment (inherit = the label's) and weight. */
 export function lineCss(s: Settings, l: RenderLine, pt: number = l.fontPt): Css {

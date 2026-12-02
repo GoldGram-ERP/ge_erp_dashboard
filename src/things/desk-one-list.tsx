@@ -45,6 +45,8 @@ function HoldChip({ row, now, lengths, L }: { row: Row; now: number; lengths: Pp
     ? <Chip tone="amber" title={L("خلصت الـ5 دقايق بتاعة المحاسب", "The accountant's 5 minutes are over")}>{L("انتهت مهلة المحاسب", "Accountant time over")}</Chip>
     : <Chip tone="neutral" title={L("السعر وقف عند نص الليل لأن محدش اشتغل على المسودة", "The price stopped at midnight: nobody touched the draft")}>{L("انتهى السعر", "Price expired")}</Chip>;
   const lengthMs = 1000 * ((accountant ? lengths?.accountantWindowSeconds : lengths?.salesWindowSeconds) ?? (accountant ? 300 : 150));
+  // 0 minutes: that protection is off (owner, 2026-12-02): the draft follows the live price, so no countdown (and no division by 0).
+  if (lengthMs <= 0) return <Chip tone={accountant ? "lapis" : "neutral"} title={L("حماية السعر مقفولة: المسودة ماشية بسعر اللحظة", "Price protection is off: the draft follows the live price")}>{L("سعر لحظي", "Live price")}</Chip>;
   const end = windowEnd(Date.parse(String(row.priceWindowEndsAt)), lengthMs, now);
   const left = Math.max(0, Math.ceil((end - now) / 1000));
   const part = Math.min(1, (end - now) / lengthMs);

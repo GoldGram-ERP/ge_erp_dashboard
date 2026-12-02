@@ -10,6 +10,7 @@ import { code6 } from "@/lib/code6";
 import { latinNumber } from "@/lib/format";
 import { Button, DataTable, Icon, Input, Td, Tr, toast } from "@/components/ui";
 import { PieceScanner } from "@/things/piece-scanner";
+import { openPrint } from "@/things/sales-invoices-print";
 import { FieldError } from "./FieldError";
 
 const PIECE_CODE = /^[A-Za-z0-9 .]{1,20}$/;   // the backend's pattern for a piece code
@@ -149,6 +150,8 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
       {general && <div className="note warn" role="alert" data-field-error><b>{general}</b></div>}
       <div className="formbar">
         {open && <Button variant="primary" id="rp-save" disabled={saving || !changed} onClick={() => void save()}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ القطع", "Save pieces")}</Button>}
+        {/* The reservation invoice prints from here only (owner, 2026-12-02): the step of a reservation that still misses pieces. */}
+        {row?.id && !made?.deletedAt && <Button id="rp-print" onClick={() => void openPrint(String(row.id), "a4", tr, {}, "reservation")}><Icon name="print" size={15} />{tr.t("gold-sales", "reservations.printReservation")}</Button>}
         <Button id="rp-close" onClick={close}>{L("إغلاق", "Close")}</Button>
       </div>
     </>
