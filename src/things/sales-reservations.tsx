@@ -208,6 +208,7 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
             </Section>
             <Section title={si("customer")}>
               <Kv k={si("customerName")}>{r.customerName ?? ""}</Kv><Kv k={si("customerPhone")}><Ltr>{r.customerPhone ?? ""}</Ltr></Kv><Kv k={si("nationalId")}><Ltr>{r.nationalId ?? ""}</Ltr></Kv>
+              {r.passportNumber ? <Kv k={L("جواز السفر أو الإقامة", "Passport or residence no.")}><Ltr>{r.passportNumber}</Ltr></Kv> : null}
             </Section>
             <ReceiverSection row={r} />
             <Section title={m("items")} wide>

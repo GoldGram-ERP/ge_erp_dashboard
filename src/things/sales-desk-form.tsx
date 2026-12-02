@@ -1,5 +1,5 @@
 "use client";
-import { PHONE_LENGTH } from "@/lib/phone";
+import { PHONE_LENGTH, passportText } from "@/lib/phone";
 import "./sales-desk.css";
 import { Button, Disclosure, Input, Seg, TextButton } from "@/components/ui";
 // The Sales desk draft page (issue #6): ONE page for a new draft, an edit and an Admin opening it. Type -> customer -> item + count lines
@@ -80,7 +80,7 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
   const stockAnswer = useQuery({ queryKey: ["sales-desk-item-stock", branchId], enabled: Boolean(branchId), staleTime: 15_000, queryFn: () => api("/sales-desk/item-stock", { query: { branchId } }) });
   const stock = stockMapOf(stockAnswer.data);
   const [channelId, setChannelId] = useState("");
-  const [cust, setCust] = useState({ customerName: "", customerPhone: "", nationalId: "" });
+  const [cust, setCust] = useState({ customerName: "", customerPhone: "", nationalId: "", passportNumber: "" });
   const [lines, setLines] = useState<DeskLine[]>([]);
   const [cash, setCash] = useState("");
   const [banks, setBanks] = useState<DeskBank[]>([]);
@@ -111,7 +111,7 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
 
   const fill = (x: Row) => {
     setDraft(x); setType(x.invoiceType ?? "sale"); setGovernorate(x.deliveryGovernorate ?? ""); setBranchId(x.branchId ?? ""); setChannelId(x.salesChannelId ?? "");
-    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "" });
+    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "", passportNumber: x.passportNumber ?? "" });
     setLines(x.lines?.length ? x.lines.map((l: Row) => ({ itemId: l.itemId, count: String(l.quantity) })) : []);
     const r = restoreChoices(x);   // the desk's choices come back exactly as saved
     setCash(r.cash); setBanks(r.banks);
@@ -276,7 +276,7 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
       else if (f.field === "manualSellPrice" || f.field === "manualBuyPrice") gen = d("desk.manualInvalid");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Count"}`] = texts[f.field];
-      else if (["customerName", "customerPhone", "nationalId", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
+      else if (["customerName", "customerPhone", "nationalId", "passportNumber", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
@@ -382,7 +382,7 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
   const pickedSeller = sellers.find((x) => x.id === sellerId)?.name as string | undefined;
   const sellerName = (draft ? draft.sellerName || draft.employeeName : pickedSeller) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
-  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
+  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   // "delivery" is the old type some saved drafts hold: it reads تسليم, as on the invoices, so توصيل is the shipping type alone.
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
@@ -424,7 +424,7 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
   const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
   const totalText = kept || quote ? piastresText(total) : "—";
   const statusText = price ? d("desk.priceOk") : price === null ? d("goldNone") : d("desk.priceReading");
-  const custErr = Boolean(errs.customerName || errs.nationalId || errs.customerPhone || errs.deliveryGovernorate);
+  const custErr = Boolean(errs.customerName || errs.nationalId || errs.passportNumber || errs.customerPhone || errs.deliveryGovernorate);
   // Progressive steps (owner, 2026-11-08): the branch first, then the pieces, then the customer and saving. A saved draft, and any error, shows everything.
   const payErr = Object.keys(errs).some((k) => k === "cash" || k === "sum" || k === "cashDiscount" || k.startsWith("bank"));
   const stepBranch = !(isNew && !isUser) || Boolean(branchId);
@@ -512,7 +512,9 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
             {!showMore ? (stepBranch && <p className="tk-step-hint" id="sd-step-more">{L("ضيف قطعة عشان تكمّل بيانات العميل والحفظ.", "Add a piece to continue with the customer and saving.")}</p>) : <Section id="sd-customer" collapsible title={L("بيانات العميل", "Customer")} defaultOpen hasError={custErr}>
               <div className="tk-cgrid">
                 <TextBox kind="text" name="customerName" label={`${d("customerName")} *`} placeholder={d("desk.phName")} value={cust.customerName} maxLength={100} error={errs.customerName} onChange={(v) => { touch(); setCust((c) => ({ ...c, customerName: v })); }} />
-                <TextBox kind="code" name="nationalId" label={`${d("nationalId")} *`} placeholder={d("desk.phNid")} value={cust.nationalId} ltr maxLength={14} help={d("nationalIdHelp")} error={errs.nationalId} onChange={(v) => { touch(); setCust((c) => ({ ...c, nationalId: v })); }} />
+                {/* A National ID or a passport / residence number, at least one (owner, 2026-12-02). */}
+                <TextBox kind="code" name="nationalId" label={d("nationalId")} placeholder={d("desk.phNid")} value={cust.nationalId} ltr maxLength={14} help={L("14 رقم بالظبط. لازم الرقم القومي أو الجواز/الإقامة.", "Exactly 14 digits. A National ID or a passport/residence number is required.")} error={errs.nationalId} onChange={(v) => { touch(); setCust((c) => ({ ...c, nationalId: v })); }} />
+                <TextBox kind="code" name="passportNumber" label={L("جواز السفر أو الإقامة", "Passport or residence no.")} value={cust.passportNumber} ltr maxLength={24} help={L("للعميل اللي مالوش رقم قومي.", "For a customer without a National ID.")} error={errs.passportNumber} onChange={(v) => { touch(); setCust((c) => ({ ...c, passportNumber: v })); }} />
                 <TextBox kind="phone" name="customerPhone" label={`${d("customerPhone")} *`} placeholder="01xxxxxxxxx" value={cust.customerPhone} ltr maxLength={PHONE_LENGTH} help={d("phoneHelp")} error={errs.customerPhone} onChange={(v) => { touch(); setCust((c) => ({ ...c, customerPhone: v })); }} />
                 {shipping && <DeliveryGovernorateField tr={tr} value={governorate} read={delivery} error={errs.deliveryGovernorate} disabled={readonly || saving}
                   saved={draft?.deliveryGovernorate && (keptFee || listFee === undefined) ? { governorate: draft.deliveryGovernorate, pricePiastres: Number(draft.totals?.deliveryFee ?? 0) } : undefined}

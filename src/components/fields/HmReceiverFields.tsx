@@ -1,8 +1,8 @@
 "use client";
 // «مستلم آخر» (owner, 2026-12-01): a switch on a sales invoice and a reservation for someone who collects the gold instead of the customer;
-// on, it asks for the name and the phone. Modelled on the gift fields (sales-gift.tsx). The rules are in lib/receiver.ts.
+// on, it asks for the name and (owner, 2026-12-02) the National ID, no longer the phone. Modelled on the gift fields (sales-gift.tsx). The rules are in lib/receiver.ts.
 import { Field, Input, Switch } from "@/components/hallmark";
-import { PHONE_LENGTH } from "@/lib/phone";
+import { NATIONAL_ID_LENGTH } from "@/lib/phone";
 import type { ReceiverErrors, ReceiverState } from "@/lib/receiver";
 import { useT } from "@/lib/t";
 
@@ -14,9 +14,9 @@ export function HmReceiverFields({ value, onChange, errors, disabled }: { value:
         label={L("مستلم آخر", "Another receiver")} hint={L("لو حد غير العميل هو اللي هيستلم الدهب.", "When someone else collects the gold instead of the customer.")} />
       {value.on && (
         <div className="flex flex-wrap items-start gap-3" id="receiverFields">
-          <div data-k="receiverPhone" data-err={errors.phone ? "" : undefined}>
-            <Field label={`${L("تليفون المستلم", "Receiver's phone")} *`} htmlFor="f-receiverPhone" hint={L("11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015", "11 digits starting 010, 011, 012 or 015")} error={errors.phone}>
-              <Input id="f-receiverPhone" name="receiverPhone" dir="ltr" maxLength={PHONE_LENGTH} autoComplete="off" value={value.phone} disabled={disabled} aria-invalid={!!errors.phone} className="!w-40 text-end tabular-nums" onChange={(e) => onChange({ ...value, phone: e.target.value })} />
+          <div data-k="receiverNationalId" data-err={errors.nationalId ? "" : undefined}>
+            <Field label={`${L("الرقم القومي للمستلم", "Receiver's National ID")} *`} htmlFor="f-receiverNationalId" hint={L("14 رقماً بالضبط.", "Exactly 14 digits.")} error={errors.nationalId}>
+              <Input id="f-receiverNationalId" name="receiverNationalId" dir="ltr" inputMode="numeric" maxLength={NATIONAL_ID_LENGTH} autoComplete="off" value={value.nationalId} disabled={disabled} aria-invalid={!!errors.nationalId} className="!w-48 text-end tabular-nums" onChange={(e) => onChange({ ...value, nationalId: e.target.value })} />
             </Field>
           </div>
           <div data-k="receiverName" data-err={errors.name ? "" : undefined}>

@@ -4,19 +4,19 @@
 // An item row opens its pieces (the branch-stock report filtered by the item, first 100 by code). Sales by item: sold lines grouped by item name and karat.
 import { useMemo } from "react";
 import { api } from "@/lib/api";
-import type { Column, FilterConfig, MakeConfig, RecordConfig, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
+import type { Column, FilterConfig, MakeConfig, Option, RecordConfig, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
 import { milligramsText, piastresText } from "@/lib/format";
 import type { Tr } from "@/lib/t";
 import { Ltr, ThingPage } from "@/components/engine";
 import { Table, Td } from "@/components/hallmark";
 import { useAccess } from "./sales-access";
 import { useJobIntent } from "./job-intent";
-import { KARATS, code6, footerOf, useGoldTreasuries, useLists, type GoldTreasury, type Lists } from "./stocktake-shared";
+import { KARATS, code6, footerOf, useGoldTreasuries, useLists, useOptions, type GoldTreasury, type Lists } from "./stocktake-shared";
 
 let lastQuery: Record<string, string> = {};      // the filters of the last stock run: the pieces of an item are asked with them
 const PIECES = 100;
 
-export const makeConfigWith = (treasuries: GoldTreasury[], lists: Lists): MakeConfig => (tr: Tr): ThingConfig => {
+export const makeConfigWith = (treasuries: GoldTreasury[], lists: Lists, brands: Option[] = []): MakeConfig => (tr: Tr): ThingConfig => {
   const { t, L } = tr;
   const m = (k: string, v?: Record<string, string | number>) => t("gold-stocktake", k, v);
   const rep = (k: string) => t("common", `report.${k}`);
@@ -32,6 +32,8 @@ export const makeConfigWith = (treasuries: GoldTreasury[], lists: Lists): MakeCo
     codeField("fromCode", m("branchStock.fromCode")),
     { ...codeField("toCode", m("branchStock.toCode")), validate: (v, all) => (v !== "" && all.fromCode !== "" && v < all.fromCode ? m("branchStock.toCodeBelowFrom") : null) },
     { name: "categoryId", label: m("branchStock.categoryId"), type: "select", options: lists.categories, placeholder: ALL },
+    // The brand of the item (owner, 2026-12-02): GE, SAM, BTC…
+    { name: "brandId", label: L("الماركة", "Brand"), type: "select", options: brands, placeholder: ALL },
     { name: "itemId", label: m("branchStock.itemId"), type: "select", picker: "item", options: lists.items, placeholder: ALL },
   ];
 
@@ -147,6 +149,7 @@ export default function Page() {
   const treasuries = useGoldTreasuries();
   const initial = useJobIntent();
   const lists = useLists();
-  const make = useMemo(() => makeConfigWith(treasuries, lists), [treasuries, lists]);
+  const brands = useOptions("/brands", "brandName");
+  const make = useMemo(() => makeConfigWith(treasuries, lists, brands), [treasuries, lists, brands]);
   return <ThingPage make={make} access={useAccess()} initial={initial} />;
 }

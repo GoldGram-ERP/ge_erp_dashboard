@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps, Row } from "@/lib/engine-types";
 import { latinNumber, milligramsText, piastresInput, piastresText, today, typedPiastres } from "@/lib/format";
-import { isPhone } from "@/lib/phone";
+import { isPhone, passportText } from "@/lib/phone";
 import { backendFieldErrors } from "@/lib/fields";
 import { useMe } from "@/lib/session";
 import { noCounterSale } from "@/lib/actions";
@@ -104,7 +104,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     if (r) {
       setBranchId(r.branchId);
       api(`/branches/${r.branchId}`).then((b) => setBranchName(b.branchName)).catch(() => {});
-      cust.reset({ customerPhone: r.customerPhone ?? "", customerName: r.customerName ?? "", nationalId: r.nationalId ?? "" });
+      cust.reset({ customerPhone: r.customerPhone ?? "", customerName: r.customerName ?? "", nationalId: r.nationalId ?? "", passportNumber: r.passportNumber ?? "" });
     }
   };
 
@@ -114,7 +114,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     allPages("/bank-accounts").then(setAccounts).catch(() => {});
     if (edit) {   // a saved invoice: its branch name and, when it has none from a reservation, its customer
       api(`/branches/${edit.branchId}`).then((b) => setBranchName(b.branchName)).catch(() => {});
-      if (!reservationId) cust.reset({ customerPhone: edit.customerPhone ?? "", customerName: edit.customerName ?? "", nationalId: edit.nationalId ?? "" });
+      if (!reservationId) cust.reset({ customerPhone: edit.customerPhone ?? "", customerName: edit.customerName ?? "", nationalId: edit.nationalId ?? "", passportNumber: edit.passportNumber ?? "" });
     }
     if (reservationId) { reloadReservation(); return; }
     if (edit) return;
@@ -231,9 +231,9 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
       else if ((row = /^lines\.(\d+)\.(pieceCode|linePrice)$/.exec(f.field))) { const line = lines[+row[1]]; if (line) lerr[line.pieceCode] = key === "pieceNotForSale" ? errorText({ message: key }) : texts[f.field]; }
       else if (f.field === "giftRecipientName" || f.field === "giftRecipientPhone") setRecipientErr((prev) => ({ ...prev, [f.field === "giftRecipientName" ? "name" : "phone"]: texts[f.field] }));
       else if (f.field === "lines") out.pieceCode = texts[f.field];
-      else if (f.field === "receiverName" || f.field === "receiverPhone") setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "phone"]: texts[f.field] }));
-      else if (["invoiceType", "branchId", "cashDiscount", "customerPhone", "customerName", "nationalId", "deliveryGovernorate"].includes(f.field)) {
-        if (f.field.startsWith("customer") || f.field === "nationalId") cust.setError(f.field, { type: "server", message: texts[f.field] }); else out[f.field] = texts[f.field];
+      else if (f.field === "receiverName" || f.field === "receiverNationalId") setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "nationalId"]: texts[f.field] }));
+      else if (["invoiceType", "branchId", "cashDiscount", "customerPhone", "customerName", "nationalId", "passportNumber", "deliveryGovernorate"].includes(f.field)) {
+        if (f.field.startsWith("customer") || f.field === "nationalId" || f.field === "passportNumber") cust.setError(f.field, { type: "server", message: texts[f.field] }); else out[f.field] = texts[f.field];
       } else gen = texts[f.field] ?? errorText(e.error);
     }
     const count = Object.keys(out).length + Object.keys(lerr).length + (pay ? 1 : 0) + (ref ? 1 : 0);
@@ -255,7 +255,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     if (rErr.name || rErr.phone) e.giftRecipient = "x";
     const xErr = checkReceiver(tr, receiver);
     setReceiverErr(xErr);
-    if (xErr.name || xErr.phone) e.receiver = "x";
+    if (xErr.name || xErr.nationalId) e.receiver = "x";
     let gen = "";
     if (made && today() < String(made.date).slice(0, 10)) gen = m("invoiceBeforeReservation", { date: String(made.date).slice(0, 10) });   // the day cannot precede the reservation
     setSubmitted(true); setErrs(e); setGeneral(gen);
@@ -276,7 +276,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
       ...(fromHolds ? {} : { lines: lines.map((l) => ({ pieceCode: l.pieceCode })) }),   // from a reservation: the backend sells the held pieces
       ...(gift ? { isGift: true, giftRecipientName: recipient.name.trim(), giftRecipientPhone: latinNumber(recipient.phone.trim()) } : {}),
       ...receiverBody(receiver, Boolean((edit ?? made)?.receiverName)),
-      ...(made ? (edit ? {} : { reservationId: made.id }) : { customerName: String(c.customerName).trim(), customerPhone: latinNumber(String(c.customerPhone).trim()), nationalId: latinNumber(String(c.nationalId ?? "").trim()) }),
+      ...(made ? (edit ? {} : { reservationId: made.id }) : { customerName: String(c.customerName).trim(), customerPhone: latinNumber(String(c.customerPhone).trim()), nationalId: latinNumber(String(c.nationalId ?? "").trim()) || undefined, passportNumber: passportText(c.passportNumber) || undefined }),
     };
     try {
       const saved = await api(edit ? `/sales-invoices/${edit.id}` : "/sales-invoices", { method: edit ? "PUT" : "POST", body, saveKey: saveKey.current });

@@ -11,6 +11,7 @@ import type { CustomFormProps, Row } from "@/lib/engine-types";
 import { ItemPicker } from "@/components/fields/ItemPicker";
 import { backendFieldErrors } from "@/lib/fields";
 import { latinNumber, piastresInput, piastresText, today, typedPiastres } from "@/lib/format";
+import { passportText } from "@/lib/phone";
 import { useMe } from "@/lib/session";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { toast } from "@/components/engine";
@@ -52,7 +53,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const [branchId, setBranchId] = useState<string>(edit?.branchId ?? me?.branchId ?? "");
   const [employeeId, setEmployeeId] = useState<string>(edit?.employeeId ?? me?.id ?? "");
   const [date, setDate] = useState<string>(edit ? String(edit.date).slice(0, 10) : today());
-  const [cust, setCust] = useState<Record<string, string>>({ customerPhone: edit?.customerPhone ?? "", customerName: edit?.customerName ?? "", nationalId: edit?.nationalId ?? "" });
+  const [cust, setCust] = useState<Record<string, string>>({ customerPhone: edit?.customerPhone ?? "", customerName: edit?.customerName ?? "", nationalId: edit?.nationalId ?? "", passportNumber: edit?.passportNumber ?? "" });
   const [receiver, setReceiver] = useState(() => receiverStateOf(edit));   // another receiver (owner, 2026-12-01)
   const [receiverErr, setReceiverErr] = useState<ReceiverErrors>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines?.length ? edit.lines.map((l: Row) => ({ itemId: l.itemId, quantity: String(l.quantity) })) : [blankLine()]);
@@ -116,7 +117,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const okOf = (l: Line) => { const p = lineOf(l); return p && "ok" in p ? p.ok : undefined; };
   const rows = lines.map(okOf).filter((x): x is Row => Boolean(x));
   const rules = customerRules(tr);
-  const customerValid = !rules.customerPhone(cust.customerPhone.trim()) && !rules.customerName(cust.customerName.trim()) && !rules.nationalId(cust.nationalId.trim());
+  const customerValid = !rules.customerPhone(cust.customerPhone.trim()) && !rules.customerName(cust.customerName.trim()) && !rules.nationalId(cust.nationalId.trim(), cust) && !rules.passportNumber(cust.passportNumber.trim(), cust);
   const detailsDone = Boolean(branchId && employeeId && DAY.test(date));
   const itemsDone = lines.length > 0 && rows.length === lines.length;
   const base = makingBase(rows);
@@ -139,7 +140,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     if (!branchId) e.branchId = fe(tr, "required");
     if (!employeeId) e.employeeId = fe(tr, "required");
     if (!DAY.test(date)) e.date = sg(tr, "dateInvalid");
-    if (shown.customer) for (const k of ["customerPhone", "customerName", "nationalId"]) { const r = rules[k](cust[k].trim()); if (r) e[k] = r; }
+    if (shown.customer) for (const k of ["customerPhone", "customerName", "nationalId", "passportNumber"]) { const r = rules[k](cust[k].trim(), cust); if (r) e[k] = r; }
     const seen = new Set<string>();
     lines.forEach((l, i) => {
       const p = lineOf(l);
@@ -154,7 +155,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     const xErr = checkReceiver(tr, receiver);
     setReceiverErr(xErr);
     if (xErr.name) e.receiverName = xErr.name;
-    if (xErr.phone) e.receiverPhone = xErr.phone;
+    if (xErr.nationalId) e.receiverNationalId = xErr.nationalId;
     setErrs(e); setRootErr(root);
     if (Object.keys(e).length || root) { setGeneral(t("common", "couldNotSave", { count: Object.keys(e).length + (root ? 1 : 0) })); revealFirstError(); return; }
     if (d.invalid || d.tooBig) { revealFirstError(); return; }
@@ -164,7 +165,8 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     const body = {
       ...(edit ? {} : { branchId, date }), employeeId,   // an edit never changes the branch or the date
       customerName: cust.customerName.trim(), customerPhone: latinNumber(cust.customerPhone.trim()),
-      nationalId: latinNumber(cust.nationalId.trim()),
+      nationalId: latinNumber(cust.nationalId.trim()) || undefined,
+      passportNumber: passportText(cust.passportNumber) || undefined,
       ...receiverBody(receiver, Boolean(edit?.receiverName)),
       lines: lines.map((l) => ({ itemId: l.itemId, quantity: qOf(l) })),
       ...(cash !== "" ? { cash: typedPiastres(cash) } : {}),
@@ -190,8 +192,8 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
       else if (f.field === "lines") root = rm("tooManyPieces");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Quantity"}`] = r[2] === "quantity" ? rm("quantityInvalid") : f.message === "duplicateItem" ? fe(tr, "duplicateItem") : whyText(f.message ?? "invalid");
-      else if (f.field === "receiverName" || f.field === "receiverPhone") { e[f.field] = texts[f.field]; setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "phone"]: texts[f.field] })); }
-      else if (["branchId", "employeeId", "date", "customerName", "customerPhone", "nationalId"].includes(f.field)) e[f.field] = texts[f.field];
+      else if (f.field === "receiverName" || f.field === "receiverNationalId") { e[f.field] = texts[f.field]; setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "nationalId"]: texts[f.field] })); }
+      else if (["branchId", "employeeId", "date", "customerName", "customerPhone", "nationalId", "passportNumber"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !pay && !root && !gen) gen = tr.errorText(err.error);   // no field named: say it once

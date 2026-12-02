@@ -26,7 +26,7 @@ import { PieceScanner } from "./piece-scanner";
 import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmBoughtPieces, HmCompleteBuy, useCompleteBuy } from "@/components/ui/HmCompleteBuy";
-import { PHONE_LENGTH } from "@/lib/phone";
+import { PHONE_LENGTH, passportText } from "@/lib/phone";
 import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
 import { governorateName } from "@/lib/governorates";
 import { canOpen } from "@/nav/tree";
@@ -109,7 +109,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const stockAnswer = useQuery({ queryKey: ["sales-desk-item-stock", branchId], enabled: Boolean(branchId), staleTime: 15_000, queryFn: () => api("/sales-desk/item-stock", { query: { branchId } }) });
   const stock = stockMapOf(stockAnswer.data);
   const [channelId, setChannelId] = useState("");
-  const [cust, setCust] = useState({ customerName: "", customerPhone: "", nationalId: "" });
+  const [cust, setCust] = useState({ customerName: "", customerPhone: "", nationalId: "", passportNumber: "" });
   const [waNote, setWaNote] = useState("");   // added to the WhatsApp message (owner, 2026-12-01)
   const [lines, setLines] = useState<DeskLine[]>([]);
   const [cash, setCash] = useState("");
@@ -165,7 +165,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
   const fill = (x: Row) => {
     setDraft(x); setType(x.invoiceType ?? "sale"); setGovernorate(x.deliveryGovernorate ?? ""); setBranchId(x.branchId ?? ""); setChannelId(x.salesChannelId ?? "");
-    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "" }); setWaNote(x.note ?? "");
+    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "", passportNumber: x.passportNumber ?? "" }); setWaNote(x.note ?? "");
     setLines(x.lines?.length ? x.lines.map((l: Row) => ({ itemId: l.itemId, count: String(l.quantity) })) : []);
     const r = restoreChoices(x);   // the desk's choices come back exactly as saved
     setCash(r.cash); setBanks(r.banks);
@@ -352,7 +352,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       else if (f.field === "manualSellPrice" || f.field === "manualBuyPrice") gen = d("desk.manualInvalid");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Count"}`] = texts[f.field];
-      else if (["customerName", "customerPhone", "nationalId", "note", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
+      else if (["customerName", "customerPhone", "nationalId", "passportNumber", "note", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
@@ -515,7 +515,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The seller (اسم البائع) and the creator (اسم المستخدم), kept apart since backend #223. A saved draft: its own (an older one's seller is its creator).
   const sellerName = (draft ? draft.sellerName || draft.employeeName : sellers.find((x) => x.id === sellerId)?.name as string | undefined) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
-  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
+  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
   // the local window of a new draft (before its first save): it ends one sales window after its snapshot
   const localOn = isNew && !row?.id && !rsv && !buy && salesWindow > 0 && local;
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
@@ -575,7 +575,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
   const totalText = kept || quote ? piastresText(total) : "—";
   const statusText = price ? d("desk.priceOk") : price === null ? d("goldNone") : d("desk.priceReading");
-  const custErr = Boolean(errs.customerName || errs.nationalId || errs.customerPhone || errs.deliveryGovernorate);
+  const custErr = Boolean(errs.customerName || errs.nationalId || errs.passportNumber || errs.customerPhone || errs.deliveryGovernorate);
   // Progressive steps (owner, 2026-11-08): the branch first, then the pieces, then the customer and saving. A saved draft, and any error, shows everything.
   const payErr = Object.keys(errs).some((k) => k === "cash" || k === "sum" || k === "cashDiscount" || k.startsWith("bank"));
   const stepBranch = !(isNew && !isUser) || Boolean(branchId);
@@ -785,8 +785,11 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     help={L("11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015", "11 digits starting 010, 011, 012 or 015")} onChange={(v) => { touch(); setCust({ ...cust, customerPhone: v }); setErrs({ ...errs, customerPhone: "" }); }} />
                   <TextBox name="customerName" label={`${L("الاسم", "Name")} *`} value={cust.customerName} disabled={locked} error={errs.customerName}
                     onChange={(v) => { touch(); setCust({ ...cust, customerName: v }); setErrs({ ...errs, customerName: "" }); }} />
-                  <TextBox name="nationalId" label={`${L("الرقم القومي", "National ID")} *`} value={cust.nationalId} ltr maxLength={14} disabled={locked} error={errs.nationalId}
-                    help={L("14 رقم بالظبط", "Exactly 14 digits")} onChange={(v) => { touch(); setCust({ ...cust, nationalId: v }); setErrs({ ...errs, nationalId: "" }); }} />
+                  {/* A National ID or a passport / residence number, at least one (owner, 2026-12-02). */}
+                  <TextBox name="nationalId" label={L("الرقم القومي", "National ID")} value={cust.nationalId} ltr maxLength={14} disabled={locked} error={errs.nationalId}
+                    help={L("14 رقم بالظبط. لازم الرقم القومي أو الجواز/الإقامة.", "Exactly 14 digits. A National ID or a passport/residence number is required.")} onChange={(v) => { touch(); setCust({ ...cust, nationalId: v }); setErrs({ ...errs, nationalId: "", passportNumber: "" }); }} />
+                  <TextBox name="passportNumber" label={L("جواز السفر أو الإقامة", "Passport or residence no.")} value={cust.passportNumber} ltr maxLength={24} disabled={locked} error={errs.passportNumber}
+                    help={L("للعميل اللي مالوش رقم قومي.", "For a customer without a National ID.")} onChange={(v) => { touch(); setCust({ ...cust, passportNumber: v }); setErrs({ ...errs, nationalId: "", passportNumber: "" }); }} />
                   <div className="w-full" data-k="note">
                     <Field label={L("ملاحظة (بتتضاف لرسالة الواتساب)", "Note (added to the WhatsApp message)")} htmlFor="sd-note" error={errs.note || undefined}>
                       <TextArea id="sd-note" value={waNote} maxLength={1000} disabled={locked} onChange={(e) => { touch(); setWaNote(e.target.value); setErrs({ ...errs, note: "" }); }} />

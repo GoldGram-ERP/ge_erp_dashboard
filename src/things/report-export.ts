@@ -10,6 +10,7 @@ import { cellNode, toast } from "@/components/engine";
 import { LOOKUPS, rowsOf } from "@/lib/fields";
 import { loadLookup } from "@/components/fields/useLookup";
 import { excelQuery } from "./report-excel-query";
+import { downloadPdf, pdfFileName, PDF_A4_LANDSCAPE } from "@/lib/pdf";
 
 type Status = { id: string; state: "waiting" | "preparing" | "ready" | "failed"; place: number; ahead: number; error?: string; errorValues?: Record<string, string | number> };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -55,14 +56,31 @@ const CSS = `body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;co
 main{padding:16px}h1{font-size:18px;margin:0 0 6px}p{margin:2px 0;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{padding:4px;border-bottom:1px solid #e3dccb;text-align:start}th{border-bottom:1px solid #1c1912}
 .e{text-align:end;white-space:nowrap}tfoot td{font-weight:600}@page{size:A4 landscape;margin:10mm}@media print{.bar{display:none}}`;
 
-function showPrint(w: Window, tr: Tr, t: PrintTable) {
-  w.document.open();
-  w.document.write(`<!doctype html><html lang="${tr.locale}" dir="${tr.isAr ? "rtl" : "ltr"}"><meta charset="utf-8"><title>${esc(t.title)}</title><style>${CSS}</style>
-    <div class="bar"><button onclick="print()">${esc(tr.t("common", "print"))}</button></div><main><h1>${esc(t.title)}</h1>${t.filters.map(([k, v]) => `<p>${esc(k)}: <b>${esc(v)}</b></p>`).join("")}
+/** The print page of a report table; `bar`: the Print button on top (the print window), none in a PDF. */
+export function reportHtml(tr: Tr, t: PrintTable, bar: boolean): string {
+  return `<!doctype html><html lang="${tr.locale}" dir="${tr.isAr ? "rtl" : "ltr"}"><meta charset="utf-8"><title>${esc(t.title)}</title><style>${CSS}</style>
+    ${bar ? `<div class="bar"><button onclick="print()">${esc(tr.t("common", "print"))}</button></div>` : ""}<main><h1>${esc(t.title)}</h1>${t.filters.map(([k, v]) => `<p>${esc(k)}: <b>${esc(v)}</b></p>`).join("")}
     <table><thead><tr>${t.heads.map((h) => `<th class="${h.end ? "e" : ""}">${esc(h.label)}</th>`).join("")}</tr></thead>
     <tbody>${t.rows.map((row) => `<tr>${row.map((c, i) => `<td class="${t.heads[i]?.end ? "e" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody>
-    ${t.foot ? `<tfoot><tr>${t.foot.map((c, i) => `<td class="${t.heads[i]?.end ? "e" : ""}">${c}</td>`).join("")}</tr></tfoot>` : ""}</table></main>`);
+    ${t.foot ? `<tfoot><tr>${t.foot.map((c, i) => `<td class="${t.heads[i]?.end ? "e" : ""}">${c}</td>`).join("")}</tr></tfoot>` : ""}</table></main>`;
+}
+
+function showPrint(w: Window, tr: Tr, t: PrintTable) {
+  w.document.open();
+  w.document.write(reportHtml(tr, t, true));
   w.document.close();
+}
+
+/** Download as PDF (owner, 2026-12-02): the same table as the print window, A4 landscape, made in the browser. */
+async function pdfWith(tr: Tr, get: () => Promise<any | null>, build: (data: any) => PrintTable | Promise<PrintTable>) {
+  try {
+    const data = await get();
+    if (!data) return;
+    const table = await build(data);
+    await downloadPdf(reportHtml(tr, table, false), pdfFileName(`${table.title}-${today()}`), PDF_A4_LANDSCAPE);
+  } catch (e) {
+    toast(e instanceof ApiFailure ? tr.errorText(e.error) : tr.t("common", "report.export.failed"), { error: true });
+  }
 }
 
 /** Opens the print window, gets the data (`get`), and shows the table `build` makes of it. */
@@ -111,7 +129,7 @@ async function tableOf(view: ViewConfig, query: Query, tr: Tr, d: any): Promise<
 }
 
 // Reports the backend can export (GET <path>/excel and /print). A report view with no actions of its own gets Excel and Print from its own columns.
-export const EXPORTABLE = new Set(["bank-balances", "bank-statement", "safe-balances", "safe-statement", "expenses-by-type", "expenses-report", "cancelled-reservations", "reserved-pieces", "sales-by-period", "sales-report", "unpaid-invoices", "branch-stock", "branch-stock-by-item", "missing-pieces", "missing-pieces-previous", "sales-by-item", "stock-by-category", "activity-log"]);
+export const EXPORTABLE = new Set(["bank-balances", "bank-statement", "safe-balances", "safe-statement", "expenses-by-type", "expenses-report", "cancelled-reservations", "reserved-pieces", "sales-by-period", "sales-report", "unpaid-invoices", "branch-stock", "branch-stock-by-item", "stock-by-item", "missing-pieces", "missing-pieces-previous", "sales-by-item", "stock-by-category", "activity-log"]);
 
 // Reports with no export route in the backend: the screen prints what it shows through the browser (no Excel).
 const BROWSER_PRINT = new Set(["treasury-balances", "in-transit", "treasury-statement"]);
@@ -120,13 +138,18 @@ export function exportActions(view: ViewConfig, tr: Tr): ViewAction[] {
   const path = view.exportPath ?? view.endpoint;
   if (view.actions?.length || !path?.startsWith("/reports/")) return [];
   const slug = path.slice(9), keys = view.keys;
-  if (BROWSER_PRINT.has(slug)) return [{ label: tr.t("common", "print"), icon: "print", keys, run: ({ query }) => {
-    const { page: _p, pageSize: _s, ...rest } = query; void [_p, _s];
-    return printWith(tr, () => api(path, { query: rest }), (d) => tableOf(view, query, tr, d));
-  } }];
+  const pdfLabel = tr.L("تحميل PDF", "Download PDF");
+  if (BROWSER_PRINT.has(slug)) {
+    const read = (query: Query) => { const { page: _p, pageSize: _s, ...rest } = query; void [_p, _s]; return () => api(path, { query: rest }); };
+    return [
+      { label: tr.t("common", "print"), icon: "print", keys, run: ({ query }) => printWith(tr, read(query), (d) => tableOf(view, query, tr, d)) },
+      { label: pdfLabel, icon: "download", keys, run: ({ query }) => pdfWith(tr, read(query), (d) => tableOf(view, query, tr, d)) },
+    ];
+  }
   if (!EXPORTABLE.has(slug)) return [];
   return [
     { label: tr.L("تصدير Excel", "Excel"), icon: "download", keys, run: ({ query }) => downloadExcel(path, query, tr) },
     { label: tr.t("common", "print"), icon: "print", keys, run: ({ query }) => printReport(path, query, tr, (d) => tableOf(view, query, tr, d)) },
+    { label: pdfLabel, icon: "download", keys, run: ({ query }) => pdfWith(tr, async () => { const r = await finished("print", path, query, tr); return r ? JSON.parse(await r.text()) : null; }, (d) => tableOf(view, query, tr, d)) },
   ];
 }

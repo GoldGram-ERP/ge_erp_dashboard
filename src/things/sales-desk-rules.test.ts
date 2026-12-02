@@ -20,12 +20,17 @@ describe("customer fields", () => {
   });
   it("the national ID is required, 14 digits, Arabic digits normalised; the name is trimmed and required", () => {
     expect(readCustomer(tr, ok)).toEqual({ errors: {}, payload: { customerName: "Mona", customerPhone: "01012345678", nationalId: "29001011234567" } });
-    expect(readCustomer(tr, { ...ok, nationalId: "" }).errors).toEqual({ nationalId: "fieldErrors.required" });
-    expect(readCustomer(tr, { ...ok, nationalId: "   " }).errors).toEqual({ nationalId: "fieldErrors.required" });
+    expect(readCustomer(tr, { ...ok, nationalId: "" }).errors).toEqual({ nationalId: "fieldErrors.required", passportNumber: "fieldErrors.required" });
+    expect(readCustomer(tr, { ...ok, nationalId: "   " }).errors).toEqual({ nationalId: "fieldErrors.required", passportNumber: "fieldErrors.required" });
     expect(readCustomer(tr, { ...ok, nationalId: "٢٩٠٠١٠١١٢٣٤٥٦٧" }).payload?.nationalId).toBe("29001011234567");
     for (const bad of ["2900101123456", "290010112345678", "2900101123456a"]) expect(readCustomer(tr, { ...ok, nationalId: bad }).errors, bad).toEqual({ nationalId: "fieldErrors.nationalId" });
     expect(readCustomer(tr, { ...ok, customerName: "  " }).errors).toEqual({ customerName: "fieldErrors.required" });
     expect(readCustomer(tr, { ...ok, customerName: "x".repeat(101) }).errors).toEqual({ customerName: "fieldErrors.tooLong" });
+  });
+  it("a passport or residence number stands in for the National ID (owner, 2026-12-02)", () => {
+    expect(readCustomer(tr, { ...ok, nationalId: "", passportNumber: " a12-34567 " })).toEqual({ errors: {}, payload: { customerName: "Mona", customerPhone: "01012345678", passportNumber: "A1234567" } });
+    expect(readCustomer(tr, { ...ok, passportNumber: "A1234567" }).payload).toMatchObject({ nationalId: "29001011234567", passportNumber: "A1234567" });
+    expect(readCustomer(tr, { ...ok, nationalId: "", passportNumber: "12" }).errors).toEqual({ passportNumber: "fieldErrors.passport" });
   });
 });
 
