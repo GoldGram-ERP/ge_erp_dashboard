@@ -700,3 +700,28 @@ describe("the QR's words (its content) above or below the code", () => {
     expect(lookKey(profileFromSettings(s))).not.toBe(lookKey(profileFromSettings(S({}))));
   });
 });
+
+// Owner, 2026-12-02: the logo beside the text resizes as a rectangle, not only a square.
+describe("a rectangular logo", () => {
+  const logo = "data:image/png;base64,AAAA";
+  it("an old saved label (no height) stays square", () => {
+    const s = S({ logo, logoMm: 12 });
+    expect(s.logoHMm).toBe(0);
+    expect(logoCss(s)).toMatchObject({ width: "12mm", height: "12mm" });
+  });
+  it("draws the width and the height it is given, keeping the shape when it must shrink", () => {
+    const s = S({ logo, logoMm: 20, logoHMm: 8, widthMm: 100, heightMm: 30, paddingMm: 0, direction: "side" });
+    const f = fitLabel(s, { text: "", code: "" });
+    expect([f.logoMm, f.logoHMm]).toEqual([20, 8]);
+    const tight = S({ logo, logoMm: 20, logoHMm: 8, widthMm: 100, heightMm: 4, paddingMm: 0, direction: "side" });
+    const g = fitLabel(tight, { text: "", code: "" });
+    expect(g.logoMm).toBeLessThan(20);
+    expect(g.logoMm / g.logoHMm).toBeCloseTo(2.5);   // still 5 : 2
+  });
+  it("the corner drag sets the width and the height apart; inside the QR it stays a percent", () => {
+    const start = { fontPt: 10, logoMm: 10, logoHMm: 10, logoPct: 20, qrMm: 20 };
+    expect(resizePatch("logo", start, false, 1, { x: 2, y: 0.5 })).toEqual({ logoMm: 20, logoHMm: 5 });
+    expect(resizePatch("logo", start, true, 1.5, { x: 2, y: 0.5 })).toEqual({ logoPct: 30 });
+    expect(resizePatch("logo", { ...start, logoHMm: 6 }, false, 2)).toEqual({ logoMm: 20, logoHMm: 12 });   // Shift: the shape kept
+  });
+});

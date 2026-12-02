@@ -17,7 +17,8 @@ import { ReservationForm } from "./sales-reservation-form";
 import { ReservationPiecesForm } from "@/components/fields/ReservationPieces";
 import { DeliveryButton } from "@/components/fields/ReservationDelivery";
 import { code6 } from "./sales-form-parts";
-import { openPrint } from "./sales-invoices-print";
+import { makeConfig as invoicesConfig } from "./sales-invoices";
+import { historyLoader } from "./sales-invoices-list";
 import { ReceiverSection } from "@/components/fields/ReceiverSection";
 import { BankKvs, TotalsBar, bankNamesOf, savedBar } from "./payment-block";
 
@@ -147,11 +148,33 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
     };
   };
 
+  // فواتير الحجوزات (owner, 2026-12-02): the sales invoices made from a reservation (GET /sales-invoices?kind=reservation), the Sales invoices
+  // list and record. The record keeps what needs no form of this page (Taslem, the prints, delete); edit, switch pieces and change branch
+  // open the invoice on the Sales invoices page.
+  const invoices = invoicesConfig(tr);
+  const invoiceList = invoices.views[0];
+  const invoiceRecord = invoices.record!;
+  const reservationInvoicesView: ViewConfig = {
+    ...invoiceList,
+    id: "reservation-invoices", label: L("فواتير الحجوزات", "Reservation invoices"), keys: ["gold-sales/sales-invoices-list"],
+    load: historyLoader((query, signal) => api("/sales-invoices", { query: { ...query, kind: "reservation" }, signal })),
+    filters: (invoiceList.filters ?? []).filter((f) => f.name !== "kind"),
+    onRow: (row, h) => h.open(row),
+    record: {
+      ...invoiceRecord,
+      actions: [
+        ...(invoiceRecord.actions ?? []).filter((a) => !["edit", "switch", "branch"].includes(a.id)),
+        { id: "openInvoice", icon: "edit", label: L("افتح في فواتير المبيعات", "Open in Sales invoices"), when: () => canOpen(useSession.getState().me, ["gold-sales/sales-invoices"]),
+          run: (r: Row) => { window.location.assign(`/${tr.locale}/sales/invoices?open=${r.id}`); } },
+      ],
+    },
+  };
+
   return {
     id: "reservations",
     title: m("title"),
     unit: L("حجز", "reservation"),
-    keys: ["gold-sales/reservations", "gold-sales/reservations-list", "gold-sales/reserved-pieces", "gold-sales/cancelled-reservations"],
+    keys: ["gold-sales/reservations", "gold-sales/reservations-list", "gold-sales/reserved-pieces", "gold-sales/cancelled-reservations", "gold-sales/sales-invoices-list"],
     create: [{ form: "create", label: m("add"), keys: ["gold-sales/reservations"] }],
     views: [
       historyView,
@@ -159,6 +182,7 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
       readyView,
       invoicedView,
       deliveredView,
+      reservationInvoicesView,
       reportView("reserved-pieces", "reservedPieces", "/reports/reserved-pieces", (c) => c("daysReserved", "int", (r) => r.daysReserved)),
       reportView("cancelled-reservations", "cancelledReservations", "/reports/cancelled-reservations", (c) => c("cancelledDate", "date", (r) => r.cancelledDate)),
     ].map((v) => (v.onRow === undefined ? { ...v, onRow: (row: Row, h: { open: (r: Row) => void }) => h.open(row) } : v)),
@@ -230,12 +254,8 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
         // Only once every line has all its pieces (issue #36): the invoice uses them, with no piece entry.
         when: (r) => !r.deletedAt && !r.salesInvoiceId && Boolean(r.piecesComplete) && canOpen(useSession.getState().me, ["gold-sales/sales-invoices"]),
         run: (r, h) => { h.close(); window.location.assign(`/${tr.locale}/sales/invoices?new=create&reservation=${r.id}`); },
-      }, {
-        // The reservation invoice (فاتورة حجز, backend #225): on every live reservation, before or after its pieces and its invoice.
-        id: "printReservation", icon: "print", label: m("printReservation"),
-        when: (r) => !r.deletedAt,
-        run: (r) => { void openPrint(r.id, "a4", tr, {}, "reservation"); },
       }],
+      // The reservation invoice (فاتورة حجز, backend #225) prints only from the step of adding pieces, the «حجوزات بدون قطع» tab (owner, 2026-12-02).
       // Delete = cancel. The backend refuses it (409 reservationInvoiced) once an invoice took it, so the button is hidden then.
       remove: {
         when: (r) => !r.deletedAt && !r.salesInvoiceId,

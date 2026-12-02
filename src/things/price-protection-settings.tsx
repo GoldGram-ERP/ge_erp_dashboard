@@ -13,8 +13,8 @@ import { useT } from "@/lib/t";
 type Settings = { salesWindowSeconds: number; accountantWindowSeconds: number; tolerancePiastres: number };
 const settingsKey = ["price-protection-settings"];
 const minutesText = (s: number) => String(Math.round((s / 60) * 100) / 100);
-// minutes as typed (2.5, ٢٫٥) -> whole seconds, 30 s to 60 min (the server's range); anything else is invalid
-const seconds = (typed: string) => { const t = latinNumber(typed).replace("٫", ".").trim(); if (!/^\d+(\.\d+)?$/.test(t)) return null; const s = Math.round(Number(t) * 60); return s >= 30 && s <= 3600 ? s : null; };
+// minutes as typed (2.5, ٢٫٥) -> whole seconds, 0 to 60 min (the server's range; 0 turns that protection off, owner 2026-12-02); anything else is invalid
+const seconds = (typed: string) => { const t = latinNumber(typed).replace("٫", ".").trim(); if (!/^\d+(\.\d+)?$/.test(t)) return null; const s = Math.round(Number(t) * 60); return s >= 0 && s <= 3600 ? s : null; };
 
 export default function Page() {
   const { L } = useT();
@@ -52,7 +52,7 @@ export default function Page() {
     <Row label={label}>
       <span className="flex flex-col items-end gap-1">
         <PillInput ariaLabel={label} unit={unit} width="8rem" inputMode="decimal" dir="ltr" invalid={bad || undefined} value={form[k]} onChange={(v) => { setForm({ ...form, [k]: v }); setMsg(""); }} />
-        {bad && <span className="meta text-danger">{k === "tolerance" ? L("رقم من 0 لـ 100,000 جنيه", "A number from 0 to 100,000 EGP") : L("من نص دقيقة لـ 60 دقيقة", "From half a minute to 60 minutes")}</span>}
+        {bad && <span className="meta text-danger">{k === "tolerance" ? L("رقم من 0 لـ 100,000 جنيه", "A number from 0 to 100,000 EGP") : L("من 0 لـ 60 دقيقة (0 = من غير حماية)", "From 0 to 60 minutes (0 = no protection)")}</span>}
       </span>
     </Row>
   );

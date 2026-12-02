@@ -3,6 +3,7 @@
 // views (list/report) with filters, chips, search, group-by, sum, sort, paging; a record sheet; create/edit/delete forms.
 // Lists are TanStack queries (the last answer of the same query shows at once while the fresh one loads) and send ONLY the params the config names.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { THING_HOME } from "./thing-home";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -114,6 +115,12 @@ function Engine({ cfg, access, initial }: { cfg: ThingConfig; access?: Access; i
     if (row) { setEditing({ id, row }); go(cfg.forms[id].byId && row.id ? { open: String(row.id), new: id } : { open: null, new: null }); } else go({ open: null, new: id });
   };
   const closeForm = () => { setEditing(null); edit((s) => pruneParams(s, filterNames)); };
+  // The sidebar link of this page (THING_HOME, owner 2026-12-02): drop the form or record held here; the shell clears the address itself.
+  useEffect(() => {
+    const home = () => { setEditing(null); setPicked(null); addr.current = ""; };
+    window.addEventListener(THING_HOME, home);
+    return () => window.removeEventListener(THING_HOME, home);
+  }, []);
   const closeRecord = () => go({ open: null });
   const openRecord = (row: Row) => { if (view?.record ?? cfg.record) { setPicked(row); go({ open: String(row[view?.rowKey ?? "id"] ?? "") }); } };
 

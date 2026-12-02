@@ -166,12 +166,18 @@ export function PrinterLabelPreview({ s, item, boxW, boxH, selected = null, onPi
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        setSizing({ x: e.clientX, y: e.clientY, w: frame.w, h: frame.h, start: { fontPt: s.fontPt, logoMm: s.logoMm, logoPct: s.logoPct, qrMm: s.qrSizeMm > 0 ? s.qrSizeMm : frame.w / zoom / PX_PER_MM, textWidthMm: s.pos ? s.textWidthMm : 0 } });
+        setSizing({ x: e.clientX, y: e.clientY, w: frame.w, h: frame.h, start: { fontPt: s.fontPt, logoMm: fitLabel(s, item).logoMm || s.logoMm, logoHMm: fitLabel(s, item).logoHMm || s.logoHMm || s.logoMm, logoPct: s.logoPct, qrMm: s.qrSizeMm > 0 ? s.qrSizeMm : frame.w / zoom / PX_PER_MM, textWidthMm: s.pos ? s.textWidthMm : 0 } });
       }}
       onPointerMove={(e) => {
         if (!sizing) return;
-        const ratio = 1 + ((e.clientX - sizing.x) + (e.clientY - sizing.y)) / (sizing.w + sizing.h);
-        onResize(resizePatch(selected, sizing.start, logoInside(s), ratio));
+        const dx = e.clientX - sizing.x, dy = e.clientY - sizing.y;
+        const ratio = 1 + (dx + dy) / (sizing.w + sizing.h);
+        // The logo (owner, 2026-12-02): across sets its width and down its height (turned 90 / 270 the label's sides swap on screen);
+        // Shift keeps its shape.
+        const turned = s.rotate === 90 || s.rotate === 270;
+        const rx = 1 + dx / Math.max(1, sizing.w), ry = 1 + dy / Math.max(1, sizing.h);
+        const logoRatios = selected === "logo" && !e.shiftKey ? { x: Math.max(0.05, turned ? ry : rx), y: Math.max(0.05, turned ? rx : ry) } : undefined;
+        onResize(resizePatch(selected, sizing.start, logoInside(s), ratio, logoRatios));
       }}
       onPointerUp={() => setSizing(null)} onPointerCancel={() => setSizing(null)} />
   );

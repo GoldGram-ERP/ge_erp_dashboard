@@ -1,5 +1,6 @@
 "use client";
 import { businessRoleOf } from "@/lib/actions";
+import { THING_HOME } from "@/components/engine/thing-home";
 import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
@@ -154,7 +155,11 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
     const pinLabel = `${pinned ? t("app.unpin") : t("app.pin")} ${label}`;
     return (
       <li className="row" key={leaf.route}>
-        <Link className="thing" href={leaf.route} aria-current={isActive(leaf.route) ? "page" : undefined}>{label}</Link>
+        {/* The link of the page already open goes back to that page's start (owner, 2026-12-02): from /sales/desk?new=draft or an
+            opened draft, «مكتب المبيعات» shows the desk again. The page drops a form or record it holds itself (THING_HOME), and the
+            address loses its query. */}
+        <Link className="thing" href={leaf.route} aria-current={isActive(leaf.route) ? "page" : undefined}
+          onClick={(e) => { if (pathname !== leaf.route || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); window.dispatchEvent(new Event(THING_HOME)); router.push(leaf.route); }}>{label}</Link>
         <ChromeButton kind="pin" aria-pressed={pinned} title={pinned ? t("app.unpin") : t("app.pin")} aria-label={pinLabel} onClick={() => { ui.togglePin(me.id, leaf.route); if (!open("pins")) ui.toggleGroup("pins"); }}><Icon name="pin" size={15} /></ChromeButton>
       </li>
     );

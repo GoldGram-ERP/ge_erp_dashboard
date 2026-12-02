@@ -19,23 +19,28 @@ export function typedPiastres(typed: unknown): number | undefined {
   if (!m) return undefined;
   return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
 }
-export function piastresText(p: unknown): string {
+// The full form, always two decimals: only what a form field starts with (piastresInput) uses it.
+function piastresFull(p: unknown): string {
   if (p === null || p === undefined || p === "" || !Number.isFinite(Number(p))) return "—";   // a missing number is a dash, never "N.aN"
   const n = Number(p);
   const neg = n < 0, d = String(Math.abs(n)).padStart(3, "0");
   return `${neg ? "-" : ""}${group(d.slice(0, -2))}.${d.slice(-2)}`;
 }
+// Money on screen and on paper (owner, 2026-12-02: "5,900.00" -> "5,900", "6,742.86" stays): a whole amount drops its ".00" everywhere.
+export const piastresText = (p: unknown) => piastresFull(p).replace(/\.00$/, "");
 export function typedMilligrams(typed: unknown): number | undefined {
   const m = WEIGHT.exec(latinNumber(typed));
   if (!m) return undefined;
   return Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"));
 }
-export function milligramsText(mg: unknown): string {
+function milligramsFull(mg: unknown): string {
   if (mg === null || mg === undefined || mg === "" || !Number.isFinite(Number(mg))) return "—";
   const n = Number(mg);
   const neg = n < 0, d = String(Math.abs(n)).padStart(4, "0");
   return `${neg ? "-" : ""}${group(d.slice(0, -3))}.${d.slice(-3)}`;
 }
+// A weight on screen (owner, 2026-12-02): whole grams drop their ".000" ("12", not "12.000"); any other weight keeps its three decimals.
+export const milligramsText = (mg: unknown) => milligramsFull(mg).replace(/\.000$/, "");
 // The weight as printed on a label: grams to 2 decimals, the third digit rounded half up (3005 -> "3.01", 3004 -> "3.00").
 export function labelGramsText(mg: unknown): string {
   if (mg === null || mg === undefined || mg === "" || !Number.isFinite(Number(mg))) return "—";
@@ -45,11 +50,11 @@ export function labelGramsText(mg: unknown): string {
 }
 // The short forms, for reading at a glance (owner, 2026-12-01: "100.000" and "5,500.00" confuse): zeros that add nothing are dropped.
 // Money keeps both decimals when there are piastres (550000 -> "5,500", 550050 -> "5,500.50"); a weight keeps only the digits it has (100000 -> "100", 2500 -> "2.5").
-export const piastresShort = (p: unknown) => piastresText(p).replace(/\.00$/, "");
-export const milligramsShort = (mg: unknown) => milligramsText(mg).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+export const piastresShort = (p: unknown) => piastresText(p);   // the same as piastresText since 2026-12-02
+export const milligramsShort = (mg: unknown) => milligramsFull(mg).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 // Whole piastres as the text a form field starts with (no thousands marks): 512550 -> "5125.50".
-export const piastresInput = (p: unknown) => piastresText(p).replace(/,/g, "");
-export const milligramsInput = (mg: unknown) => milligramsText(mg).replace(/,/g, "");
+export const piastresInput = (p: unknown) => piastresFull(p).replace(/,/g, "");
+export const milligramsInput = (mg: unknown) => milligramsFull(mg).replace(/,/g, "");
 
 export const intText = (n: unknown) => group(String(Math.trunc(Number(n))));
 

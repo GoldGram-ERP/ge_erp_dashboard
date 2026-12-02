@@ -29,7 +29,7 @@ export function ItemPicker({ items, stock, mode, label, extra, ...select }: Prop
   const { L } = useT();
   const [brand, setBrand] = useState("");
   const base = useMemo(
-    () => items.map((it) => itemOption(it, { stock, label, mode, count: (n) => L(`${n} قطعة`, `${n} in stock`), none: L("مفيش", "None") })),
+    () => items.map((it) => itemOption(it, { stock, label, mode, count: (n) => L(`${n} قطعة`, `${n} in stock`), inStock: L("متوفر", "In stock"), none: L("مفيش", "None") })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- L only changes with the language, which remounts the page
     [items, stock, label, mode],
   );

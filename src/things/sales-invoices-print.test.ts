@@ -91,7 +91,7 @@ describe("the preprinted invoice", () => {
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(head).not.toContain("سعر الجرام");
-    expect(html).toContain("28.00");   // the cashback per gram of the item
+    expect(html).toContain(">28<");   // the cashback per gram of the item (a whole amount drops ".00", owner 2026-12-02)
   });
 
   it("merges identical pieces into one row: the count, the price of one piece, and count x that price as the amount", () => {
@@ -102,8 +102,8 @@ describe("the preprinted invoice", () => {
     });
     const html = renderInvoice(merged, tFor("ar"), true);
     expect(html.match(/<tbody>[\s\S]*<\/tbody>/)![0].match(/<tr>/g)).toHaveLength(1);
-    expect(html).toContain("1,659.00");   // one piece
-    expect(html).toContain("4,977.00");   // three pieces
+    expect(html).toContain("1,659<");   // one piece
+    expect(html).toContain("4,977<");   // three pieces
     expect(html).toContain("—");          // an item with no cashback
   });
 
@@ -121,7 +121,7 @@ describe("the preprinted invoice", () => {
   it("prints the discount so the totals add up", () => {
     const html = renderInvoice(invoice({ totals: { ...invoice().totals, discount: 100_00, total: 3_716_588 } }), tFor("ar"), true);
     expect(html).toContain("خصم نقدي");
-    expect(html).toContain("LE -100.00");
+    expect(html).toContain("LE -100<");
   });
 
   it("prints another receiver under the customer, who stays (owner, 2026-12-01)", () => {
@@ -206,7 +206,7 @@ describe("the reservation invoice", () => {
 
   it("is titled فاتورة حجز, numbered RSV/year/number, and keeps the table, the boxes and the total", () => {
     const html = renderInvoice(reservation(), tFor("ar"), true);
-    for (const must of ["فاتورة حجز", "RSV/2026/000012", "23 / 11 / 2026", "GE - 0.25g Gold Bar", "1,658.50", "3,317.00", "29001011234567"]) expect(html, must).toContain(must);
+    for (const must of ["فاتورة حجز", "RSV/2026/000012", "23 / 11 / 2026", "GE - 0.25g Gold Bar", "1,658.50", "3,317<", "29001011234567"]) expect(html, must).toContain(must);
     expect(html).not.toContain("INV/2026/");
   });
 

@@ -19,7 +19,7 @@ import { fetchLabelSettings, resetLabelSettings, saveLabelSettings } from "./lab
 const SYNC_KEY = "test-printer-sync-v1", LOOK_QUERY = ["label-settings"];
 
 type Tab = "label" | Part;
-type NumKey = "widthMm" | "heightMm" | "fontPt" | "paddingMm" | "gapMm" | "qrSizeMm" | "copies" | "logoMm" | "logoPct" | "textWidthMm" | "qrCaptionPt";
+type NumKey = "widthMm" | "heightMm" | "fontPt" | "paddingMm" | "gapMm" | "qrSizeMm" | "copies" | "logoMm" | "logoHMm" | "logoPct" | "textWidthMm" | "qrCaptionPt";
 
 export default function Page() {
   const tr = useT(), { t, L } = tr;
@@ -280,7 +280,7 @@ export default function Page() {
             {logoMsg && <div className="note warn" role="alert">{logoMsg}</div>}
             {s.logoPlacement === "inside"
               ? numField("logoPct", m("logoPct"))
-              : s.logoPlacement === "beside" && numField("logoMm", m("logoMm"))}
+              : s.logoPlacement === "beside" && <>{numField("logoMm", m("logoMm"))}{numField("logoHMm", m("logoHMm"))}</>}
             {logoInside(s) && <div className="help" role="status">{m("logoLevelH")}</div>}
             {logoTooBigForQr(s) && <div className="note warn" role="alert">{m("logoTooBig30")}</div>}
           </>}

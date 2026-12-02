@@ -35,7 +35,7 @@ import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
 import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
-import { noCounterSale } from "@/lib/actions";
+import { hasAction, noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 /** The Price board's picked items (?items=id:n,id:n, counts 1..999) and its branch (?branch=) for a new draft. */
@@ -137,7 +137,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   }, [row?.id, draft]);
   useEffect(() => {
     if (row?.id || draft || snapping.current || !ppSettings.isFetched) return;
-    if (local && clock < Date.parse(local.held.takenAt) + salesWindow) return;
+    // protection off (0 minutes): no held window, the board price is simply read again every 30 s
+    if (local && clock < Date.parse(local.held.takenAt) + (salesWindow || 30_000)) return;
     snapping.current = true;
     const n = (local?.n ?? 0) + 1;
     latestPrice(today()).then((p) => {
@@ -516,9 +517,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
   const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
   // the local window of a new draft (before its first save): it ends one sales window after its snapshot
-  const localOn = isNew && !row?.id && !rsv && !buy && local;
+  const localOn = isNew && !row?.id && !rsv && !buy && salesWindow > 0 && local;
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
-  const heldUntil = pp.data?.stage === "sales" && pp.data.current ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
+  const heldUntil = pp.data?.stage === "sales" && pp.data.current && !pp.data.off ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
   const waShown = shownMessage(waText, heldUntil, waNote);
   const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
@@ -566,7 +567,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const step = (i: number, by: number) => { const n = Math.min(999, Math.max(1, (parseInt(latinNumber(lines[i].count), 10) || 0) + by)); touch(); setLines((ls) => ls.map((x, j) => (j === i ? { ...x, count: String(n) } : x))); };
   const dropLine = (i: number) => { touch(); setErrs({}); setLeaving(i); setTimeout(() => { setLines((ls) => ls.filter((_, j) => j !== i)); setLeaving(null); }, 180); };
   const side = buy ? "buy" : "sell";
-  const manualOpen = typing || manual[side] !== "";
+  // Typing a price by hand is the sales-manual-price action (owner, 2026-12-02). Without it the row is gone; a price already typed on the draft still shows, read only.
+  const mayManual = hasAction(me, "sales-manual-price");
+  const manualOpen = (mayManual && typing) || manual[side] !== "";
   const shownPrice = (s: "sell" | "buy") => (price ? piastresText(metal === "silver" ? (s === "sell" ? price.silverSellPrice : price.silverBuyPrice) : s === "sell" ? price.sellPrice : price.buyPrice) : "—");
   // Karat 24 beside karat 21 (owner, 2026-11-18): the 21 price x 24 / 21, half up, the same rule every price uses (pricePerGram).
   const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
@@ -886,7 +889,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
         <div className="one-slip" role="complementary" aria-label={L("الحساب", "The quote")}>
           {/* the price-hold timer, its own card on top (owner, 2026-11-26): the server's window once saved, the local one before */}
-          {draft ? ppOn && pp.data?.current && pp.data.stage
+          {draft ? ppOn && pp.data?.current && pp.data.stage && !pp.data.off
             ? <HmHoldTimer stage={pp.data.stage} state={pp.data.state} windowNumber={pp.data.current.windowNumber} startsAt={pp.data.current.startsAt} endsAt={pp.data.current.endsAt} left={pp.left} locale={tr.locale} L={L}
                 silver={metal === "silver"} held={metal === "silver" ? pp.data.current.price.silverSell : pp.data.current.price.sell21}
                 note={pp.isError ? <Chip tone="amber">{L("مش قادر أحدّث", "Can't update")}</Chip> : pp.isFetching ? <Chip>{L("بيتحدّث…", "Updating…")}</Chip> : undefined} />
@@ -910,10 +913,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   <ListRow label={L("عيار 24 · شراء", "Karat 24 · buy")}>{value(shown24("buy"))}</ListRow>
                 </>
               )}
-              {!rsv && !locked && (manualOpen ? (
+              {!rsv && !locked && (mayManual || manualOpen) && (manualOpen ? (
                 <div className="p-3" data-err={typedManual.invalid ? "" : undefined}>
                   <Field label={buy ? L("سعر شراء بإيدك", "Typed buy price") : L("سعر بيع بإيدك", "Typed sell price")} htmlFor="sd-manual" error={typedManual.invalid ? d("desk.manualInvalid") : undefined}>
-                    <Input id="sd-manual" dir="ltr" inputMode="decimal" value={manual[side]} aria-invalid={typedManual.invalid} autoFocus={typing && manual[side] === ""} className="!w-40 text-end tabular-nums"
+                    <Input id="sd-manual" dir="ltr" inputMode="decimal" value={manual[side]} aria-invalid={typedManual.invalid} autoFocus={typing && manual[side] === ""} readOnly={!mayManual} className="!w-40 text-end tabular-nums"
                       onChange={(e) => { touch(); setManual({ ...manual, [side]: e.target.value }); }} onBlur={() => setTyping(false)} />
                   </Field>
                 </div>

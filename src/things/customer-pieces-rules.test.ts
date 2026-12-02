@@ -62,7 +62,7 @@ describe("returned piece form (bought from the customer)", () => {
 describe("price preview", () => {
   it("shows the buy price, cashback, one piece, the total and the date as exact money text (worked example)", () => {
     const line = { itemId: "i1", quantity: 3, buyPricePerGram: 405000, cashbackPerGram: 2500, onePiece: 1782813, total: 5348439 };
-    expect(previewLines(line)).toEqual({ buyPerGram: "4,050.00", cashbackPerGram: "25.00", onePiece: "17,828.13", total: "53,484.39" });
+    expect(previewLines(line)).toEqual({ buyPerGram: "4,050", cashbackPerGram: "25", onePiece: "17,828.13", total: "53,484.39" });
     expect(previewTotals({ priceDate: "2026-11-05T00:00:00.000Z", lines: [line], total: 5348439 })).toEqual({ total: "53,484.39", priceDate: "2026-11-05" });
     // many items: the total shown is the backend's (every line added up)
     expect(previewTotals({ priceDate: "2026-11-05", lines: [line, { ...line, itemId: "i2", quantity: 1, total: 1782813 }], total: 7131252 }).total).toBe("71,312.52");
