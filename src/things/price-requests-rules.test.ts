@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, isRequestDecider, outcomeText, readOutcomeForm,
-  readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress,
+  readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress, latestAttemptText,
 } from "./price-requests-rules";
 
 // Price requests (owner, 2026-11-25, backend #228): who decides and sees the tabs, the words of a status, and the send form.
@@ -109,5 +109,20 @@ describe("readRequestForm", () => {
     expect(Object.keys(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity: "1" }, { itemId: item, quantity: "1" }]).errors)).toEqual(["line1Item"]);
     for (const quantity of ["0", "", String(REQUEST_QUANTITY_MAX + 1), "x"]) expect(Object.keys(readRequestForm(L, "confirm_weight", [{ itemId: item, quantity }]).errors), quantity).toEqual(["line0Quantity"]);
     expect(readRequestForm(L, "confirm_weight", []).errors.lines).toBeTruthy();
+  });
+});
+
+describe("the newest attempt beside a list row's status", () => {
+  it("names the round and its status", () => {
+    expect(latestAttemptText(L, { round: 1, status: "pending" }, "rejected")).toBe("Attempt 1 · Pending");
+    expect(latestAttemptText(L, { round: 2, status: "accepted" }, "preliminary")).toBe("Attempt 2 · Accepted");
+    expect(latestAttemptText(L, { round: 3, status: "rejected" }, "rejected")).toBe("Attempt 3 · Rejected");
+  });
+  it("a waiting attempt of a cancelled request reads cancelled", () => {
+    expect(latestAttemptText(L, { round: 1, status: "pending" }, "cancelled")).toBe("Attempt 1 · Cancelled");
+  });
+  it("nothing when the request has no attempt", () => {
+    expect(latestAttemptText(L, null, "rejected")).toBeNull();
+    expect(latestAttemptText(L, undefined, "rejected")).toBeNull();
   });
 });
