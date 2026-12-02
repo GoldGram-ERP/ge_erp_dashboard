@@ -36,8 +36,10 @@ export function ActionBar({ summary, children, className, label }: { summary?: R
       <motion.div
         layout={!reduce}
         transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
-        style={{ borderRadius: 999 }}
-        className="glass pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 py-1.5 ps-4 pe-1.5 shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_2px_6px_rgb(0_0_0/0.08),0_12px_32px_-6px_rgb(0_0_0/0.28)]"
+        // A fixed radius, not 999: one row still reads as a capsule (32px pill + 2×10px padding = 52px tall), and when the
+        // pills wrap to several rows the bar becomes a rounded panel instead of a blob whose curved ends crowd the corner pills.
+        style={{ borderRadius: 26 }}
+        className={cn('glass pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 p-2.5 shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_2px_6px_rgb(0_0_0/0.08),0_12px_32px_-6px_rgb(0_0_0/0.28)]', summary != null && 'ps-4')}
       >
         {summary != null && <motion.div layout={!reduce ? 'position' : false} className="min-w-0">{summary}</motion.div>}
         <motion.div layout={!reduce ? 'position' : false} className="flex flex-wrap items-center gap-1.5">{children}</motion.div>
