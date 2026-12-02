@@ -416,6 +416,7 @@ Object.assign(APP, {
   "gold-sales.salesDesk.wa.cash": ["نقداً", "Cash"],
   "gold-sales.salesDesk.wa.bank": ["حساب بنكي", "Bank account"],
   "common.fieldErrors.inactive": ["هذا الصنف غير نشط", "This item is not active"],
+  "common.fieldErrors.passport": ["رقم الجواز أو الإقامة من 5 إلى 20 حرفاً إنجليزياً أو رقماً.", "The passport or residence number is 5 to 20 Latin letters or digits."],
   "common.fieldErrors.incomplete": ["هذا الصنف بلا وزن أو مصنعية: أكمله في صفحة الأصناف", "This item has no weight or workmanship: complete it on the Items screen"],
   "errors.draftLocked": ["لم تُحفظ: أُنشئت هذه المسودة يوم {day} وقُفلت. لم يبقَ إلا الحذف.", "Not saved: this draft was made on {day} and is locked. Only Delete remains."],
   "errors.draftCompleted": ["اكتملت هذه المسودة وصارت فاتورة، فلا تُعدَّل ولا تُحذف ولا تُتمّ مرة أخرى.", "This draft is already completed. It cannot be edited, deleted or completed again."],

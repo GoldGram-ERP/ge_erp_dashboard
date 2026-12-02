@@ -2,6 +2,7 @@
 // The phone and national ID rules are the ones of every sales form (customerRules); the payment rules are the payment block's.
 import { hasAction, isDeskWideRole } from "@/lib/actions";
 import { latinNumber } from "@/lib/format";
+import { passportText } from "@/lib/phone";
 import type { Tr } from "@/lib/t";
 import { customerRules } from "./sales-form-parts";
 import { LINES_MAX, bankPaid, cashPaid, paymentErrors, type Bank } from "./sales-invoices-math";
@@ -27,14 +28,16 @@ export const draftTag = (d: { operation?: string | null; invoiceType?: string | 
   return d.invoiceType === "shipping" || d.invoiceType === "reservation" ? d.invoiceType : "sale";
 };
 
-export type DeskCustomer = { customerName: string; customerPhone: string; nationalId: string };
-/** The customer fields: error texts by field, and (when none) what is sent: trimmed, digits in Latin. The three are required; the National ID is exactly 14 digits. */
-export function readCustomer(tr: Tr, f: DeskCustomer): { errors: Record<string, string>; payload?: { customerName: string; customerPhone: string; nationalId: string } } {
-  const rules = customerRules(tr), name = f.customerName.trim(), phone = f.customerPhone.trim(), id = f.nationalId.trim();
+export type DeskCustomer = { customerName: string; customerPhone: string; nationalId: string; passportNumber?: string };
+/** The customer fields: error texts by field, and (when none) what is sent: trimmed, digits in Latin. Name and phone are required, and a National ID
+ *  (exactly 14 digits) or a passport / residence number, at least one (owner, 2026-12-02). An empty one is not sent. */
+export function readCustomer(tr: Tr, f: DeskCustomer): { errors: Record<string, string>; payload?: { customerName: string; customerPhone: string; nationalId?: string; passportNumber?: string } } {
+  const rules = customerRules(tr), name = f.customerName.trim(), phone = f.customerPhone.trim(), id = f.nationalId.trim(), passport = (f.passportNumber ?? "").trim();
+  const all = { nationalId: id, passportNumber: passport };
   const errors: Record<string, string> = {};
-  for (const [k, v] of [["customerName", name], ["customerPhone", phone], ["nationalId", id]] as const) { const e = rules[k](v); if (e) errors[k] = e; }
+  for (const [k, v] of [["customerName", name], ["customerPhone", phone], ["nationalId", id], ["passportNumber", passport]] as const) { const e = rules[k](v, all); if (e) errors[k] = e; }
   if (Object.keys(errors).length) return { errors };
-  return { errors, payload: { customerName: name, customerPhone: latinNumber(phone), nationalId: latinNumber(id) } };
+  return { errors, payload: { customerName: name, customerPhone: latinNumber(phone), ...(id ? { nationalId: latinNumber(id) } : {}), ...(passport ? { passportNumber: passportText(passport) } : {}) } };
 }
 
 export type DeskLine = { itemId: string; count: string };

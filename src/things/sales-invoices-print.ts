@@ -7,6 +7,7 @@ import { esc, piastresText } from "@/lib/format";
 import type { Tr } from "@/lib/t";
 import { toast } from "@/components/engine";
 import { arabicTr } from "@/lib/arabic-tr";
+import { downloadPdf, pdfFileName, PDF_A5, PDF_ROLL_80 } from "@/lib/pdf";
 
 export const LAYOUTS = ["a4", "thermal", "receipt", "gift", "star"];
 // The A5 page on the shop's pre-printed paper (dashboard #98): the top 36 mm hold the printed logo and the white under it, on every page,
@@ -75,7 +76,7 @@ function payments(d: any) {
 }
 
 function header(d: any) {
-  const facts = [[p("invoiceNumber"), ltr(d.invoiceNumber)], [p("date"), ltr(String(d.invoiceDate).slice(0, 10))], [p("branch"), esc(d.branchName)], [d.isGift ? p("recipient") : p("customer"), esc(d.customerName)], [p("phone"), ltr(d.customerPhone)], ...(d.receiver ? [[p("recipient"), esc(d.receiver.name)], [p("recipientPhone"), ltr(d.receiver.phone)]] : [])];
+  const facts = [[p("invoiceNumber"), ltr(d.invoiceNumber)], [p("date"), ltr(String(d.invoiceDate).slice(0, 10))], [p("branch"), esc(d.branchName)], [d.isGift ? p("recipient") : p("customer"), esc(d.customerName)], [p("phone"), ltr(d.customerPhone)], ...(d.receiver ? [[p("recipient"), esc(d.receiver.name)], [receiverIdOf(d.receiver)[0], ltr(receiverIdOf(d.receiver)[1])]] : [])];
   return `<div class="head"><p>${esc(d.shopName || "GoldGram")}</p><h2>${esc(d.layout === "receipt" ? p("receiptTitle") : p("title"))}</h2></div>
     <dl class="facts">${facts.map(([k, v]: any) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
@@ -134,10 +135,11 @@ function a4(d: any) {
   const year = String(d.invoiceDate).slice(0, 4);
   const customer = [
     fld(d.isGift ? p("recipient") : p("name"), d.customerName ? esc(d.customerName) : ""),
-    ...(d.isGift ? [] : [fld(p("nationalId"), d.nationalId ? `<b dir="ltr">${esc(d.nationalId)}</b>` : "")]),
+    ...(d.isGift ? [] : d.passportNumber && !d.nationalId ? [fld(passportLabel(), `<b dir="ltr">${esc(d.passportNumber)}</b>`)] : [fld(p("nationalId"), d.nationalId ? `<b dir="ltr">${esc(d.nationalId)}</b>` : "")]),
+    ...(!d.isGift && d.passportNumber && d.nationalId ? [fld(passportLabel(), `<b dir="ltr">${esc(d.passportNumber)}</b>`)] : []),
     fld(p("mobile"), d.customerPhone ? `<b dir="ltr">${esc(d.customerPhone)}</b>` : ""),
     // Who collects the gold instead of the customer (owner, 2026-12-01), under the customer, who stays.
-    ...(d.receiver ? [fld(p("recipient"), esc(d.receiver.name)), fld(p("recipientPhone"), `<b dir="ltr">${esc(d.receiver.phone)}</b>`)] : []),
+    ...(d.receiver ? [fld(p("recipient"), esc(d.receiver.name)), fld(receiverIdOf(d.receiver)[0], `<b dir="ltr">${esc(receiverIdOf(d.receiver)[1])}</b>`)] : []),
     fld(p("branch"), d.branchName ? esc(d.branchName) : ""),
   ].join("");
   const prices = withPrice ? (d.karatPrices ?? []).filter((x: any) => amountText(x.pricePerGram) !== null) : [];
@@ -166,6 +168,10 @@ function a4(d: any) {
 
 // The delivery of a shipping invoice (owner, 2026-11-26), already part of the total; not shown when the amounts are hidden.
 const hasDelivery = (d: any) => Boolean(d.delivery) && amountText(d.delivery.amount) !== null;
+// Owner, 2026-12-02: a passport / residence number prints when the customer gave one; a receiver prints its National ID (a receiver saved before: its phone).
+const lw = (ar: string, en: string) => (inArabic ? ar : en);
+const passportLabel = () => lw("جواز السفر/الإقامة", "Passport/residence");
+const receiverIdOf = (r: any): [string, string] => (r.nationalId ? [lw("الرقم القومي للمستلم", "Receiver's National ID"), String(r.nationalId)] : [p("recipientPhone"), String(r.phone ?? "")]);
 const deliveryLabel = (d: any) => p("delivery", { governorate: governorateName(d.delivery.governorate, inArabic) });
 
 // 80 mm paper: every line a small block that wraps; the receipt keeps the header, the total and the payments.
@@ -194,7 +200,9 @@ export async function openPrint(id: string, layout: string, pageTr: Tr, choices:
   try {
     const d = source === "reservation" ? await api(`/reservations/${id}/print`) : await api(`/sales-invoices/${id}/print`, { query: { layout, ...(choices.recipientName ? { recipientName: choices.recipientName } : {}), ...(choices.recipientPhone ? { recipientPhone: choices.recipientPhone } : {}), ...(choices.showPrices !== undefined ? { showPrices: String(choices.showPrices) } : {}), ...(choices.lines?.length ? { lines: choices.lines.join(",") } : {}) } });
     const isNarrow = layout === "thermal" || layout === "receipt";
-    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(p(`layouts.${layout}`))}</b><span>${esc(isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
+    // Download as PDF beside Print (owner, 2026-12-02): the opener makes the file from the same data.
+    (w as any).__downloadPdf = () => { void savePdf(d, tr, layout); };
+    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(p(`layouts.${layout}`))}</b><span>${esc(isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><button onclick="window.__downloadPdf()">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
     page(`${p(d.documentKind === "reservation" ? "reservationTitle" : "title")} ${d.invoiceNumber}`, `${bar}<main>${isNarrow ? narrow(d) : a4(d)}</main>`, isNarrow ? "80mm auto" : "A5");
   } catch (e: any) {
     // A refusal of the backend (not found, not paid) is the answer, said in its own words.
@@ -202,10 +210,29 @@ export async function openPrint(id: string, layout: string, pageTr: Tr, choices:
   }
 }
 
-/** The print of one invoice as HTML (styles included), for tests: the same drawing as the print window, without the window. */
-export function renderInvoice(d: any, t: Tr["t"], arabic: boolean): string {
+/** The print of one invoice as HTML (styles included): the same drawing as the print window, without the window. For tests, and for the PDF
+ *  (`origin`: where the print fonts are served, so a hidden frame finds them). */
+export function renderInvoice(d: any, t: Tr["t"], arabic: boolean, origin = ""): string {
   p = (k, v) => t("gold-sales", `prints.${k}`, v);
   inArabic = arabic;
   const isNarrow = d.layout === "thermal" || d.layout === "receipt";
-  return `<!doctype html><html lang="${arabic ? "ar" : "en"}" dir="${arabic ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${fontCss("")}${CSS}@page{size:${isNarrow ? "80mm auto" : "A5"};margin:${isNarrow ? "0" : A5_MARGIN}}</style></head><body><main>${isNarrow ? narrow(d) : a4(d)}</main></body></html>`;
+  return `<!doctype html><html lang="${arabic ? "ar" : "en"}" dir="${arabic ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${fontCss(origin)}${CSS}@page{size:${isNarrow ? "80mm auto" : "A5"};margin:${isNarrow ? "0" : A5_MARGIN}}</style></head><body><main>${isNarrow ? narrow(d) : a4(d)}</main></body></html>`;
+}
+
+// Download as PDF (owner, 2026-12-02), in Arabic as the print is: the same data and drawing as the print window, made into a file in the
+// browser. A5 for the a4 / gift / star layouts, an 80 mm roll for thermal and receipt. A reservation invoice when `source` is "reservation".
+async function savePdf(d: any, tr: Tr, layout: string): Promise<void> {
+  const isNarrow = layout === "thermal" || layout === "receipt";
+  const html = renderInvoice(d, tr.t, tr.isAr, window.location.origin);
+  await downloadPdf(html, pdfFileName(`${d.documentKind === "reservation" ? "reservation" : "invoice"}-${d.invoiceNumber}`), isNarrow ? PDF_ROLL_80 : PDF_A5);
+}
+
+export async function downloadInvoicePdf(id: string, layout: string, pageTr: Tr, source: "invoice" | "reservation" = "invoice"): Promise<void> {
+  const tr = arabicTr(pageTr);
+  try {
+    const d = source === "reservation" ? await api(`/reservations/${id}/print`) : await api(`/sales-invoices/${id}/print`, { query: { layout } });
+    await savePdf(d, tr, layout);
+  } catch (e: any) {
+    toast(e instanceof ApiFailure ? tr.errorText(e.error) : tr.L("مقدرناش نعمل ملف PDF. حاول تاني.", "Could not make the PDF. Try again."), { error: true });
+  }
 }

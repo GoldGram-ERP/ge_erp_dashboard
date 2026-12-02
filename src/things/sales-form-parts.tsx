@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { api } from "@/lib/api";
 import type { FieldConfig, Row } from "@/lib/engine-types";
 import { latinNumber, piastresText } from "@/lib/format";
-import { isNationalId, isPhone, NATIONAL_ID_LENGTH, PHONE_LENGTH } from "@/lib/phone";
+import { isNationalId, isPassport, isPhone, NATIONAL_ID_LENGTH, PASSPORT_MAX_LENGTH, PHONE_LENGTH } from "@/lib/phone";
 import type { Tr } from "@/lib/t";
 import type { Me } from "@/stores/ui";
 import { Select } from "@/components/fields/Select";
@@ -55,17 +55,24 @@ export function Choice({ id, options, value, onChange, tr, placeholder, searchab
 export const customerFields = (tr: Tr, disabled?: boolean): FieldConfig[] => [
   { name: "customerPhone", label: `${sg(tr, "customerPhone")} *`, type: "text", maxLength: PHONE_LENGTH, disabled, help: sg(tr, "phoneHint") },
   { name: "customerName", label: `${sg(tr, "customerName")} *`, type: "text", maxLength: 100, disabled },
-  { name: "nationalId", label: `${sg(tr, "nationalId")} *`, type: "text", maxLength: NATIONAL_ID_LENGTH, disabled, help: sg(tr, "nationalIdHint") },
+  // A National ID or a passport / residence number, at least one (owner, 2026-12-02): neither carries the star, the hint says it.
+  { name: "nationalId", label: sg(tr, "nationalId"), type: "text", maxLength: NATIONAL_ID_LENGTH, disabled, help: `${sg(tr, "nationalIdHint")} ${tr.L("لازم الرقم القومي أو الجواز/الإقامة.", "A National ID or a passport/residence number is required.")}` },
+  { name: "passportNumber", label: tr.L("جواز السفر أو الإقامة", "Passport or residence no."), type: "text", maxLength: PASSPORT_MAX_LENGTH + 4, disabled, help: tr.L("للعميل اللي مالوش رقم قومي: حروف إنجليزي وأرقام.", "For a customer without a National ID: Latin letters and digits.") },
 ];
-export const customerRules = (tr: Tr): Record<string, (v: string) => string | null> => ({
-  customerPhone: (v) => (v === "" ? fe(tr, "required") : isPhone(v) ? null : fe(tr, "phone")),
-  customerName: (v) => (v === "" ? fe(tr, "required") : v.length > 100 ? fe(tr, "tooLong") : null),
-  nationalId: (v) => (v === "" ? fe(tr, "required") : isNationalId(v) ? null : fe(tr, "nationalId")),
-});
+/** The rules of the customer fields. `all` is the other values: an empty National ID is fine when a passport is typed, and the other way round. */
+export const customerRules = (tr: Tr): Record<string, (v: string, all?: Record<string, unknown>) => string | null> => {
+  const other = (all: Record<string, unknown> | undefined, k: string) => String(all?.[k] ?? "").trim() !== "";
+  return {
+    customerPhone: (v) => (v === "" ? fe(tr, "required") : isPhone(v) ? null : fe(tr, "phone")),
+    customerName: (v) => (v === "" ? fe(tr, "required") : v.length > 100 ? fe(tr, "tooLong") : null),
+    nationalId: (v, all) => (v === "" ? (other(all, "passportNumber") ? null : fe(tr, "required")) : isNationalId(v) ? null : fe(tr, "nationalId")),
+    passportNumber: (v, all) => (v === "" ? (other(all, "nationalId") ? null : fe(tr, "required")) : isPassport(v) ? null : fe(tr, "passport")),
+  };
+};
 /** The customer fields with their rules attached (for the engine's field machinery). */
 export const checkedCustomer = (tr: Tr, fields: FieldConfig[] = customerFields(tr)): FieldConfig[] => {
   const rules = customerRules(tr);
-  return fields.map((f) => ({ ...f, validate: (v: any) => rules[f.name]?.(String(v ?? "").trim()) ?? null }));
+  return fields.map((f) => ({ ...f, validate: (v: any, all: Record<string, any>) => rules[f.name]?.(String(v ?? "").trim(), all) ?? null }));
 };
 /** The name last used with a phone (GET /sales-invoices/customer-name); null when none or not a phone. */
 export async function customerNameOf(phone: string): Promise<string | null> {

@@ -18,3 +18,10 @@ export const phoneDigits = (typed: unknown): string => latinNumber(typed);
 export const isPhone = (typed: unknown): boolean => PHONE_PATTERN.test(phoneDigits(typed));
 /** Whether a typed National ID keeps the rule. An empty box is not one either: the caller lets it through, as it is optional. */
 export const isNationalId = (typed: unknown): boolean => NATIONAL_ID_PATTERN.test(phoneDigits(typed));
+
+/** The passport or residence number (owner, 2026-12-02), as the API's PASSPORT_PATTERN: a customer gives it or the National ID, at least one.
+ *  5 to 20 Latin letters and digits; spaces and dashes are dropped and letters upper-cased before the check and the send. */
+export const PASSPORT_MAX_LENGTH = 20;
+export const PASSPORT_PATTERN = /^[A-Z0-9]{5,20}$/;
+export const passportText = (typed: unknown): string => phoneDigits(typed).replace(/[\s-]/g, "").toUpperCase();
+export const isPassport = (typed: unknown): boolean => PASSPORT_PATTERN.test(passportText(typed));
