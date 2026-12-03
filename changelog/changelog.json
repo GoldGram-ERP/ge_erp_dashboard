@@ -202,6 +202,12 @@
     "en": "The accountant can edit and complete a draft after midnight, and a draft with the accountant or paid by bank transfer keeps its price timer running until it is completed.",
     "ar": "المحاسب يقدر يعدّل ويكمّل المسودة بعد نص الليل، والمسودة اللي عند المحاسب أو فيها تحويل بنكي العداد بتاعها يفضل شغال لحد ما تكمل.",
     "route": "/sales/desk"
+   },
+   {
+    "kind": "fixed",
+    "en": "A price-protected draft accepts a payment a little above the total, up to the \"customer paid more\" allowance; the Price protection settings now read \"Allowed if the customer paid less\" and \"Allowed if the customer paid more\".",
+    "ar": "المسودة اللي عليها حماية سعر بقت تقبل مدفوع أكتر من الإجمالي شوية، لحد «المسموح لو العميل دفع أكتر». وإعدادات حماية السعر بقت مكتوبة «المسموح لو العميل دفع أقل» و«المسموح لو العميل دفع أكتر».",
+    "route": "/sales/desk"
    }
   ]
  },
