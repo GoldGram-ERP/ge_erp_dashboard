@@ -228,7 +228,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
         { id: "branch", label: L("تغيير الفرع", "Change branch"), icon: "refresh", when: (r: Row) => !!r.branchMovable && hasAction(useSession.getState().me, "change-invoice-branch"), run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("changeBranch", r); } },
         ...LAYOUTS.filter((layout) => layout !== "gift").map((layout) => ({ id: `print-${layout}`, label: t("gold-sales", `prints.layouts.${layout}`), icon: "print", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => { openPrint(r.id, layout, tr); } })),
         // Download as PDF (owner, 2026-12-02): the A5 invoice as a file.
-        { id: "pdf", label: L("تحميل PDF", "Download PDF"), icon: "download", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => { void downloadInvoicePdf(r.id, "a4", tr); } }],
+        { id: "pdf", label: L("تحميل PDF", "Download PDF"), icon: "download", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => downloadInvoicePdf(r.id, "a4", tr) }],   // awaited: the button waits while the file is made
       // Edit (issue #175) is the first action, shown when the server says this user may edit it now. Delete marks it, puts its pieces back for sale and gives back cash and bank.
       remove: { when: (r) => !r.deletedAt, path: (r) => `/sales-invoices/${r.id}`, confirm: (r) => ({ title: m("deleteTitle", { code: code6(r.invoiceNumber) }), text: m("deleteBody") }) },
     },

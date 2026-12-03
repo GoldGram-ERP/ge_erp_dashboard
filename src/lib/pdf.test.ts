@@ -15,4 +15,9 @@ describe("a PDF file", () => {
     expect(sliceTops(300, 400)).toEqual([0]);
     expect(sliceTops(0, 400)).toEqual([0]);
   });
+  it("drops a sliver of a page left by rounding, never a real last page", () => {
+    expect(sliceTops(1588, 1586)).toEqual([0]);   // an A5 page drawn 2 px over its size: one page, not two
+    expect(sliceTops(1586 + 15, 1586)).toEqual([0]);
+    expect(sliceTops(1586 + 17, 1586)).toEqual([0, 1586]);
+  });
 });

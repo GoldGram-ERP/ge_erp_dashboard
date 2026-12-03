@@ -228,3 +228,20 @@ describe("the reservation invoice", () => {
     expect(renderInvoice(reservation(), tFor("en"), false)).toContain("Reservation invoice");
   });
 });
+
+// The downloaded PDF (owner, 2026-12-03): the page alone on white with the logo in the top band; the print window keeps the empty band for the shop's paper.
+describe("the PDF drawing", () => {
+  it("is the page on white, with no preview frame, and the logo at the top", () => {
+    const pdf = renderInvoice(invoice(), tFor("ar"), true, "https://erp.example", { pdf: true });
+    expect(pdf).toContain("body{background:#fff}main{padding:0;overflow:visible}article{box-shadow:none;margin:0}");
+    expect(pdf).toContain('<div class="top"><img src="https://erp.example/goldgram-logo.png" alt="GoldGram"></div>');
+    expect(pdf).toContain("https://erp.example/fonts/ibm-plex-sans-arabic-arabic-700-normal-v5.3.0.woff2");
+  });
+  it("leaves the print as it was: an empty top band and no PDF styles", () => {
+    renderInvoice(invoice(), tFor("ar"), true, "https://erp.example", { pdf: true });   // a PDF made before must not leak into the next print
+    const print = renderInvoice(invoice(), tFor("ar"), true, "https://erp.example");
+    expect(print).toContain('<div class="top"></div>');
+    expect(print).not.toContain("goldgram-logo.png");
+    expect(print).not.toContain("article{box-shadow:none;margin:0}");
+  });
+});

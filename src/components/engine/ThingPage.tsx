@@ -188,13 +188,16 @@ function Engine({ cfg, access, initial }: { cfg: ThingConfig; access?: Access; i
 
 function Header({ cfg, creates, actions, view, vs, onCreate, reload }: { cfg: ThingConfig; creates: { form: string; label: string }[]; actions: NonNullable<ViewConfig["actions"]>; view: ViewConfig; vs: ViewState; onCreate: (id: string) => void; reload: () => void }) {
   const [confirm, confirmDialog] = useConfirm();
+  // A header action (Excel, Print, PDF) that is working: all of them wait, the clicked one spins (owner, 2026-12-03).
+  const [running, setRunning] = useState<string | null>(null);
   // «title · count» (the view body writes the count into #sub); ONE navy primary: the first create, the rest soft pills
   return (
     <div className="eng-head">
       <h1 className="eng-title">{cfg.title}<span className="eng-sub" id="sub" aria-live="polite">&nbsp;</span></h1>
       <div className="eng-actions">
         {actions.map((a) => (
-          <Button key={a.label} variant="soft" icon={a.icon ? <Icon name={a.icon} size={16} /> : undefined} onClick={() => a.run({ query: buildQuery(view, vs), rows: [], reload, toast, confirm })}>{a.label}</Button>
+          <Button key={a.label} variant="soft" icon={a.icon ? <Icon name={a.icon} size={16} /> : undefined} pending={running === a.label} disabled={running !== null}
+            onClick={async () => { if (running) return; setRunning(a.label); try { await a.run({ query: buildQuery(view, vs), rows: [], reload, toast, confirm }); } finally { setRunning(null); } }}>{a.label}</Button>
         ))}
         {creates.map((c, i) => <Button key={c.form + c.label} variant={i === 0 ? "primary" : "soft"} icon={<Icons.Plus aria-hidden />} onClick={() => onCreate(c.form)}>{c.label}</Button>)}
         {confirmDialog}
