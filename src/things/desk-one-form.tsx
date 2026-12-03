@@ -17,6 +17,7 @@ import { toast, useConfirm } from "@/components/engine";
 import { CopyButton } from "@/components/shell/copy-button";
 import { revealFirstError } from "@/lib/submit-guard";
 import { useRouter } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
 import { bankPaid, cashPaid, paymentErrors, paymentKeyOf, readDiscount, sentBanks } from "./sales-invoices-math";
 import { TextBox, allPages, idClash, latestPrice, nationalIdHelp, passportHelp, mayDiscount, readPieceCode, sg, type DiscountKind } from "./sales-form-parts";
 import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block";
@@ -33,36 +34,25 @@ import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
-import { AccountantSeat, PriceHistory, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
+import { PriceHistory, Settlement, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
-import { hasAction, noCounterSale } from "@/lib/actions";
+import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
-/** The Price board's picked items (?items=id:n,id:n, counts 1..999) and its branch (?branch=) for a new draft. */
-export function readCarried(search = typeof window === "undefined" ? "" : window.location.search): { lines: DeskLine[]; branchId: string } {
+/** The Price board's picked items (?items=id:n,id:n, counts 1..999), its branch (?branch=) and its side (?op=buy|sell, owner 2026-12-03)
+ *  for a new draft. */
+export function readCarried(search = typeof window === "undefined" ? "" : window.location.search): { lines: DeskLine[]; branchId: string; operation: Operation | null } {
   const q = new URLSearchParams(search);
   const lines = (q.get("items") ?? "").split(",").flatMap((part) => {
     const [itemId, n] = part.split(":"), count = Number(n);
     return itemId && Number.isInteger(count) && count >= 1 && count <= 999 ? [{ itemId, count: String(count) }] : [];
   });
-  return { lines, branchId: q.get("branch") ?? "" };
+  const op = q.get("op");
+  return { lines, branchId: q.get("branch") ?? "", operation: op === "buy" || op === "sell" ? op : null };
 }
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
 type Scanned = { code: string; itemName: string; karat: string };
-/** Price protection: the payment is the money the accountant recorded, per method (cash as recorded, each bank method's amount to the
- *  account on that method's row). `missing`: recorded methods with no row holding an account. Used by Confirm and Complete Buy. */
-export function recordedPay(rec: { method: string; amountPiastres: string | number }[], money: { method?: string; bankAccountId?: string | null }[]) {
-  const byMethod = new Map<string, number>();
-  for (const r of rec) byMethod.set(r.method, (byMethod.get(r.method) ?? 0) + Number(r.amountPiastres));
-  const cash = byMethod.get("cash") ?? 0, bankPayments: { bankAccountId: string; amount: number }[] = [], missing: string[] = [];
-  for (const [method, amount] of byMethod) {
-    if (method === "cash" || amount <= 0) continue;
-    const row = money.find((b) => b.method === method && b.bankAccountId);
-    if (row?.bankAccountId) bankPayments.push({ bankAccountId: row.bankAccountId, amount }); else missing.push(method);
-  }
-  return { pay: { ...(cash > 0 ? { cash } : {}), bankPayments }, missing };
-}
 
 export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps) {
   const { t, L } = tr;
@@ -76,9 +66,12 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // A new draft holds a price from the second it opens (owner, 2026-11-26): the Price board's snapshot (?held=), else the live price read at
   // the open. Its sales window runs here until the first save; when it ends unsaved, the next snapshot starts the next window. The first save
   // sends the current snapshot (heldFromBoard) so the server's window goes on exactly; after the save the server's windows drive it.
-  const [local, setLocal] = useState<{ held: HeldFromBoard; n: number } | null>(() => { const h = readHeld(); return h ? { held: h, n: 1 } : null; });
-  // The Price board's picked items and counts (?items=id:n,id:n) and its branch (?branch=), carried into the new draft.
-  const [carried] = useState(readCarried);
+  // Read from the router's query, not window.location (owner, 2026-12-03 bug): opened from the Price board, the address bar still shows the
+  // board while the desk first draws, so the picked items came only after a refresh.
+  const search = useSearchParams().toString();
+  const [local, setLocal] = useState<{ held: HeldFromBoard; n: number } | null>(() => { const h = readHeld(search); return h ? { held: h, n: 1 } : null; });
+  // The Price board's picked items and counts (?items=id:n,id:n), its branch (?branch=) and its sell or buy (?op=), carried into the new draft.
+  const [carried] = useState(() => readCarried(search));
 
   const [draft, setDraft] = useState<Row | null>(null);
   const [loaded, setLoaded] = useState(!row?.id);
@@ -89,7 +82,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [price, setPrice] = useState<Row | null | undefined>(undefined);
   const [type, setType] = useState("sale");
   const [governorate, setGovernorate] = useState("");
-  const [operation, setOperation] = useState<Operation>("sell");
+  // A new draft from the Price board opens on the board's side (owner, 2026-12-03); a new Buy starts as a plain sale type, no discount, no rows.
+  const [operation, setOperation] = useState<Operation>(() => (!row?.id && carried.operation === "buy" ? "buy" : "sell"));
   const [metal, setMetal] = useState<Metal>("gold");
   const [wrapping, setWrapping] = useState<Wrapping>("wrapped");
   const [manual, setManual] = useState({ sell: "", buy: "" });
@@ -371,9 +365,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       if (draft && ["draftLocked", "draftReserved"].includes(code ?? "")) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(text)).catch(() => {});
     },
   });
-  // a protected Buy pays out what the accountant recorded as paid (null: nothing recorded yet, the backend says so); an older one its total
-  const buyRec = pp.data?.settlement && pp.data.received?.length ? recordedPay(pp.data.received, paidInto()) : null;
-  const buyDone = useCompleteBuy(tr, { draft, cash, banks, dirty, recorded: buyRec && !buyRec.missing.length ? buyRec.pay : undefined, due: pp.data?.stage ? (pp.data.settlement?.receivedPiastres ?? null) : undefined, onPayErrors: (p) => setErrs(payErrorTexts(tr, p)),
+  // A protected Buy pays out the payment on the draft (owner, 2026-12-03: the accountant corrects it to what was paid; no separate list).
+  const buyDone = useCompleteBuy(tr, { draft, cash, banks, dirty, due: pp.data?.stage ? (pp.data.settlement?.receivedPiastres ?? null) : undefined, onPayErrors: (p) => setErrs(payErrorTexts(tr, p)),
     done: (saved) => { fill(saved); reload(); }, stale: () => { if (draft) api(`/sales-drafts/${draft.id}`).then(fill).catch(() => {}); } });
 
   async function remove() {
@@ -386,7 +379,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const gate = pp.data?.stage === "sales" ? pp.data.sentGate : null;
   const sentWhy = !gate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
 
-  // «العميل بعت الفلوس»: 5 s to undo (the pill turns into «تراجع»), then the sales loop stops on the server.
+  // «تأكيد الدفع» (was «العميل بعت الفلوس», owner 2026-12-03): 5 s to undo (the pill turns into «تراجع»), then the sales loop stops on the server.
   function customerSent() {
     if (!draft || sending !== null || sendBusy) return;
     const id = window.setTimeout(async () => {
@@ -454,29 +447,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     const money = paidInto();
     const p = paymentErrors(cash, money);
     if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
-    // Price protection: once the accountant recorded what actually arrived in cash, the invoice is paid with exactly that (the backend
-    // settles against it: inside the tolerance the shop absorbs the difference); the planned cash was only the plan.
-    // Every method (owner flow check 2026-11-29): cash as recorded; each bank method's recorded amount goes to the account on that
-    // method's row (the planned amount was only the plan). A recorded method with no row holding an account cannot be paid: say so.
-    const rec = pp.data?.settlement ? pp.data.received ?? [] : [];
-    let pay: { cash?: number; bankPayments: { bankAccountId: string; amount: number | null | undefined }[] };
-    if (rec.length > 0) {
-      const byMethod = new Map<string, number>();
-      for (const r of rec) byMethod.set(r.method, (byMethod.get(r.method) ?? 0) + Number(r.amountPiastres));
-      const recCash = byMethod.get("cash") ?? 0;
-      const bankPayments: { bankAccountId: string; amount: number }[] = [];
-      const missing: string[] = [];
-      for (const [method, amount] of byMethod) {
-        if (method === "cash" || amount <= 0) continue;
-        const row = money.find((b) => b.method === method && b.bankAccountId);
-        if (row?.bankAccountId) bankPayments.push({ bankAccountId: row.bankAccountId, amount }); else missing.push(method);
-      }
-      if (missing.length) {
-        setCompleteMsg(L(`اختار الحساب اللي استلم ${missing.map((m) => d(`desk.pay.${m}`)).join(" و ")}`, `Choose the account that received ${missing.map((m) => d(`desk.pay.${m}`)).join(" and ")}`));
-        return;
-      }
-      pay = { ...(recCash > 0 ? { cash: recCash } : {}), bankPayments };
-    } else pay = { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
+    // The invoice is paid with the payment on the draft (owner, 2026-12-03): on a protected draft the accountant corrects it to what
+    // actually arrived and saves; the backend settles against the same money (inside the tolerance the shop absorbs the difference).
+    const pay = { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
     setCompleting(true); setCompleteMsg(""); setMismatch([]); setCodeErr({}); setPayRefusal(null);
     try {
       const done = await api(`/sales-drafts/${draft.id}/complete`, { method: "POST", saveKey: completeKey.current,
@@ -525,11 +498,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
   // The account that received each Instapay or Visa line: asked where the money is really taken (Complete, and a reservation).
-  // Once the accountant recorded what arrived, the account picker names that amount, not the planned one (the invoice pays the recorded one).
-  const shownAmount = (b: { method: string; amount?: unknown }) => {
-    const rec = pp.data?.settlement ? (pp.data.received ?? []).filter((r) => r.method === b.method) : [];
-    return rec.length ? rec.reduce((sum, r) => sum + Number(r.amountPiastres), 0) : (typedPiastres(String(b.amount).trim()) ?? 0);
-  };
+  const shownAmount = (b: { method: string; amount?: unknown }) => typedPiastres(String(b.amount).trim()) ?? 0;
   const receivedInto = banks.map((b, i) => (!lineTakesAccount(b.method) && !b.bankAccountId && String(b.amount ?? "").trim() !== "")
     ? <div className="w-64 max-w-full" key={`pt${i}`} data-k={`bank${i}Account`} data-err={errs[`bank${i}Account`] ? "" : undefined}>
         <Field htmlFor={`pt${i}-btn`} error={errs[`bank${i}Account`]} label={L(`الحساب اللي استلم ${d(`desk.pay.${b.method}`)} (${piastresText(shownAmount(b))})`, `Account that received ${d(`desk.pay.${b.method}`)} (${piastresText(shownAmount(b))})`)}>
@@ -814,7 +783,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 <div className="grid gap-3 p-3">
                   <HmPayRows tr={tr} cash={cash} onCash={(v) => { if (takesPayment) setGeneral(""); else touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(r) => { if (takesPayment) setGeneral(""); else touch(); setBanks(r as DeskBank[]); setErrs(withoutPayErrors); }}
                     accounts={accountOptions(accounts)} methods={bankMethodChoices(operation)} methodLabel={(m) => d(`desk.pay.${m}`)} blank={() => blankDeskBank(operation)}
-                    total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked} />
+                    total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked}
+                    noCash={noCashPay(me) && cash.trim() === ""} />{/* the call center takes no cash (owner, 2026-12-03); a cash amount already saved stays shown, to be cleared */}
                   {rsv && receivedInto}
                   {rsv && errLine(completeMsg)}
                   {against.over && errLine(d("plannedOver"))}
@@ -843,7 +813,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
               </Group>
 
               {bar && <HmTotals tr={tr} bar={bar} />}
-              {draft && ppOn && pp.data?.stage === "accountant" && <AccountantSeat key={pp.data.customerSentAt ?? ""} draftId={draft.id} pp={pp.data} L={L} methodLabel={(m) => m === "cash" ? L("كاش", "Cash") : d(`desk.pay.${m}`)} mayRecord={Boolean((canComplete || canConfirm || canCompleteBuy) && !locked)} buy={buy} />}
+              {draft && ppOn && pp.data?.stage === "accountant" && <Settlement pp={pp.data} L={L} buy={buy} />}
 
               {canComplete && draft && (
                 <Group title={<span id="one-done-h">{L("كمّل الفاتورة", "Complete the invoice")}</span>}>
@@ -975,19 +945,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         {draft && note?.state === "editable" && mayDeleteDraft(me, draft) && <Button variant="danger" icon={<Icons.Trash2 aria-hidden />} onClick={() => void remove()}>{L("امسح المسودة", "Delete")}</Button>}
         {draft && !locked && ppOn && pp.data?.stage === "sales" && (sending !== null
           ? <Button variant="soft" id="pp-undo" icon={<Icons.Undo2 aria-hidden />} onClick={undoSent}>{L("تراجع", "Undo")}</Button>
-          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("العميل بعت الفلوس", "Customer sent the money")}</Button>)}
+          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("تأكيد الدفع", "Payment confirmation")}</Button>)}
         {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void complete()}>
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
         {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
           setCompleteMsg("");
           if (!ppOn) { void confirmation.run(draft!); return; }
-          // a protected reservation is confirmed with the money the accountant recorded (the planned rows were only the plan)
-          const money = paidInto(), rec = pp.data?.settlement ? pp.data.received ?? [] : [];
-          if (rec.length) {
-            const { pay, missing } = recordedPay(rec, money);
-            if (missing.length) { setCompleteMsg(L(`اختار الحساب اللي استلم ${missing.map((m) => d(`desk.pay.${m}`)).join(" و ")}`, `Choose the account that received ${missing.map((m) => d(`desk.pay.${m}`)).join(" and ")}`)); return; }
-            void confirmation.run(draft!, pay); return;
-          }
+          // a protected reservation is confirmed with the payment on the draft, as the accountant corrected it (owner, 2026-12-03)
+          const money = paidInto();
           const p = paymentErrors(cash, money);
           if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
           void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) });

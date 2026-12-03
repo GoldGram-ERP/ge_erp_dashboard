@@ -24,7 +24,7 @@ import { BoardRequests, BoardSend } from "./board-requests";
 import { dateText, timeText } from "@/lib/format";
 import type { BoardPrice } from "./price-board-rules";
 import { brandsOf } from "@/lib/items";
-import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
+import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
 import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td, Tr } from "@/components/hallmark";
 
 const money = (p: number | null | undefined) => (p === null || p === undefined ? "—" : piastresText(p));
@@ -107,8 +107,11 @@ export default function Page() {
     const held = { takenAt: new Date(board.dataUpdatedAt || Date.now()).toISOString(), sell21: price.sell21, buy21: price.buy21, silverSell: price.silverSell, silverBuy: price.silverBuy };
     // the picked items and their counts, and the board's branch, go with it (desk-one-form readCarried); the desk lands on the first missing field
     const items = chosen.map((e) => `${e.id}:${pickOf(e.id)}`).join(",");
-    router.push(`/sales/desk?new=draft&held=${encodeURIComponent(JSON.stringify(held))}${items ? `&items=${encodeURIComponent(items)}` : ""}${!isUser && branchId ? `&branch=${encodeURIComponent(branchId)}` : ""}`);
+    // and the side, so the draft opens as a sale or a buy as picked here (owner, 2026-12-03)
+    router.push(`/sales/desk?new=draft&op=${side}&held=${encodeURIComponent(JSON.stringify(held))}${items ? `&items=${encodeURIComponent(items)}` : ""}${!isUser && branchId ? `&branch=${encodeURIComponent(branchId)}` : ""}`);
   };
+  // Selling needs stock for every picked item; buying needs none (owner, 2026-12-03).
+  const draftable = canDraft(side, chosen.map((e) => ({ item: e, count: pickOf(e.id) })));
   const shared = filters.all ?? noFilter;   // one filter bar narrows every brand (the copied per-brand state, under one key)
   // Stock does not matter when buying (owner, 2026-12-01): its filter is hidden and ignored; the choice comes back on a sale.
   const applied: BrandFilter = buying ? { ...shared, stock: "all" } : shared;
@@ -339,7 +342,8 @@ export default function Page() {
         ? <span className="flex flex-col"><span className="meta">{L("الإجمالي", "Total")}</span><b className="text-title font-bold" dir="ltr">{totals.incomplete ? "—" : money(totals.total)}</b></span>
         : <span className="flex flex-col"><span className="meta">{buying ? L("دهب ٢١ · شراء", "Gold 21 · buy") : L("دهب ٢١ · بيع", "Gold 21 · sell")}</span><b className="text-title font-bold" dir="ltr">{money(buying ? price?.buy21 : price?.sell21)}</b></span>}>
         {chosen.length > 0 && pageTabs.includes("send") && <Button variant="soft" id="ask-approval" onClick={() => setTab("send")}>{L("اطلب موافقة", "Ask for approval")}</Button>}
-        <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
+        {draftable ? <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
+          : <span className="meta max-w-56" role="status" id="draft-why">{L("فيه صنف مش متاح بالعدد ده: شيله أو قلّل العدد عشان تعمل مسودة.", "A picked item is out of stock for that count: remove it or lower the count to make a draft.")}</span>}
       </ActionBar>
       </>}
       <ToastHost />{/* the saved messages of the request tabs and a new notification's «Open» */}

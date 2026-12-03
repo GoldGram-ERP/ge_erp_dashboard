@@ -1,7 +1,8 @@
 "use client";
 import { businessRoleOf } from "@/lib/actions";
 import { THING_HOME } from "@/components/engine/thing-home";
-import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { playChime } from "@/lib/notify-sound";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { api, SESSION_ENDED } from "@/lib/api";
@@ -44,7 +45,12 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
   // Notifications (owner, 2026-11-25, backend #227): the live stream while signed in, and the unread count on the bell. A new one also shows a short toast with Open.
   const live = me.mustChangePassword ? undefined : me.id;
   const unread = useUnreadNotifications(Boolean(live));
-  useNotificationStream(live, (n) => toast(notificationText(L, n), n.link ? { action: L("فتح", "Open"), run: () => router.push(n.link as string) } : {}));
+  // A new notification also plays a sound unless muted (owner, 2026-12-03): from the live stream, and, where the stream is cut by a proxy,
+  // when the unread count goes up. One chime per 5 s, so the stream and the count it refreshes never sound twice.
+  const lastChime = useRef(0), seenUnread = useRef<number | null>(null);
+  const chime = () => { if (!useUi.getState().notifSound || Date.now() - lastChime.current < 5000) return; lastChime.current = Date.now(); playChime(); };
+  useNotificationStream(live, (n) => { chime(); toast(notificationText(L, n), n.link ? { action: L("فتح", "Open"), run: () => router.push(n.link as string) } : {}); });
+  useEffect(() => { if (seenUnread.current !== null && unread > seenUnread.current) chime(); seenUnread.current = unread; }, [unread]); // eslint-disable-line react-hooks/exhaustive-deps
   // Real user monitoring: id, login username, user code and role; never the full name, email or phone (src/lib/rum.ts).
   useEffect(() => identifyForRum(me), [me.id, me.username, me.userCode, me.userType]); // eslint-disable-line react-hooks/exhaustive-deps
   // WCAG 2.4.2: each route gets a title from its page heading ("Users - GoldGram"). Kept in sync whenever the heading or the
@@ -173,7 +179,13 @@ export function Shell({ initialMe, children }: { initialMe: Me; children: ReactN
         <>
           <div className="notif-scrim" onClick={() => setNotif(false)} />
           <section id="notif" className="notif" role="dialog" aria-modal="false" aria-labelledby="notif-title">
-            <header><h2 id="notif-title">{t("app.notifications.title")}</h2><ChromeButton aria-label={t("app.notifications.close")} title={t("app.notifications.close")} onClick={() => setNotif(false)}><Icon name="x" size={16} /></ChromeButton></header>
+            <header><h2 id="notif-title">{t("app.notifications.title")}</h2>
+              <span className="notif-tools">
+                <ChromeButton id="notif-sound" aria-pressed={!ui.notifSound} aria-label={ui.notifSound ? t("app.notifications.mute") : t("app.notifications.unmute")} title={ui.notifSound ? t("app.notifications.mute") : t("app.notifications.unmute")}
+                  onClick={() => ui.setNotifSound(!ui.notifSound)}><Icon name={ui.notifSound ? "volume" : "volume-x"} size={16} /></ChromeButton>
+                <ChromeButton aria-label={t("app.notifications.close")} title={t("app.notifications.close")} onClick={() => setNotif(false)}><Icon name="x" size={16} /></ChromeButton>
+              </span>
+            </header>
             <NotificationsPanel onClose={() => setNotif(false)} />
           </section>
         </>

@@ -38,7 +38,8 @@ const R = 5, C = 2 * Math.PI * R;
 const windowEnd = (endsAt: number, lengthMs: number, now: number) => (endsAt > now ? endsAt : endsAt + (Math.floor((now - endsAt) / lengthMs) + 1) * lengthMs);
 function HoldChip({ row, now, lengths, L }: { row: Row; now: number; lengths: PpLengths | undefined; L: Tr["L"] }) {
   const accountant = row.priceStage === "accountant";
-  // Both loops roll to the next window; each stops at midnight when nobody touched the draft (owner, 2026-12-01 for the accountant).
+  // Both loops roll to the next window. A cash draft with sales stops at midnight when nobody touched it; one with the accountant, or paid by
+  // bank transfer, runs on until it is completed (owner, 2026-12-03). The server decides; this only shows its state.
   // "ended" is what a backend from before that sends for the accountant's single window.
   const stopped = row.priceState === "expired" || row.priceState === "ended" || !row.priceWindowEndsAt;
   if (stopped) return row.priceState === "ended"

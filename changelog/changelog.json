@@ -155,6 +155,53 @@
     "en": "The invoice and reservation PDF now looks like the print: Arabic words keep their spaces, the GoldGram logo is at the top, a short invoice is one page with no beige strip, and no row or total is cut between pages. While the file is being made, the Download PDF button shows it is working and cannot be clicked again.",
     "ar": "ملف الـPDF بتاع الفاتورة والحجز بقى زي المطبوع بالظبط: الكلام العربي مسافاته مظبوطة، واللوجو فوق، والفاتورة القصيرة صفحة واحدة من غير الشريط البيج، ومفيش صف أو إجمالي بيتقطع بين صفحتين. وزرار تحميل PDF بيبان إنه شغال ومبيتداسش تاني لحد ما الملف يخلص.",
     "route": "/sales/invoices"
+   },
+   {
+    "kind": "better",
+    "en": "A Sales desk draft paid by bank transfer stays open after midnight: it can still be edited and completed the next day.",
+    "ar": "مسودة مكتب البيع اللي فيها تحويل بنكي مابتتقفلش بعد نص الليل: تقدر تعدّلها وتكمّلها تاني يوم.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "The \"Money received\" section is gone: the accountant corrects \"Planned payment\" to what actually arrived and saves, and the draft is checked against it.",
+    "ar": "قسم «الفلوس اللي وصلت» اتشال: المحاسب يصحّح «الدفع المتوقع» باللي وصل فعلًا ويحفظ، والمسودة بتتراجع عليه.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "The call center no longer takes cash: the cash box is hidden on its drafts.",
+    "ar": "الكول سنتر مابقاش ياخد كاش: خانة النقدي مش بتظهر في مسوداته.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "\"Customer sent the money\" is now \"Payment confirmation\".",
+    "ar": "زرار «العميل بعت الفلوس» بقى اسمه «تأكيد الدفع».",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "fixed",
+    "en": "Create draft at this price opens the draft with the picked items and the sell or buy side at once, no refresh needed. When selling, it shows only if every picked item is in stock.",
+    "ar": "«اعمل مسودة بالسعر ده» بتفتح المسودة بالأصناف اللي اخترتها وبالبيع أو الشراء على طول من غير ريفرش. وفي البيع بيظهر بس لو كل الأصناف متاحة.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price protection has two allowed differences: one when the price is above the money paid, one when it is below.",
+    "ar": "حماية السعر بقى فيها فرقين مسموحين: واحد لما السعر يبقى أعلى من المدفوع، وواحد لما يبقى أقل.",
+    "route": "/setup/price-protection"
+   },
+   {
+    "kind": "new",
+    "en": "New notifications play a short sound. Mute or unmute it from the notifications panel.",
+    "ar": "الإشعارات الجديدة بقى ليها صوت. تقدر تكتمه أو تشغّله من لوحة الإشعارات."
+   },
+   {
+    "kind": "better",
+    "en": "The accountant can edit and complete a draft after midnight, and a draft with the accountant or paid by bank transfer keeps its price timer running until it is completed.",
+    "ar": "المحاسب يقدر يعدّل ويكمّل المسودة بعد نص الليل، والمسودة اللي عند المحاسب أو فيها تحويل بنكي العداد بتاعها يفضل شغال لحد ما تكمل.",
+    "route": "/sales/desk"
    }
   ]
  },

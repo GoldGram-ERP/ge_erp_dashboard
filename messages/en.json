@@ -3282,7 +3282,9 @@
    "title": "Notifications",
    "progress": "Under progress",
    "empty": "Notifications will appear here: what needs your attention, in one place. We are building it now.",
-   "close": "Close"
+   "close": "Close",
+   "mute": "Mute notification sound",
+   "unmute": "Turn notification sound on"
   },
   "copy": {
    "copy": "Copy",

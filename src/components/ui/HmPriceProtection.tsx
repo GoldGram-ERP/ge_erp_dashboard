@@ -3,11 +3,11 @@
 // the money that actually arrived (accountant) and the settlement. Every number comes from the server; this file only shows it.
 // The countdown runs on the server's clock: offset = serverNow − the screen clock at the read, so a skewed screen never shows a wrong time.
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
-import { Banner, Button, Chip, Group, Icons, PillInput, Row, Skeleton, toast } from "@/components/hallmark";
-import { api, ApiFailure, keepsKey, newSaveKey } from "@/lib/api";
-import { piastresText, timeText, typedPiastres } from "@/lib/format";
+import { Banner, Button, Chip, Group, Icons, Row, Skeleton } from "@/components/hallmark";
+import { api } from "@/lib/api";
+import { piastresText, timeText } from "@/lib/format";
 
 export type PpPrice = { sell21: number; buy21: number | null; sell24: number; buy24: number | null; silverSell: number | null; silverBuy: number | null };
 export type PpWindow = { windowNumber: number; role: "sales" | "accountant"; startsAt: string; endsAt: string; price: PpPrice; totalPiastres: number; differencePiastres: number; paidAgainst: boolean };
@@ -16,7 +16,7 @@ export type PpSettlement = { totalPiastres: number; receivedPiastres: number; to
 export type Protection = {
   stage: "sales" | "accountant" | null; state?: "running" | "expired" | "ended" | null; serverNow: string; current: PpWindow | null; history: PpWindow[];
   customerSentAt: string | null; received: { method: string; amountPiastres: number }[] | null; settlement: PpSettlement | null;
-  /** In the sales stage of a sale: what «العميل بعت الفلوس» compares. Missing from an older backend: nothing is blocked. */
+  /** In the sales stage of a sale: what «تأكيد الدفع» compares. Missing from an older backend: nothing is blocked. */
   sentGate?: SentGate | null;
   /** The running loop's protection is off (a 0-minute window, owner 2026-12-02): the draft follows the live price, no countdown. */
   off?: boolean;
@@ -129,73 +129,35 @@ const outcomeChip = (s: PpSettlement, L: L, buy?: boolean) => s.outcome === "abs
   : buy ? <Chip tone="amber">{L(`لسه هندفع للعميل ${piastresText(s.amountDuePiastres)}`, `Still to pay the customer ${piastresText(s.amountDuePiastres)}`)}</Chip>
   : <Chip tone="amber">{L(`نرجّع للعميل ${piastresText(s.amountDuePiastres)}`, `Refund ${piastresText(s.amountDuePiastres)}`)}</Chip>;
 
-/** The accountant's seat: the money that actually arrived per method (on a Buy, what the shop paid out), then the settlement (worked out by the server). */
-export function AccountantSeat({ draftId, pp, L, methodLabel, mayRecord, buy }: { draftId: string; pp: Protection; L: L; methodLabel: (m: string) => string; mayRecord: boolean; buy?: boolean }) {
-  const qc = useQueryClient();
-  const fromServer = () => Object.fromEntries(METHODS.map((m) => { const r = pp.received?.find((x) => x.method === m); return [m, r ? piastresText(r.amountPiastres).replace(/,/g, "") : ""]; }));
-  const [typed, setTyped] = useState<Record<string, string>>(fromServer);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const key = useRef(newSaveKey());
-  const bad = METHODS.filter((m) => typed[m].trim() !== "" && !(typedPiastres(typed[m]) ?? 0));
-  const payments = METHODS.flatMap((m) => { const v = typedPiastres(typed[m]); return v ? [{ method: m, amountPiastres: v }] : []; });
-  async function record() {
-    if (busy || bad.length || !payments.length) return;
-    setBusy(true); setMsg("");
-    try {
-      const out = await api<Protection>(`/sales-drafts/${draftId}/received`, { method: "PUT", body: { payments }, saveKey: key.current });
-      key.current = newSaveKey();
-      qc.setQueryData(["price-protection", draftId], out);
-      toast(buy ? L("اتسجّل اللي اتدفع للعميل", "The money paid to the customer is recorded") : L("اتسجّلت الفلوس اللي وصلت", "The money received is recorded"), { tone: "ok" });
-    } catch (err) {
-      if (!keepsKey(err)) key.current = newSaveKey();
-      setMsg(err instanceof ApiFailure && err.error.message === "notAllowed" ? L("محتاج صلاحية المحاسب عشان تسجّل الفلوس.", "Only the accountant records the money.") : L("ماتسجّلتش. حاول تاني.", "Not recorded. Try again."));
-    } finally { setBusy(false); }
-  }
+/** The settlement of a protected draft with the accountant (worked out by the server against the payment on the draft). The separate
+ *  "money that arrived" list is gone (owner, 2026-12-03): the accountant corrects «الدفع المتوقع» to what actually arrived and saves. */
+export function Settlement({ pp, L, buy }: { pp: Protection; L: L; buy?: boolean }) {
   const s = pp.settlement;
+  if (!s) return null;
   return (
-    <>
-      <Group title={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("الفلوس اللي وصلت", "Money received")}>
-        {mayRecord ? (
-          <div className="grid gap-2 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {METHODS.map((m) => <PillInput key={m} prefix={methodLabel(m)} unit="EGP" width="11rem" inputMode="decimal" dir="ltr" ariaLabel={methodLabel(m)} invalid={bad.includes(m) || undefined}
-                value={typed[m]} onChange={(v) => { setTyped({ ...typed, [m]: v }); setMsg(""); }} />)}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="soft" pending={busy} disabled={!payments.length || bad.length > 0} onClick={() => void record()} id="pp-record">{busy ? L("بنسجّل…", "Recording…") : buy ? L("سجّل اللي اتدفع", "Record what was paid") : L("سجّل اللي وصل", "Record what arrived")}</Button>
-              {!payments.length && <span className="meta">{buy ? L("اكتب المبلغ اللي اتدفع للعميل فعلًا.", "Type the amount actually paid to the customer.") : L("اكتب المبلغ اللي وصل فعلًا.", "Type the amount that actually arrived.")}</span>}
-              {bad.length > 0 && <span className="meta text-danger">{L("المبلغ لازم يبقى رقم أكبر من صفر.", "The amount must be a number above zero.")}</span>}
-            </div>
-            {msg && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => void record()}>{L("حاول تاني", "Try again")}</Button>}>{msg}</Banner>}
-          </div>
-        ) : (pp.received?.length ? pp.received.map((r) => <Row key={r.method} label={methodLabel(r.method)}><span dir="ltr" className="block text-end tabular-nums">{egp(r.amountPiastres)}</span></Row>)
-          : <div className="meta px-3 py-3">{buy ? L("المحاسب لسه ماسجّلش اللي اتدفع للعميل.", "The accountant has not recorded the money paid yet.") : L("المحاسب لسه ماسجّلش الفلوس اللي وصلت.", "The accountant has not recorded the money yet.")}</div>)}
-      </Group>
-      {s && (
-        <Group title={L("التسوية", "Settlement")} action={outcomeChip(s, L, buy)}>
-          <Row label={L("الإجمالي بالسعر المثبّت", "Total at the held price")}><span dir="ltr" className="block text-end font-semibold tabular-nums">{egp(s.totalPiastres)}</span></Row>
-          <Row label={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("اللي وصل", "Received")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
-          <Row label={L("الفرق", "Difference")}><span dir="ltr" className="block text-end tabular-nums">{s.differencePiastres > 0 ? "+" : s.differencePiastres < 0 ? "−" : ""}{egp(Math.abs(s.differencePiastres))}</span></Row>
-          <Row label={L("المسموح", "Tolerance")}><span dir="ltr" className="block text-end text-secondary tabular-nums">{egp(s.tolerancePiastres)}</span></Row>
-        </Group>
-      )}
-    </>
+    <Group title={L("التسوية", "Settlement")} action={outcomeChip(s, L, buy)}>
+      <p className="meta px-3 pt-3" id="pp-settle-note">{buy ? L("لو المدفوع للعميل غير المكتوب، صحّحه في «الدفع المتوقع» واحفظ.", "If the money paid differs, correct it in “Planned payment” and save.")
+        : L("لو الفلوس اللي وصلت غير المكتوب، صحّحها في «الدفع المتوقع» واحفظ.", "If the money that arrived differs, correct it in “Planned payment” and save.")}</p>
+      <Row label={L("الإجمالي بالسعر المثبّت", "Total at the held price")}><span dir="ltr" className="block text-end font-semibold tabular-nums">{egp(s.totalPiastres)}</span></Row>
+      <Row label={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("المدفوع", "Paid")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
+      <Row label={L("الفرق", "Difference")}><span dir="ltr" className="block text-end tabular-nums">{s.differencePiastres > 0 ? "+" : s.differencePiastres < 0 ? "−" : ""}{egp(Math.abs(s.differencePiastres))}</span></Row>
+      <Row label={L("المسموح", "Tolerance")}><span dir="ltr" className="block text-end text-secondary tabular-nums">{egp(s.tolerancePiastres)}</span></Row>
+    </Group>
   );
 }
 
-const priceExpiredText = (L: L) => L("السعر وقف آخر اليوم: سجّل الفلوس تاني عشان يبدأ من جديد.", "The price stopped at day end: record the money again to start it.");
+const priceExpiredText = (L: L) => L("السعر وقف آخر اليوم: احفظ المسودة تاني عشان يبدأ من جديد.", "The price stopped at day end: save the draft again to start it.");
 
-/** How much the typed payments are short of the price beyond the tolerance; 0 when «العميل بعت الفلوس» may be pressed. */
+/** How much the typed payments are short of the price beyond the tolerance; 0 when «تأكيد الدفع» may be pressed. */
 export const sentShort = (gate: SentGate | null | undefined): number => (gate && gate.totalPiastres - gate.paidPiastres > gate.tolerancePiastres ? gate.totalPiastres - gate.paidPiastres : 0);
 export const sentShortText = (short: number, L: L): string => L(`المدفوع أقل من السعر بـ ${piastresText(short)} جنيه: خلّي العميل يدفع الفرق، واكتبه في الدفع واحفظ.`, `The money paid is ${piastresText(short)} below the price: collect the difference, type it in the payment and save.`);
 
 /** Why Complete is refused (409 of the complete call, or the settlement shown now), in masri. */
 export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): string {
   if (!pp || !pp.stage) return "";
-  if (pp.stage === "sales") return L("لسه العميل مابعتش الفلوس: دوس «العميل بعت الفلوس» الأول.", "The customer has not sent the money yet: press “Customer sent the money” first.");
+  if (pp.stage === "sales") return L("لسه الدفع ماتأكدش: دوس «تأكيد الدفع» الأول.", "The payment is not confirmed yet: press “Payment confirmation” first.");
   if (pp.state === "expired") return priceExpiredText(L);
-  if (!pp.settlement) return buy ? L("سجّل اللي اتدفع للعميل الأول.", "Record the money paid to the customer first.") : L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
+  if (!pp.settlement) return L("احفظ الدفع المتوقع الأول.", "Save the planned payment first.");
   if (pp.settlement.outcome === "balance_due") return L(`باقي على العميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه: حصّلهم الأول.`, `The customer still owes ${piastresText(pp.settlement.amountDuePiastres)}: collect it first.`);
   if (pp.settlement.outcome === "refund_due") return buy ? L(`لسه هندفع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه.`, `The shop still pays the customer ${piastresText(pp.settlement.amountDuePiastres)}.`) : L(`لازم نرجّع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه الأول.`, `Refund ${piastresText(pp.settlement.amountDuePiastres)} to the customer first.`);
   return "";
@@ -204,18 +166,19 @@ export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): 
 export function completeRefusal(message: string, values: Record<string, unknown> | undefined, L: L, buy?: boolean): string | null {
   const due = piastresText(Number(values?.amountDue ?? 0));
   if (message === "priceExpired") return priceExpiredText(L);
-  if (message === "customerNotSent") return L("العميل لسه مابعتش الفلوس.", "The customer has not sent the money yet.");
-  if (message === "nothingReceived") return buy ? L("سجّل اللي اتدفع للعميل الأول.", "Record the money paid to the customer first.") : L("سجّل الفلوس اللي وصلت الأول.", "Record the money received first.");
+  if (message === "customerNotSent") return L("لسه الدفع ماتأكدش.", "The payment is not confirmed yet.");
+  if (message === "nothingReceived") return L("احفظ الدفع المتوقع الأول.", "Save the planned payment first.");   // an older server
   if (message === "balanceDue") return L(`باقي على العميل ${due} جنيه.`, `The customer still owes ${due}.`);
   if (message === "refundDue") return buy ? L(`لسه هندفع للعميل ${due} جنيه.`, `The shop still pays the customer ${due}.`) : L(`نرجّع للعميل ${due} جنيه.`, `Refund ${due} to the customer first.`);
   return null;
 }
 
-/** The Price board's snapshot carried in the address (?held=), for a new draft's first save. */
-export function readHeld(): HeldFromBoard | null {
-  if (typeof window === "undefined") return null;
+/** The Price board's snapshot carried in the address (?held=), for a new draft's first save. `search`: the page's query as the router
+ *  has it (useSearchParams), which is the new page's at once; window.location still shows the board's while the desk first draws. */
+export function readHeld(search?: string): HeldFromBoard | null {
+  if (search === undefined && typeof window === "undefined") return null;
   try {
-    const h = JSON.parse(new URLSearchParams(window.location.search).get("held") ?? "null");
+    const h = JSON.parse(new URLSearchParams(search ?? window.location.search).get("held") ?? "null");
     return h && typeof h.takenAt === "string" && Number.isFinite(h.sell21) ? h : null;
   } catch { return null; }
 }
