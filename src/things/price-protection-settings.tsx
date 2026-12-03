@@ -78,17 +78,17 @@ export default function Page() {
             <>
               {field("sales", L("دقيقة", "min"), L("مدة المبيعات", "Sales window"), s === null)}
               {field("accountant", L("دقيقة", "min"), L("مدة المحاسب", "Accountant window"), a === null)}
-              {field("more", "EGP", L("الفرق المسموح بالزيادة", "Allowed difference: more"), !tolOk(more))}
-              {field("less", "EGP", L("الفرق المسموح بالنقص", "Allowed difference: less"), !tolOk(less))}
-              <p className="meta px-3 pb-3">{L("الزيادة: السعر أعلى من المدفوع (السعر زاد أو العميل دفع أقل). النقص: السعر أقل من المدفوع (السعر نزل أو العميل دفع أكتر). جوه الفرق المحل بيشيله، وبره الفرق كله مطلوب.",
-                "More: the price is above the money (it went up, or the customer paid less). Less: below it (it went down, or the customer paid more). Within it the shop absorbs the difference; beyond it the whole difference is due.")}</p>
+              {field("more", "EGP", L("المسموح لو العميل دفع أقل", "Allowed if the customer paid less"), !tolOk(more))}
+              {field("less", "EGP", L("المسموح لو العميل دفع أكتر", "Allowed if the customer paid more"), !tolOk(less))}
+              <p className="meta px-3 pb-3">{L("لو العميل دفع أقل من المطلوب (أو السعر زاد) بفرق جوه المسموح، المحل بيشيل الفرق؛ لو أكتر، العميل يدفع الفرق كله. ولو دفع أكتر من المطلوب (أو السعر نزل) بفرق جوه المسموح، المحل بياخده؛ لو أكتر، المحل يرجّع الفرق كله.",
+                "If the customer paid less than required (or the price went up) by no more than the allowance, the shop absorbs it; beyond it the customer pays the whole difference. If they paid more (or the price went down) within the allowance, the shop keeps it; beyond it the shop refunds the whole difference.")}</p>
             </>
           ) : (
             <>
               <Row label={L("مدة المبيعات", "Sales window")}>{fact(`${minutesText(q.data.salesWindowSeconds)} ${L("دقيقة", "min")}`)}</Row>
               <Row label={L("مدة المحاسب", "Accountant window")}>{fact(`${minutesText(q.data.accountantWindowSeconds)} ${L("دقيقة", "min")}`)}</Row>
-              <Row label={L("الفرق المسموح بالزيادة", "Allowed difference: more")}>{fact(`${piastresText(moreOf(q.data))} EGP`)}</Row>
-              <Row label={L("الفرق المسموح بالنقص", "Allowed difference: less")}>{fact(`${piastresText(lessOf(q.data))} EGP`)}</Row>
+              <Row label={L("المسموح لو العميل دفع أقل", "Allowed if the customer paid less")}>{fact(`${piastresText(moreOf(q.data))} EGP`)}</Row>
+              <Row label={L("المسموح لو العميل دفع أكتر", "Allowed if the customer paid more")}>{fact(`${piastresText(lessOf(q.data))} EGP`)}</Row>
             </>
           )}
         </Group>

@@ -120,7 +120,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const saveKey = useRef(newSaveKey());
   // Price protection: the held price, its windows and the settle (server); re-read when a window ends.
   const pp = useProtection(draft?.id);
-  const ppSettings = useQuery<{ salesWindowSeconds: number }>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, queryFn: () => api("/price-protection/settings") });
+  const ppSettings = useQuery<{ salesWindowSeconds: number; tolerancePiastres?: number; toleranceLessPiastres?: number }>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, queryFn: () => api("/price-protection/settings") });
   const salesWindow = (ppSettings.data?.salesWindowSeconds ?? 150) * 1000;
   const [clock, setClock] = useState(() => Date.now());
   const snapping = useRef(false);
@@ -520,6 +520,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const canCompleteBuy = canCompleteBuyDraft(me, draft) && (!foreign || accountantEdits);
   // Price protection: a sale, a reservation and a Buy draft alike (price-protection.md §3.3); an older draft has no price stage.
   const ppOn = Boolean(pp.data?.stage);
+  // A price-protected draft's payment may go above the total by the "customer paid more" allowance (owner, 2026-12-03): the accountant types
+  // the money that arrived, and Complete absorbs that much. Beyond it, or on a draft without protection, it stays refused, as the backend does.
+  const overBy = against.planned - total;
+  const overAllowed = ppOn || isNew ? (ppSettings.data?.toleranceLessPiastres ?? ppSettings.data?.tolerancePiastres ?? 0) : 0;
   // Whoever completes takes the payment here: typing it is not a change of the draft. A protected reservation's Confirm sends it too.
   const takesPayment = canComplete || canCompleteBuy || (canConfirm && ppOn);
   const mayOpenInvoice = Boolean(me?.screens.some((s: string) => s === INVOICES_KEY || s === "gold-sales/sales-invoices-list"));
@@ -787,7 +791,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     noCash={noCashPay(me) && cash.trim() === ""} />{/* the call center takes no cash (owner, 2026-12-03); a cash amount already saved stays shown, to be cleared */}
                   {rsv && receivedInto}
                   {rsv && errLine(completeMsg)}
-                  {against.over && errLine(d("plannedOver"))}
+                  {against.over && (overBy <= overAllowed
+                    ? <p className="meta" id="over-ok">{L(`المدفوع أكتر من الإجمالي بـ ${piastresText(overBy)}: جوه المسموح لو العميل دفع أكتر (${piastresText(overAllowed)})، فالمحل بياخده.`, `Paid ${piastresText(overBy)} above the total: within the "customer paid more" allowance (${piastresText(overAllowed)}), so the shop keeps it.`)}</p>
+                    : errLine(overAllowed > 0 ? L(`المدفوع أكتر من الإجمالي بـ ${piastresText(overBy)}، والمسموح لو العميل دفع أكتر ${piastresText(overAllowed)} بس.`, `Paid ${piastresText(overBy)} above the total; the "customer paid more" allowance is only ${piastresText(overAllowed)}.`) : d("plannedOver")))}
                   {payRefusal && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`المدفوع ${piastresText(payRefusal.paid)} والإجمالي ${piastresText(payRefusal.total)}: لازم يبقوا قد بعض.`, `Paid ${piastresText(payRefusal.paid)} against a total of ${piastresText(payRefusal.total)}: they must match.`)}</Banner>}
                 </div>
                 {!buy && (
