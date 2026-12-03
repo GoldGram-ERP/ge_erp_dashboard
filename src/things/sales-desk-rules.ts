@@ -102,12 +102,12 @@ export const canCompleteDraft = (me: Completer, status: string | undefined, buy:
   mayComplete(me) && status === "open" && !buy && invoiceType !== "reservation";
 
 /** Who completes a Buy draft (owner, 2026-11-26): the same people as a sale, on an open Buy draft that is not locked for them (the server's
- *  `locked`: past midnight only an Admin). It pays the customer and puts the pieces in stock. */
+ *  `locked`: past midnight only an Admin or the accountant, or any day for a bank transfer). It pays the customer and puts the pieces in stock. */
 export const canCompleteBuyDraft = (me: Completer, draft: { status?: string; operation?: string; locked?: boolean } | null | undefined): boolean =>
   mayComplete(me) && draft?.status === "open" && draft.operation === "buy" && !draft.locked;
 
 /** Who confirms a reservation draft into a real reservation (owner, 2026-11-26): an Admin, the Super admin and a plain user with the accountant role,
- *  on an open reservation draft that is not locked for them (the server's `locked`: past midnight only an Admin). The backend refuses the rest. */
+ *  on an open reservation draft that is not locked for them (the server's `locked`: past midnight only an Admin or the accountant, or any day for a bank transfer). The backend refuses the rest. */
 export const canConfirmReservation = (me: { userType?: string; businessRole?: string | null } | null | undefined, draft: { status?: string; invoiceType?: string; locked?: boolean } | null | undefined): boolean =>
   (me?.userType === "admin" || me?.userType === "super_admin" || (me?.userType === "user" && me.businessRole === "accountant")) &&
   draft?.status === "open" && draft.invoiceType === "reservation" && !draft.locked;

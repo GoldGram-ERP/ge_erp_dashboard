@@ -196,6 +196,12 @@
     "kind": "new",
     "en": "New notifications play a short sound. Mute or unmute it from the notifications panel.",
     "ar": "الإشعارات الجديدة بقى ليها صوت. تقدر تكتمه أو تشغّله من لوحة الإشعارات."
+   },
+   {
+    "kind": "better",
+    "en": "The accountant can edit and complete a draft after midnight, and a draft with the accountant or paid by bank transfer keeps its price timer running until it is completed.",
+    "ar": "المحاسب يقدر يعدّل ويكمّل المسودة بعد نص الليل، والمسودة اللي عند المحاسب أو فيها تحويل بنكي العداد بتاعها يفضل شغال لحد ما تكمل.",
+    "route": "/sales/desk"
    }
   ]
  },
