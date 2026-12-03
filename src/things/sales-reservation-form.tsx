@@ -20,7 +20,7 @@ import { HmTotals } from "@/components/ui/HmTotals";
 import { HmBreakdown, HmDiscountBox, HmPaymentBlock, HmPriceButton } from "@/components/ui/HmPaymentBlock";
 import { HmCustomerBoxes } from "@/components/ui/HmCustomerBoxes";
 import { LINES_MAX, makingBase, paymentErrors, paymentKeyOf, readDiscount, sentBanks, totalsOf, type Bank } from "./sales-invoices-math";
-import { allPages, code6, customerRules, fe, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
+import { allPages, code6, customerRules, fe, idClash, latestPrice, mayDiscount, sg, type DiscountKind } from "./sales-form-parts";
 import { revealFirstError } from "@/lib/submit-guard";
 import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
@@ -124,9 +124,10 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const d = may ? readDiscount(kind, disc, base) : { value: 0, invalid: false, tooBig: false, sent: undefined };   // base = the lines' workmanship
   const tot = totalsOf({ lines: rows, discount: d.value, cash, banks });
   const need = { customer: detailsDone, items: detailsDone && customerValid, payment: detailsDone && customerValid && itemsDone };
-  // Sections unlock in order and stay open once shown.
+  // Sections unlock in order and stay open once shown, but Items and Payment close again while the customer is not valid (owner, 2026-12-03):
+  // a cleared National ID, or both IDs typed, hides them until it is fixed. Their values are kept.
   useEffect(() => { setShown((s) => (s.customer === (s.customer || need.customer) && s.items === (s.items || need.items) && s.payment === (s.payment || need.payment) ? s : { customer: s.customer || need.customer, items: s.items || need.items, payment: s.payment || need.payment })); }, [need.customer, need.items, need.payment]);
-  const valid = itemsDone && tot.total > 0 && tot.left === 0 && !d.invalid && !d.tooBig;
+  const valid = customerValid && itemsDone && tot.total > 0 && tot.left === 0 && !d.invalid && !d.tooBig;
 
   const itemOf = (id: string) => items.find((i) => i.id === id);
   const setLine = (i: number, patch: Partial<Line>) => { touch(); setHow(-1); setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l))); };
@@ -239,11 +240,12 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
         </Group></div>
 
         {shown.customer && <div id="sec-customer"><Group title={sg(tr, "customer")}>
-          <div className="grid gap-3 p-3"><HmCustomerBoxes tr={tr} v={cust} set={(k, val) => { touch(); setCust((c) => ({ ...c, [k]: val })); }} errors={errs} />
+          <div className="grid gap-3 p-3"><HmCustomerBoxes tr={tr} v={cust} set={(k, val) => { touch(); setCust((c) => ({ ...c, [k]: val })); }} errors={{ ...errs, ...idClash(tr, cust) }} />
+            {shown.items && !customerValid && <p className="meta" role="status" id="custNeeded">{L("كمّل بيانات العميل الأول: الرقم القومي أو الجواز، واحد بس منهم. الأصناف والدفع هيظهروا تاني بعدها.", "Complete the customer first: the National ID or the passport, only one of them. Items and payment come back after that.")}</p>}
             <HmReceiverFields value={receiver} onChange={(v) => { touch(); setReceiver(v); setReceiverErr({}); }} errors={receiverErr} disabled={saving} /></div>
         </Group></div>}
 
-        {shown.items && <div id="sec-items"><Group title={rm("items")}
+        {shown.items && customerValid && <div id="sec-items"><Group title={rm("items")}
           action={<Button size="sm" variant="soft" data-addline icon={<Icons.Plus aria-hidden />} aria-disabled={lines.length >= LINES_MAX} className={lines.length >= LINES_MAX ? "opacity-60" : undefined} onClick={() => { if (lines.length < LINES_MAX) setLines((ls) => [...ls, blankLine()]); }}>{rm("addItem")}</Button>}>
           <p className="meta px-3 pt-3">{rm("itemsNote")}</p>
           <div data-k="lines"><div id="lineRows">
@@ -282,7 +284,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
           </div>{rootErr && <div className="px-3 pb-3">{errLine(rootErr)}</div>}</div>
         </Group></div>}
 
-        {shown.payment && <div id="sec-payment" className="grid gap-4">
+        {shown.payment && customerValid && <div id="sec-payment" className="grid gap-4">
           <Group title={<span>{rm("payment")} <span className="meta">{rm("paymentNote")}</span></span>}>
             <div className="grid gap-4 p-3">
               <HmPaymentBlock tr={tr} total={tot.total} cash={cash} onCash={(v) => { touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { touch(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
@@ -300,7 +302,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
         </div>}
       </div>
 
-      {shown.payment && (
+      {shown.payment && customerValid && (
         <ActionBar label={L("الإجمالي والحفظ", "Total and save")}
           summary={<span className="flex items-baseline gap-1.5"><span className="meta">{L("الإجمالي", "Total")}</span><b dir="ltr" className="text-title font-bold tabular-nums">{piastresText(tot.total)}<small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b></span>}>
           {!(valid && !saving) && <span className="meta max-w-56" role="status">{saveStatus}</span>}

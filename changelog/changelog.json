@@ -143,6 +143,12 @@
     "en": "Reservations: Print reservation invoice is now in the Add pieces screen (the Reservations without pieces tab).",
     "ar": "الحجوزات: طباعة فاتورة حجز بقت في شاشة إضافة القطع (تاب حجوزات بدون قطع).",
     "route": "/sales/reservations"
+   },
+   {
+    "kind": "fixed",
+    "en": "The customer gives the National ID or the passport, only one of the two. Typing both shows a message on both boxes, and clearing the ID closes the next sections again. On the sales invoice, a National ID alone now opens the payment.",
+    "ar": "العميل يكتب الرقم القومي أو الجواز، واحد بس منهم. لو كتبت الاتنين هتظهر رسالة تحت الخانتين، ولو مسحت الرقم الأقسام اللي بعده هتتقفل تاني. وفي فاتورة البيع الرقم القومي لوحده بقى بيفتح الدفع.",
+    "route": "/sales/reservations"
    }
   ]
  },

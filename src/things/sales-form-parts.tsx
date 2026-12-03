@@ -55,20 +55,24 @@ export function Choice({ id, options, value, onChange, tr, placeholder, searchab
 export const customerFields = (tr: Tr, disabled?: boolean): FieldConfig[] => [
   { name: "customerPhone", label: `${sg(tr, "customerPhone")} *`, type: "text", maxLength: PHONE_LENGTH, disabled, help: sg(tr, "phoneHint") },
   { name: "customerName", label: `${sg(tr, "customerName")} *`, type: "text", maxLength: 100, disabled },
-  // A National ID or a passport / residence number, at least one (owner, 2026-12-02): neither carries the star, the hint says it.
-  { name: "nationalId", label: sg(tr, "nationalId"), type: "text", maxLength: NATIONAL_ID_LENGTH, disabled, help: `${sg(tr, "nationalIdHint")} ${tr.L("لازم الرقم القومي أو الجواز/الإقامة.", "A National ID or a passport/residence number is required.")}` },
-  { name: "passportNumber", label: tr.L("جواز السفر أو الإقامة", "Passport or residence no."), type: "text", maxLength: PASSPORT_MAX_LENGTH + 4, disabled, help: tr.L("للعميل اللي مالوش رقم قومي: حروف إنجليزي وأرقام.", "For a customer without a National ID: Latin letters and digits.") },
+  // A National ID or a passport / residence number, exactly one (owner, 2026-12-03; was "at least one", 2026-12-02): neither carries the star, the hint says it.
+  { name: "nationalId", label: sg(tr, "nationalId"), type: "text", maxLength: NATIONAL_ID_LENGTH, disabled, help: nationalIdHelp(tr) },
+  { name: "passportNumber", label: tr.L("جواز السفر أو الإقامة", "Passport or residence no."), type: "text", maxLength: PASSPORT_MAX_LENGTH + 4, disabled, help: passportHelp(tr) },
 ];
-/** The rules of the customer fields. `all` is the other values: an empty National ID is fine when a passport is typed, and the other way round. */
-export const customerRules = (tr: Tr): Record<string, (v: string, all?: Record<string, unknown>) => string | null> => {
-  const other = (all: Record<string, unknown> | undefined, k: string) => String(all?.[k] ?? "").trim() !== "";
-  return {
-    customerPhone: (v) => (v === "" ? fe(tr, "required") : isPhone(v) ? null : fe(tr, "phone")),
-    customerName: (v) => (v === "" ? fe(tr, "required") : v.length > 100 ? fe(tr, "tooLong") : null),
-    nationalId: (v, all) => (v === "" ? (other(all, "passportNumber") ? null : fe(tr, "required")) : isNationalId(v) ? null : fe(tr, "nationalId")),
-    passportNumber: (v, all) => (v === "" ? (other(all, "nationalId") ? null : fe(tr, "required")) : isPassport(v) ? null : fe(tr, "passport")),
-  };
-};
+/** The hints under the two ID boxes, the same on every customer form. */
+export const nationalIdHelp = (tr: Tr) => tr.L("14 رقم بالظبط. اكتب الرقم القومي أو الجواز/الإقامة، واحد بس منهم.", "Exactly 14 digits. Enter the National ID or the passport/residence number, only one of them.");
+export const passportHelp = (tr: Tr) => tr.L("للعميل اللي مالوش رقم قومي: حروف إنجليزي وأرقام. سيب الرقم القومي فاضي.", "For a customer without a National ID: Latin letters and digits. Leave the National ID empty.");
+const filled = (all: Record<string, unknown> | undefined, k: string) => String(all?.[k] ?? "").trim() !== "";
+/** Both IDs typed: the message for both boxes, shown while typing (owner, 2026-12-03); {} otherwise. */
+export const idClash = (tr: Tr, all: Record<string, unknown>): Record<string, string> =>
+  filled(all, "nationalId") && filled(all, "passportNumber") ? { nationalId: fe(tr, "idOneOnly"), passportNumber: fe(tr, "idOneOnly") } : {};
+/** The rules of the customer fields. `all` is every customer value: exactly one of the National ID and the passport (both empty: required; both typed: idOneOnly). */
+export const customerRules = (tr: Tr): Record<string, (v: string, all?: Record<string, unknown>) => string | null> => ({
+  customerPhone: (v) => (v === "" ? fe(tr, "required") : isPhone(v) ? null : fe(tr, "phone")),
+  customerName: (v) => (v === "" ? fe(tr, "required") : v.length > 100 ? fe(tr, "tooLong") : null),
+  nationalId: (v, all) => (v === "" ? (filled(all, "passportNumber") ? null : fe(tr, "required")) : filled(all, "passportNumber") ? fe(tr, "idOneOnly") : isNationalId(v) ? null : fe(tr, "nationalId")),
+  passportNumber: (v, all) => (v === "" ? (filled(all, "nationalId") ? null : fe(tr, "required")) : filled(all, "nationalId") ? fe(tr, "idOneOnly") : isPassport(v) ? null : fe(tr, "passport")),
+});
 /** The customer fields with their rules attached (for the engine's field machinery). */
 export const checkedCustomer = (tr: Tr, fields: FieldConfig[] = customerFields(tr)): FieldConfig[] => {
   const rules = customerRules(tr);

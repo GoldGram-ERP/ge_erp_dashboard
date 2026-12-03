@@ -67,7 +67,7 @@ describe("error mapping", () => {
       for (const m of s.matchAll(/message:\s*'([a-zA-Z]+)'/g)) keys.add(m[1]);
     }
     // field-level keys (common.fieldErrors) are worded there; the rest in errors; "someKey" is a doc example
-    const fieldLevel = new Set(["required", "invalid", "taken", "unknownField", "duplicateAccount", "duplicateItem", "duplicatePiece"]);
+    const fieldLevel = new Set(["required", "invalid", "taken", "unknownField", "duplicateAccount", "duplicateItem", "duplicatePiece", "idOneOnly"]);
     for (const [lang, m] of [["en", errorsEn], ["ar", errorsAr]] as const) {
       const missing = [...keys].filter((k) => k !== "someKey" && !(m as any).errors[k] && !(fieldLevel.has(k) && (m as any).common.fieldErrors[k]));
       expect(missing, lang).toEqual([]);

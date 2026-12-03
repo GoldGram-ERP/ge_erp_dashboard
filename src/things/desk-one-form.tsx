@@ -18,7 +18,7 @@ import { CopyButton } from "@/components/shell/copy-button";
 import { revealFirstError } from "@/lib/submit-guard";
 import { useRouter } from "@/i18n/navigation";
 import { bankPaid, cashPaid, paymentErrors, paymentKeyOf, readDiscount, sentBanks } from "./sales-invoices-math";
-import { TextBox, allPages, latestPrice, mayDiscount, readPieceCode, sg, type DiscountKind } from "./sales-form-parts";
+import { TextBox, allPages, idClash, latestPrice, nationalIdHelp, passportHelp, mayDiscount, readPieceCode, sg, type DiscountKind } from "./sales-form-parts";
 import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
@@ -575,7 +575,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
   const totalText = kept || quote ? piastresText(total) : "—";
   const statusText = price ? d("desk.priceOk") : price === null ? d("goldNone") : d("desk.priceReading");
-  const custErr = Boolean(errs.customerName || errs.nationalId || errs.passportNumber || errs.customerPhone || errs.deliveryGovernorate);
+  const clash = idClash(tr, cust);   // both IDs typed: said while typing (owner, 2026-12-03)
+  const custErr = Boolean(clash.nationalId || errs.customerName || errs.nationalId || errs.passportNumber || errs.customerPhone || errs.deliveryGovernorate);
   // Progressive steps (owner, 2026-11-08): the branch first, then the pieces, then the customer and saving. A saved draft, and any error, shows everything.
   const payErr = Object.keys(errs).some((k) => k === "cash" || k === "sum" || k === "cashDiscount" || k.startsWith("bank"));
   const stepBranch = !(isNew && !isUser) || Boolean(branchId);
@@ -786,10 +787,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   <TextBox name="customerName" label={`${L("الاسم", "Name")} *`} value={cust.customerName} disabled={locked} error={errs.customerName}
                     onChange={(v) => { touch(); setCust({ ...cust, customerName: v }); setErrs({ ...errs, customerName: "" }); }} />
                   {/* A National ID or a passport / residence number, at least one (owner, 2026-12-02). */}
-                  <TextBox name="nationalId" label={L("الرقم القومي", "National ID")} value={cust.nationalId} ltr maxLength={14} disabled={locked} error={errs.nationalId}
-                    help={L("14 رقم بالظبط. لازم الرقم القومي أو الجواز/الإقامة.", "Exactly 14 digits. A National ID or a passport/residence number is required.")} onChange={(v) => { touch(); setCust({ ...cust, nationalId: v }); setErrs({ ...errs, nationalId: "", passportNumber: "" }); }} />
-                  <TextBox name="passportNumber" label={L("جواز السفر أو الإقامة", "Passport or residence no.")} value={cust.passportNumber} ltr maxLength={24} disabled={locked} error={errs.passportNumber}
-                    help={L("للعميل اللي مالوش رقم قومي.", "For a customer without a National ID.")} onChange={(v) => { touch(); setCust({ ...cust, passportNumber: v }); setErrs({ ...errs, nationalId: "", passportNumber: "" }); }} />
+                  <TextBox name="nationalId" label={L("الرقم القومي", "National ID")} value={cust.nationalId} ltr maxLength={14} disabled={locked} error={clash.nationalId || errs.nationalId}
+                    help={nationalIdHelp(tr)} onChange={(v) => { touch(); setCust({ ...cust, nationalId: v }); setErrs({ ...errs, nationalId: "", passportNumber: "" }); }} />
+                  <TextBox name="passportNumber" label={L("جواز السفر أو الإقامة", "Passport or residence no.")} value={cust.passportNumber} ltr maxLength={24} disabled={locked} error={clash.passportNumber || errs.passportNumber}
+                    help={passportHelp(tr)} onChange={(v) => { touch(); setCust({ ...cust, passportNumber: v }); setErrs({ ...errs, nationalId: "", passportNumber: "" }); }} />
                   <div className="w-full" data-k="note">
                     <Field label={L("ملاحظة (بتتضاف لرسالة الواتساب)", "Note (added to the WhatsApp message)")} htmlFor="sd-note" error={errs.note || undefined}>
                       <TextArea id="sd-note" value={waNote} maxLength={1000} disabled={locked} onChange={(e) => { touch(); setWaNote(e.target.value); setErrs({ ...errs, note: "" }); }} />

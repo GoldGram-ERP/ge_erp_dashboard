@@ -148,6 +148,16 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     customerNameOf(phone).then((n) => { if (n && String(cust.getValues("customerName") ?? "").trim() === "") cust.setValue("customerName", n); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, made]);
+  // Both IDs typed: say so on both boxes while typing, not only on Save (owner, 2026-12-03). Only one of the two is taken.
+  const idNow = String(custNow.nationalId ?? "").trim(), passportNow = String(custNow.passportNumber ?? "").trim();
+  const bothIds = !made && idNow !== "" && passportNow !== "";
+  useEffect(() => {
+    for (const k of ["nationalId", "passportNumber"]) {
+      if (bothIds) cust.setError(k, { type: "idClash", message: fe(tr, "idOneOnly") });
+      else if (cust.getFieldState(k).error?.type === "idClash") cust.clearErrors(k);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bothIds, idNow, passportNow]);
 
   // ── the numbers ──
   const base = makingBase(lines);
@@ -175,7 +185,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const scannedOf = (ln: Row) => lines.filter((p) => fills(ln, p)).length;
   const allFilled = made ? made.lines.every((ln: Row) => scannedOf(ln) === ln.quantity) && lines.length === made.totals.quantity : true;
   const rules = checkedCustomer(tr);
-  const customerValid = Boolean(made) || rules.every((f) => !f.validate?.(String(custNow[f.name] ?? "").trim(), {}));
+  const customerValid = Boolean(made) || rules.every((f) => !f.validate?.(String(custNow[f.name] ?? "").trim(), custNow));   // all the fields: the National ID or the passport is enough
   const showPieces = Boolean(made) || (Boolean(type) && Boolean(branchId));
   const showCustomer = Boolean(made) || lines.length > 0;
   const showPayment = Boolean(made) || (lines.length > 0 && customerValid);
@@ -406,6 +416,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
         {showCustomer && <div id="sec-customer"><Group title={m("customer")}>
           <div className="grid gap-3 p-3">
             <FormFields form={cust} fields={checkedCustomer(tr, customerFields(tr, Boolean(made)))} />
+            {!made && lines.length > 0 && !customerValid && <p className="meta" role="status" id="custNeeded">{L("كمّل بيانات العميل الأول: الرقم القومي أو الجواز، واحد بس منهم. الدفع والحفظ هيظهروا بعدها.", "Complete the customer first: the National ID or the passport, only one of them. Payment and saving come after that.")}</p>}
             {shipping && <div className="w-64 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
               <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}
                 hint={delivery.failed ? L("مقدرناش نقرا أسعار التوصيل.", "Could not read the delivery prices.")

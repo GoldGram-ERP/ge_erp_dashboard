@@ -734,7 +734,8 @@
    "incomplete": "This item has no weight or workmanship: complete it on the Items screen",
    "phone": "Write a valid mobile number: 11 digits starting 010, 011, 012 or 015.",
    "nationalId": "The National ID is exactly 14 digits.",
-   "passport": "The passport or residence number is 5 to 20 Latin letters or digits."
+   "passport": "The passport or residence number is 5 to 20 Latin letters or digits.",
+   "idOneOnly": "Enter the National ID or the passport, not both. Clear one of them."
   },
   "view": "View",
   "print": "Print",
