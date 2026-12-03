@@ -149,6 +149,12 @@
     "en": "The customer gives the National ID or the passport, only one of the two. Typing both shows a message on both boxes, and clearing the ID closes the next sections again. On the sales invoice, a National ID alone now opens the payment.",
     "ar": "العميل يكتب الرقم القومي أو الجواز، واحد بس منهم. لو كتبت الاتنين هتظهر رسالة تحت الخانتين، ولو مسحت الرقم الأقسام اللي بعده هتتقفل تاني. وفي فاتورة البيع الرقم القومي لوحده بقى بيفتح الدفع.",
     "route": "/sales/reservations"
+   },
+   {
+    "kind": "fixed",
+    "en": "The invoice and reservation PDF now looks like the print: Arabic words keep their spaces, the GoldGram logo is at the top, a short invoice is one page with no beige strip, and no row or total is cut between pages. While the file is being made, the Download PDF button shows it is working and cannot be clicked again.",
+    "ar": "ملف الـPDF بتاع الفاتورة والحجز بقى زي المطبوع بالظبط: الكلام العربي مسافاته مظبوطة، واللوجو فوق، والفاتورة القصيرة صفحة واحدة من غير الشريط البيج، ومفيش صف أو إجمالي بيتقطع بين صفحتين. وزرار تحميل PDF بيبان إنه شغال ومبيتداسش تاني لحد ما الملف يخلص.",
+    "route": "/sales/invoices"
    }
   ]
  },

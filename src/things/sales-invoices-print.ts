@@ -7,7 +7,7 @@ import { esc, piastresText } from "@/lib/format";
 import type { Tr } from "@/lib/t";
 import { toast } from "@/components/engine";
 import { arabicTr } from "@/lib/arabic-tr";
-import { downloadPdf, pdfFileName, PDF_A5, PDF_ROLL_80 } from "@/lib/pdf";
+import { downloadPdf, pdfFileName, printFontCss, PDF_A5, PDF_ROLL_80 } from "@/lib/pdf";
 
 export const LAYOUTS = ["a4", "thermal", "receipt", "gift", "star"];
 // The A5 page on the shop's pre-printed paper (dashboard #98): the top 36 mm hold the printed logo and the white under it, on every page,
@@ -16,6 +16,9 @@ export const A5_MARGIN = "36mm 0 8mm";
 // shortcut: module-level translator set by openPrint (the print window is plain HTML, outside React)
 let p: (k: string, v?: any) => string = (k) => k;
 let inArabic = true;
+// Drawing for the PDF (renderInvoice with pdf): the logo in the top band, from `logoOrigin`. The print window never sets it.
+let forPdf = false;
+let logoOrigin = "";
 
 // An amount as printed: piastres as money, the stars as given, nothing at all on gift (null).
 const amountText = (a: any) => (a === null || a === undefined ? null : typeof a === "number" ? piastresText(a) : String(a));
@@ -60,14 +63,14 @@ article.pre{width:148mm;min-height:210mm;box-sizing:border-box;padding:0 12mm 8m
 .pre thead{display:table-header-group}.pre tr,.pre .tot,.pre .pfoot,.pre .contact,.pre .cust,.pre .phead{break-inside:avoid;page-break-inside:avoid}
 /* Print the colours as drawn (the blue table head has white text: without its background the head reads blank), whatever the "Background graphics" option of the print window says. */
 article.pre,article.pre *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@media print{article.pre{width:auto;min-height:166mm;padding:0 12mm}.pre .top{display:none}.bar{display:none}body{background:#fff}main{padding:0;overflow:visible}article{box-shadow:none}article.a4{width:auto;padding:0}article.narrow{width:100%;padding:0}}`;
+@media print{article.pre{width:auto;min-height:166mm;padding:0 12mm}.pre .top{display:none}.bar{display:none}body{background:#fff}main{padding:0;overflow:visible}article{box-shadow:none}article.a4{width:auto;padding:0}article.narrow{width:100%;padding:0}}
+.bar button[disabled]{opacity:.75;cursor:wait}.bar button[disabled]::before{content:"";display:inline-block;width:11px;height:11px;margin-inline-end:8px;vertical-align:-1px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.bar .pdferr{color:#b3261e;font-weight:600}.bar .pdferr:empty{display:none}@keyframes spin{to{transform:rotate(360deg)}}`;
 
-// The print window is plain HTML: it loads the dashboard's IBM Plex Sans Arabic (Arabic and Latin) from /fonts, so the weights are the ones drawn, not the system's.
-const FONT_FILES = [400, 600, 700];
-const fontCss = (origin: string) => FONT_FILES.flatMap((w) => [
-  `@font-face{font-family:"PlexPrint";font-weight:${w};src:url(${origin}/fonts/ibm-plex-sans-arabic-arabic-${w}-normal-v5.3.0.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}`,
-  `@font-face{font-family:"PlexPrint";font-weight:${w};src:url(${origin}/fonts/ibm-plex-sans-arabic-latin-${w}-normal-v5.3.0.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`,
-]).join("");
+// The PDF (owner, 2026-12-03): the page alone on white, exactly its paper's width, with no preview frame (the beige background, the padding
+// and the shadow made a beige strip and an empty second page). It is not printed on the shop's paper, so the top band holds the logo.
+const PDF_CSS = `body{background:#fff}main{padding:0;overflow:visible}article{box-shadow:none;margin:0}article.narrow{width:80mm;max-width:none}
+.pre .top{display:flex;align-items:center;justify-content:center}.pre .top img{height:26mm;width:auto}`;
 
 function payments(d: any) {
   const rows = d.payments.filter((x: any) => amountText(x.amount) !== null);
@@ -157,7 +160,7 @@ function a4(d: any) {
   const saved = String(d.footer ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   const foot = saved.length ? saved : inArabic ? DEFAULT_FOOTER.ar : DEFAULT_FOOTER.en;
   const footDir = saved.length ? "auto" : inArabic ? "rtl" : "ltr";
-  return `<article class="pre" data-layout="${esc(d.layout)}"><div class="top"></div>
+  return `<article class="pre" data-layout="${esc(d.layout)}"><div class="top">${forPdf ? `<img src="${esc(logoOrigin)}/goldgram-logo.png" alt="GoldGram">` : ""}</div>
     <div class="phead"><div class="doc"><b>${esc(p(reservation ? "reservationTitle" : "title"))}</b><span>${esc(p(reservation ? "reservationTitleSub" : "titleSub"))}</span></div>
       <dl class="meta"><dt>${esc(p("invoiceNumber"))}</dt><dd>${ltr(`${reservation ? "RSV" : "INV"}/${year}/${String(d.invoiceNumber).padStart(6, "0")}`)}</dd><dt>${esc(p("date"))}</dt><dd>${ltr(`${dmy(d.invoiceDate)}${d.invoiceTime ? " · " + d.invoiceTime : ""}`)}</dd></dl></div>
     <div class="cust">${customer}</div>
@@ -192,17 +195,27 @@ export async function openPrint(id: string, layout: string, pageTr: Tr, choices:
   const { t, L, isAr: ar } = tr;
   p = (k, v) => t("gold-sales", `prints.${k}`, v);
   inArabic = ar;
+  forPdf = false;
   const w = window.open("", "_blank");
   if (!w) { toast(L("اسمح بالنوافذ المنبثقة للطباعة.", "Allow pop-ups to print."), { error: true }); return; }
   const dir = ar ? "rtl" : "ltr";
-  const page = (title: string, body: string, size: string) => { w.document.open(); w.document.write(`<!doctype html><html lang="${ar ? "ar" : "en"}" dir="${dir}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${fontCss(window.location.origin)}${CSS}@page{size:${size};margin:${size === "A5" ? A5_MARGIN : size === "A4" ? "10mm" : "3mm"}}</style></head><body>${body}</body></html>`); w.document.close(); };
+  const page = (title: string, body: string, size: string) => { w.document.open(); w.document.write(`<!doctype html><html lang="${ar ? "ar" : "en"}" dir="${dir}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${printFontCss(window.location.origin)}${CSS}@page{size:${size};margin:${size === "A5" ? A5_MARGIN : size === "A4" ? "10mm" : "3mm"}}</style></head><body>${body}</body></html>`); w.document.close(); };
   page(p("title"), `<p style="text-align:center;margin-top:40px">${esc(L("جارٍ التحميل…", "Loading…"))}</p>`, "A4");
   try {
     const d = source === "reservation" ? await api(`/reservations/${id}/print`) : await api(`/sales-invoices/${id}/print`, { query: { layout, ...(choices.recipientName ? { recipientName: choices.recipientName } : {}), ...(choices.recipientPhone ? { recipientPhone: choices.recipientPhone } : {}), ...(choices.showPrices !== undefined ? { showPrices: String(choices.showPrices) } : {}), ...(choices.lines?.length ? { lines: choices.lines.join(",") } : {}) } });
     const isNarrow = layout === "thermal" || layout === "receipt";
-    // Download as PDF beside Print (owner, 2026-12-02): the opener makes the file from the same data.
-    (w as any).__downloadPdf = () => { void savePdf(d, tr, layout); };
-    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(p(`layouts.${layout}`))}</b><span>${esc(isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><button onclick="window.__downloadPdf()">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
+    // Download as PDF beside Print (owner, 2026-12-02): the opener makes the file from the same data. While it does, the button is disabled
+    // and says so (owner, 2026-12-03); a failure is said in the bar.
+    (w as any).__downloadPdf = async (btn: HTMLButtonElement) => {
+      if (btn.disabled) return;
+      const label = btn.textContent, err = w.document.getElementById("pdfErr");
+      btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = L("جاري تجهيز الملف…", "Preparing the file…");
+      if (err) err.textContent = "";
+      try { await savePdf(d, tr, layout); }
+      catch { if (err) err.textContent = L("مقدرناش نعمل ملف PDF. حاول تاني.", "Could not make the PDF. Try again."); }
+      finally { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = label; }
+    };
+    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(p(`layouts.${layout}`))}</b><span>${esc(isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><span class="pdferr" id="pdfErr" role="status"></span><button onclick="window.__downloadPdf(this)">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
     page(`${p(d.documentKind === "reservation" ? "reservationTitle" : "title")} ${d.invoiceNumber}`, `${bar}<main>${isNarrow ? narrow(d) : a4(d)}</main>`, isNarrow ? "80mm auto" : "A5");
   } catch (e: any) {
     // A refusal of the backend (not found, not paid) is the answer, said in its own words.
@@ -212,18 +225,20 @@ export async function openPrint(id: string, layout: string, pageTr: Tr, choices:
 
 /** The print of one invoice as HTML (styles included): the same drawing as the print window, without the window. For tests, and for the PDF
  *  (`origin`: where the print fonts are served, so a hidden frame finds them). */
-export function renderInvoice(d: any, t: Tr["t"], arabic: boolean, origin = ""): string {
+export function renderInvoice(d: any, t: Tr["t"], arabic: boolean, origin = "", options: { pdf?: boolean } = {}): string {
   p = (k, v) => t("gold-sales", `prints.${k}`, v);
   inArabic = arabic;
+  forPdf = Boolean(options.pdf);
+  logoOrigin = origin;
   const isNarrow = d.layout === "thermal" || d.layout === "receipt";
-  return `<!doctype html><html lang="${arabic ? "ar" : "en"}" dir="${arabic ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${fontCss(origin)}${CSS}@page{size:${isNarrow ? "80mm auto" : "A5"};margin:${isNarrow ? "0" : A5_MARGIN}}</style></head><body><main>${isNarrow ? narrow(d) : a4(d)}</main></body></html>`;
+  return `<!doctype html><html lang="${arabic ? "ar" : "en"}" dir="${arabic ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${printFontCss(origin)}${CSS}${forPdf ? PDF_CSS : ""}@page{size:${isNarrow ? "80mm auto" : "A5"};margin:${isNarrow ? "0" : A5_MARGIN}}</style></head><body><main>${isNarrow ? narrow(d) : a4(d)}</main></body></html>`;
 }
 
 // Download as PDF (owner, 2026-12-02), in Arabic as the print is: the same data and drawing as the print window, made into a file in the
 // browser. A5 for the a4 / gift / star layouts, an 80 mm roll for thermal and receipt. A reservation invoice when `source` is "reservation".
 async function savePdf(d: any, tr: Tr, layout: string): Promise<void> {
   const isNarrow = layout === "thermal" || layout === "receipt";
-  const html = renderInvoice(d, tr.t, tr.isAr, window.location.origin);
+  const html = renderInvoice(d, tr.t, tr.isAr, window.location.origin, { pdf: true });
   await downloadPdf(html, pdfFileName(`${d.documentKind === "reservation" ? "reservation" : "invoice"}-${d.invoiceNumber}`), isNarrow ? PDF_ROLL_80 : PDF_A5);
 }
 
