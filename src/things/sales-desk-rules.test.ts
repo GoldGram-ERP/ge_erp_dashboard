@@ -29,7 +29,10 @@ describe("customer fields", () => {
   });
   it("a passport or residence number stands in for the National ID (owner, 2026-12-02)", () => {
     expect(readCustomer(tr, { ...ok, nationalId: "", passportNumber: " a12-34567 " })).toEqual({ errors: {}, payload: { customerName: "Mona", customerPhone: "01012345678", passportNumber: "A1234567" } });
-    expect(readCustomer(tr, { ...ok, passportNumber: "A1234567" }).payload).toMatchObject({ nationalId: "29001011234567", passportNumber: "A1234567" });
+    // Exactly one of the two (owner, 2026-12-03): both typed is refused on both boxes, whatever their shape.
+    expect(readCustomer(tr, { ...ok, passportNumber: "A1234567" })).toEqual({ errors: { nationalId: "fieldErrors.idOneOnly", passportNumber: "fieldErrors.idOneOnly" } });
+    expect(readCustomer(tr, { ...ok, passportNumber: "12" }).errors).toEqual({ nationalId: "fieldErrors.idOneOnly", passportNumber: "fieldErrors.idOneOnly" });
+    expect(readCustomer(tr, { ...ok, passportNumber: "   " }).errors).toEqual({});
     expect(readCustomer(tr, { ...ok, nationalId: "", passportNumber: "12" }).errors).toEqual({ passportNumber: "fieldErrors.passport" });
   });
 });

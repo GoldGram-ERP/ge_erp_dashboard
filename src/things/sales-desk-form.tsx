@@ -21,7 +21,7 @@ import { revealFirstError } from "@/lib/submit-guard";
 import { Section } from "@/components/ui";
 import { Link as NavLink } from "@/i18n/navigation";
 import { bankPaid, cashPaid, paymentErrors, paymentKeyOf, readDiscount, sentBanks } from "./sales-invoices-math";
-import { Choice, DiscountBox, ErrBox, TextBox, allPages, latestPrice, mayDiscount, readPieceCode, sg, type DiscountKind } from "./sales-form-parts";
+import { Choice, DiscountBox, ErrBox, TextBox, allPages, idClash, latestPrice, nationalIdHelp, passportHelp, mayDiscount, readPieceCode, sg, type DiscountKind } from "./sales-form-parts";
 import { TotalsBar, accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { DeskPayRows } from "@/components/fields/DeskPayRows";
 import { PieceScanner } from "./piece-scanner";
@@ -424,7 +424,8 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
   const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
   const totalText = kept || quote ? piastresText(total) : "—";
   const statusText = price ? d("desk.priceOk") : price === null ? d("goldNone") : d("desk.priceReading");
-  const custErr = Boolean(errs.customerName || errs.nationalId || errs.passportNumber || errs.customerPhone || errs.deliveryGovernorate);
+  const clash = idClash(tr, cust);   // both IDs typed: said while typing (owner, 2026-12-03)
+  const custErr = Boolean(clash.nationalId || errs.customerName || errs.nationalId || errs.passportNumber || errs.customerPhone || errs.deliveryGovernorate);
   // Progressive steps (owner, 2026-11-08): the branch first, then the pieces, then the customer and saving. A saved draft, and any error, shows everything.
   const payErr = Object.keys(errs).some((k) => k === "cash" || k === "sum" || k === "cashDiscount" || k.startsWith("bank"));
   const stepBranch = !(isNew && !isUser) || Boolean(branchId);
@@ -513,8 +514,8 @@ export function DraftForm({ row, close, reload, tr }: CustomFormProps) {
               <div className="tk-cgrid">
                 <TextBox kind="text" name="customerName" label={`${d("customerName")} *`} placeholder={d("desk.phName")} value={cust.customerName} maxLength={100} error={errs.customerName} onChange={(v) => { touch(); setCust((c) => ({ ...c, customerName: v })); }} />
                 {/* A National ID or a passport / residence number, at least one (owner, 2026-12-02). */}
-                <TextBox kind="code" name="nationalId" label={d("nationalId")} placeholder={d("desk.phNid")} value={cust.nationalId} ltr maxLength={14} help={L("14 رقم بالظبط. لازم الرقم القومي أو الجواز/الإقامة.", "Exactly 14 digits. A National ID or a passport/residence number is required.")} error={errs.nationalId} onChange={(v) => { touch(); setCust((c) => ({ ...c, nationalId: v })); }} />
-                <TextBox kind="code" name="passportNumber" label={L("جواز السفر أو الإقامة", "Passport or residence no.")} value={cust.passportNumber} ltr maxLength={24} help={L("للعميل اللي مالوش رقم قومي.", "For a customer without a National ID.")} error={errs.passportNumber} onChange={(v) => { touch(); setCust((c) => ({ ...c, passportNumber: v })); }} />
+                <TextBox kind="code" name="nationalId" label={d("nationalId")} placeholder={d("desk.phNid")} value={cust.nationalId} ltr maxLength={14} help={nationalIdHelp(tr)} error={clash.nationalId || errs.nationalId} onChange={(v) => { touch(); setCust((c) => ({ ...c, nationalId: v })); }} />
+                <TextBox kind="code" name="passportNumber" label={L("جواز السفر أو الإقامة", "Passport or residence no.")} value={cust.passportNumber} ltr maxLength={24} help={passportHelp(tr)} error={clash.passportNumber || errs.passportNumber} onChange={(v) => { touch(); setCust((c) => ({ ...c, passportNumber: v })); }} />
                 <TextBox kind="phone" name="customerPhone" label={`${d("customerPhone")} *`} placeholder="01xxxxxxxxx" value={cust.customerPhone} ltr maxLength={PHONE_LENGTH} help={d("phoneHelp")} error={errs.customerPhone} onChange={(v) => { touch(); setCust((c) => ({ ...c, customerPhone: v })); }} />
                 {shipping && <DeliveryGovernorateField tr={tr} value={governorate} read={delivery} error={errs.deliveryGovernorate} disabled={readonly || saving}
                   saved={draft?.deliveryGovernorate && (keptFee || listFee === undefined) ? { governorate: draft.deliveryGovernorate, pricePiastres: Number(draft.totals?.deliveryFee ?? 0) } : undefined}
