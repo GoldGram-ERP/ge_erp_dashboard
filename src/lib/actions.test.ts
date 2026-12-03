@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, BUSINESS_ROLES, DESK_WIDE_ROLES, hasAction, isDeskWideRole, businessRoleOf } from "./actions";
+import { ACTIONS, BUSINESS_ROLES, DESK_WIDE_ROLES, hasAction, isDeskWideRole, businessRoleOf, noCashPay } from "./actions";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 
@@ -66,5 +66,14 @@ describe("the role named beside the user type", () => {
   });
   it("none for a user without one, an unknown one, an Admin or the Super admin", () => {
     for (const me of [{ userType: "user", businessRole: null }, { userType: "user", businessRole: "cook" }, { userType: "admin", businessRole: "accountant" }, { userType: "super_admin" }, undefined]) expect(businessRoleOf(me), JSON.stringify(me)).toBeNull();
+  });
+});
+
+// The call center takes no cash (owner, 2026-12-03); everyone else does.
+describe("noCashPay", () => {
+  it("holds the call center role of a plain user only", () => {
+    expect(noCashPay({ userType: "user", businessRole: "call_center" })).toBe(true);
+    for (const me of [{ userType: "user", businessRole: "branch_sales" }, { userType: "user", businessRole: "call_center_admin" }, { userType: "admin", businessRole: "call_center" }, null])
+      expect(noCashPay(me), JSON.stringify(me)).toBe(false);
   });
 });

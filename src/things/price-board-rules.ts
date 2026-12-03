@@ -28,6 +28,11 @@ export function stockStateOf(e: Pick<BoardItem, "sellable" | "stockCount">): Sto
 /** Which prices the cards show (owner, 2026-12-01): a sale to the customer, or a buy from the customer. */
 export type BoardSide = "sell" | "buy";
 
+/** «اعمل مسودة بالسعر ده» shows only when the draft can be made (owner, 2026-12-03): selling, every picked item has stock for the count
+ *  picked; buying from the customer needs no stock. */
+export const canDraft = (side: BoardSide, picked: readonly { item: Pick<BoardItem, "sellable" | "stockCount">; count: number }[]): boolean =>
+  side === "buy" || picked.every(({ item, count }) => item.sellable && item.stockCount >= count);
+
 /** Every item of the board, each with its brand. */
 export const entriesOf = (brands: readonly BoardBrand[]): Entry[] => brands.flatMap((b) => b.items.map((i) => ({ ...i, brandId: b.id, brandName: b.name })));
 

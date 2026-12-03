@@ -21,9 +21,11 @@ type Props = {
   total?: number; paid?: number;
   errors: Record<string, string>;
   disabled?: boolean;
+  /** No cash box (owner, 2026-12-03: the call center takes no cash). */
+  noCash?: boolean;
 };
 
-export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods, methodLabel, blank, total, paid = 0, errors, disabled }: Props) {
+export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods, methodLabel, blank, total, paid = 0, errors, disabled, noCash }: Props) {
   const { L } = tr;
   const visa = banks.some((b) => b.method === "visa");
   // Visa only where it can be alone: the one bank row, and no cash typed.
@@ -33,7 +35,7 @@ export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods,
   const money = "!w-36 text-end tabular-nums";
   return (
     <div id="payBlock" className="grid gap-3">
-      <div data-k="cash" data-err={errors.cash ? "" : undefined}>
+      {!noCash && <div data-k="cash" data-err={errors.cash ? "" : undefined}>
         <Field label={L("النقدي", "Cash")} htmlFor="f-cash" error={errors.cash}>
           <div className="flex flex-wrap items-center gap-2">
             <Input id="f-cash" name="cash" dir="ltr" inputMode="decimal" autoComplete="off" maxLength={17} placeholder="0.00" value={cash} disabled={disabled || visa}
@@ -41,7 +43,7 @@ export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods,
             {total !== undefined && !visa && <Button size="sm" variant="soft" data-fillcash disabled={disabled} onClick={() => onCash(cashRest(total, banks))}>{L("الكل", "All")}</Button>}
           </div>
         </Field>
-      </div>
+      </div>}
       <div id="banks" className="grid gap-3">
         {banks.map((b, i) => (
           <div className="flex flex-wrap items-end gap-3" data-bank={i} key={i}>

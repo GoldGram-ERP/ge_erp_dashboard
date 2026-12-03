@@ -10,7 +10,12 @@ import { latinNumber, piastresText, typedPiastres } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { useT } from "@/lib/t";
 
-type Settings = { salesWindowSeconds: number; accountantWindowSeconds: number; tolerancePiastres: number };
+// Two allowed differences (owner, 2026-12-03): "more" when the held price is above the money (the price went up, or the customer paid less),
+// "less" when it is below. An older backend sends only tolerancePiastres, which was both.
+type Settings = { salesWindowSeconds: number; accountantWindowSeconds: number; tolerancePiastres: number; toleranceMorePiastres?: number; toleranceLessPiastres?: number };
+const moreOf = (d: Settings) => d.toleranceMorePiastres ?? d.tolerancePiastres;
+const lessOf = (d: Settings) => d.toleranceLessPiastres ?? d.tolerancePiastres;
+const egpText = (p: number) => piastresText(p).replace(/,/g, "");
 const settingsKey = ["price-protection-settings"];
 const minutesText = (s: number) => String(Math.round((s / 60) * 100) / 100);
 // minutes as typed (2.5, ٢٫٥) -> whole seconds, 0 to 60 min (the server's range; 0 turns that protection off, owner 2026-12-02); anything else is invalid
@@ -22,22 +27,23 @@ export default function Page() {
   const mayEdit = me?.userType === "admin" || me?.userType === "super_admin";
   const qc = useQueryClient();
   const q = useQuery<Settings>({ queryKey: settingsKey, queryFn: () => api("/price-protection/settings") });
-  const [form, setForm] = useState({ sales: "", accountant: "", tolerance: "" });
+  const [form, setForm] = useState({ sales: "", accountant: "", more: "", less: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const key = useRef(newSaveKey());
-  useEffect(() => { if (q.data) setForm({ sales: minutesText(q.data.salesWindowSeconds), accountant: minutesText(q.data.accountantWindowSeconds), tolerance: piastresText(q.data.tolerancePiastres).replace(/,/g, "") }); }, [q.data]);
+  useEffect(() => { if (q.data) setForm({ sales: minutesText(q.data.salesWindowSeconds), accountant: minutesText(q.data.accountantWindowSeconds), more: egpText(moreOf(q.data)), less: egpText(lessOf(q.data)) }); }, [q.data]);
 
-  const s = seconds(form.sales), a = seconds(form.accountant), t = typedPiastres(form.tolerance.replace(/,/g, ""));
-  const tolOk = t !== undefined && t <= 10_000_000;
-  const valid = s !== null && a !== null && tolOk;
-  const dirty = Boolean(q.data && valid && (s !== q.data.salesWindowSeconds || a !== q.data.accountantWindowSeconds || t !== q.data.tolerancePiastres));
+  const s = seconds(form.sales), a = seconds(form.accountant);
+  const more = typedPiastres(form.more.replace(/,/g, "")), less = typedPiastres(form.less.replace(/,/g, ""));
+  const tolOk = (t: number | undefined) => t !== undefined && t <= 10_000_000;
+  const valid = s !== null && a !== null && tolOk(more) && tolOk(less);
+  const dirty = Boolean(q.data && valid && (s !== q.data.salesWindowSeconds || a !== q.data.accountantWindowSeconds || more !== moreOf(q.data) || less !== lessOf(q.data)));
 
   async function save() {
     if (busy || !valid || !dirty) return;
     setBusy(true); setMsg("");
     try {
-      const out = await api<Settings>("/price-protection/settings", { method: "PUT", body: { salesWindowSeconds: s, accountantWindowSeconds: a, tolerancePiastres: t }, saveKey: key.current });
+      const out = await api<Settings>("/price-protection/settings", { method: "PUT", body: { salesWindowSeconds: s, accountantWindowSeconds: a, toleranceMorePiastres: more, toleranceLessPiastres: less }, saveKey: key.current });
       key.current = newSaveKey();
       qc.setQueryData(settingsKey, out);
       toast(L("اتحفظت إعدادات حماية السعر: هتشتغل من الفترة الجاية", "Price protection saved: it applies from the next window"), { tone: "ok" });
@@ -52,7 +58,7 @@ export default function Page() {
     <Row label={label}>
       <span className="flex flex-col items-end gap-1">
         <PillInput ariaLabel={label} unit={unit} width="8rem" inputMode="decimal" dir="ltr" invalid={bad || undefined} value={form[k]} onChange={(v) => { setForm({ ...form, [k]: v }); setMsg(""); }} />
-        {bad && <span className="meta text-danger">{k === "tolerance" ? L("رقم من 0 لـ 100,000 جنيه", "A number from 0 to 100,000 EGP") : L("من 0 لـ 60 دقيقة (0 = من غير حماية)", "From 0 to 60 minutes (0 = no protection)")}</span>}
+        {bad && <span className="meta text-danger">{k === "more" || k === "less" ? L("رقم من 0 لـ 100,000 جنيه", "A number from 0 to 100,000 EGP") : L("من 0 لـ 60 دقيقة (0 = من غير حماية)", "From 0 to 60 minutes (0 = no protection)")}</span>}
       </span>
     </Row>
   );
@@ -72,13 +78,17 @@ export default function Page() {
             <>
               {field("sales", L("دقيقة", "min"), L("مدة المبيعات", "Sales window"), s === null)}
               {field("accountant", L("دقيقة", "min"), L("مدة المحاسب", "Accountant window"), a === null)}
-              {field("tolerance", "EGP", L("الفرق المسموح", "Tolerance"), !tolOk)}
+              {field("more", "EGP", L("الفرق المسموح بالزيادة", "Allowed difference: more"), !tolOk(more))}
+              {field("less", "EGP", L("الفرق المسموح بالنقص", "Allowed difference: less"), !tolOk(less))}
+              <p className="meta px-3 pb-3">{L("الزيادة: السعر أعلى من المدفوع (السعر زاد أو العميل دفع أقل). النقص: السعر أقل من المدفوع (السعر نزل أو العميل دفع أكتر). جوه الفرق المحل بيشيله، وبره الفرق كله مطلوب.",
+                "More: the price is above the money (it went up, or the customer paid less). Less: below it (it went down, or the customer paid more). Within it the shop absorbs the difference; beyond it the whole difference is due.")}</p>
             </>
           ) : (
             <>
               <Row label={L("مدة المبيعات", "Sales window")}>{fact(`${minutesText(q.data.salesWindowSeconds)} ${L("دقيقة", "min")}`)}</Row>
               <Row label={L("مدة المحاسب", "Accountant window")}>{fact(`${minutesText(q.data.accountantWindowSeconds)} ${L("دقيقة", "min")}`)}</Row>
-              <Row label={L("الفرق المسموح", "Tolerance")}>{fact(`${piastresText(q.data.tolerancePiastres)} EGP`)}</Row>
+              <Row label={L("الفرق المسموح بالزيادة", "Allowed difference: more")}>{fact(`${piastresText(moreOf(q.data))} EGP`)}</Row>
+              <Row label={L("الفرق المسموح بالنقص", "Allowed difference: less")}>{fact(`${piastresText(lessOf(q.data))} EGP`)}</Row>
             </>
           )}
         </Group>

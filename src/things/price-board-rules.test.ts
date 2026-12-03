@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, type BoardBrand, type BoardItem } from "./price-board-rules";
+import { filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
 
 const item = (id: string, karat: string, weightMg: number, extra: Partial<BoardItem> = {}): BoardItem => ({
   id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, workmanshipPerGram: 0, cashbackPerGram: 0,
@@ -175,5 +175,19 @@ describe("a brand card's stock switch", () => {
   it("the reset (noFilter) brings every item back", () => {
     expect(isFiltering(noFilter)).toBe(false);
     expect(filterItems(items, noFilter).length).toBe(items.length);
+  });
+});
+
+// «اعمل مسودة بالسعر ده» (owner, 2026-12-03): selling needs stock for every pick; buying needs none.
+describe("canDraft", () => {
+  const stock = (sellable: boolean, stockCount: number) => ({ sellable, stockCount });
+  it("selling: every picked item in stock for its count", () => {
+    expect(canDraft("sell", [{ item: stock(true, 3), count: 2 }, { item: stock(true, 1), count: 1 }])).toBe(true);
+    expect(canDraft("sell", [{ item: stock(true, 3), count: 2 }, { item: stock(false, 0), count: 1 }])).toBe(false);
+    expect(canDraft("sell", [{ item: stock(true, 1), count: 2 }])).toBe(false);
+    expect(canDraft("sell", [])).toBe(true);
+  });
+  it("buying from the customer: no stock asked", () => {
+    expect(canDraft("buy", [{ item: stock(false, 0), count: 5 }])).toBe(true);
   });
 });
