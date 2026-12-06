@@ -26,6 +26,8 @@ import { HmTotals } from "@/components/ui/HmTotals";
 import { PieceScanner } from "./piece-scanner";
 import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
+import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
+import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
 import { HmBoughtPieces, HmCompleteBuy, useCompleteBuy } from "@/components/ui/HmCompleteBuy";
 import { PHONE_LENGTH, passportText } from "@/lib/phone";
 import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
@@ -105,6 +107,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [channelId, setChannelId] = useState("");
   const [cust, setCust] = useState({ customerName: "", customerPhone: "", nationalId: "", passportNumber: "" });
   const [waNote, setWaNote] = useState("");   // added to the WhatsApp message (owner, 2026-12-01)
+  const [receiver, setReceiver] = useState(() => receiverStateOf(null));   // another receiver (owner, 2026-12-06), as on an invoice
+  const [receiverErr, setReceiverErr] = useState<ReceiverErrors>({});
   const [lines, setLines] = useState<DeskLine[]>([]);
   const [cash, setCash] = useState("");
   const [banks, setBanks] = useState<DeskBank[]>([]);
@@ -159,7 +163,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
   const fill = (x: Row) => {
     setDraft(x); setType(x.invoiceType ?? "sale"); setGovernorate(x.deliveryGovernorate ?? ""); setBranchId(x.branchId ?? ""); setChannelId(x.salesChannelId ?? "");
-    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "", passportNumber: x.passportNumber ?? "" }); setWaNote(x.note ?? "");
+    setCust({ customerName: x.customerName ?? "", customerPhone: x.customerPhone ?? "", nationalId: x.nationalId ?? "", passportNumber: x.passportNumber ?? "" }); setWaNote(x.note ?? ""); setReceiver(receiverStateOf(x)); setReceiverErr({});
     setLines(x.lines?.length ? x.lines.map((l: Row) => ({ itemId: l.itemId, count: String(l.quantity) })) : []);
     const r = restoreChoices(x);   // the desk's choices come back exactly as saved
     setCash(r.cash); setBanks(r.banks);
@@ -304,6 +308,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     const money = paidInto();
     Object.assign(e, payErrorTexts(tr, paymentErrors(cash, rsv ? money : forMath(banks))));
     if (dsc.invalid && !buy) e.cashDiscount = sg(tr, "cashDiscountInvalid");
+    const xr = checkReceiver(tr, receiver);
+    if (xr.name) e.receiverName = xr.name;
+    if (xr.nationalId) e.receiverNationalId = xr.nationalId;
+    setReceiverErr(xr);
     setErrs(e);
     if (Object.keys(e).length || !c.payload || !l.payload) { setGeneral(t("common", "couldNotSave", { count: Object.keys(e).length })); revealFirstError(); return; }
     // the draft keeps the desk's choices and the methods' amounts of the quote: no quote (a typed price that is not valid, a refused price) means nothing to save
@@ -319,6 +327,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
       ...(isNew && local && !rsv && !buy ? { heldFromBoard: local.held } : {}),
       ...(waNote.trim() || draft?.note ? { note: waNote.trim() } : {}),
+      ...receiverBody(receiver, Boolean(draft?.receiverName)),
     };
     try {
       const saved = await api(isNew ? "/sales-drafts" : `/sales-drafts/${draft!.id}`, { method: isNew ? "POST" : "PUT", body, saveKey: saveKey.current });
@@ -346,13 +355,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       else if (f.field === "manualSellPrice" || f.field === "manualBuyPrice") gen = d("desk.manualInvalid");
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Count"}`] = texts[f.field];
+      else if (f.field === "receiverName" || f.field === "receiverNationalId") { e[f.field] = texts[f.field]; setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "nationalId"]: texts[f.field] })); }
       else if (["customerName", "customerPhone", "nationalId", "passportNumber", "note", "cashDiscount", "branchId", "salesChannelId", "sellerId", "deliveryGovernorate"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
     if (err.error.message === "notAllowed" && !gen && !Object.keys(e).length) gen = tr.errorText(err.error);
     setErrs(e); setGeneral(gen);
-    if (draft && ["draftLocked", "draftCompleted", "draftReserved"].includes(err.error.message)) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
+    if (draft && ["draftLocked", "draftWithAccountant", "draftCompleted", "draftReserved"].includes(err.error.message)) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
   }
 
   // ── Confirm of a reservation draft, and Complete of a Buy draft (owner, 2026-11-26) ──
@@ -372,7 +382,11 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   async function remove() {
     if (!draft || !(await confirm({ title: d("deleteTitle"), text: d("deleteAsk", { number: draft.draftNumber }), danger: true, ok: L("حذف", "Delete") }))) return;
     try { await api(`/sales-drafts/${draft.id}`, { method: "DELETE" }); toast(d("deleted", { number: draft.draftNumber })); close(); }
-    catch (err) { setGeneral(err instanceof ApiFailure ? tr.errorText(err.error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); }
+    catch (err) {
+      setGeneral(err instanceof ApiFailure ? tr.errorText(err.error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again."));
+      // sent to the accountant meanwhile: read it again, so the page shows it locked and drops the Delete button
+      if (err instanceof ApiFailure && err.error.message === "draftWithAccountant") api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
+    }
   }
 
   // Not while the typed money is short of the price (owner, 2026-12-01); the comparison is of the saved draft, so changes are saved first.
@@ -769,6 +783,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                       <TextArea id="sd-note" value={waNote} maxLength={1000} disabled={locked} onChange={(e) => { touch(); setWaNote(e.target.value); setErrs({ ...errs, note: "" }); }} />
                     </Field>
                   </div>
+                  {/* Another receiver (owner, 2026-12-06): the same switch an invoice and a reservation have; Complete and Confirm carry it on. */}
+                  <div className="w-full"><HmReceiverFields value={receiver} onChange={(v) => { touch(); setReceiver(v); setReceiverErr({}); }} errors={receiverErr} disabled={locked || saving} /></div>
                   {shipping && (
                     <div className="w-56 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
                       <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}

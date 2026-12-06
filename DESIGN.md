@@ -140,7 +140,7 @@ Pills (999px) for every control and chip; 20px cards; number inputs inside a pil
 - **Segmented**: 2–4 options, tight capsule track, raised white thumb, ~28px.
 - **Group / Row**: inset lists for every fact (prices, totals, breakdown, history); long lists scroll inside their own box.
 - **Chip**: state words with a tone (navy/gold/blue/green/amber/red).
-- **HmHoldTimer**: the price-hold card on top of the quote column: emptying ring, countdown, «مبيعات · n» or «محاسب · n», «السعر ثابت لحد …».
+- **HmHoldTimer**: the price-hold card on top of the quote column: emptying ring, countdown, «مبيعات · n» or «محاسب · n», and the held price. No «السعر ثابت لحد …» line while it runs (owner, 2026-12-06); a stopped price still explains itself.
 - **Sidebar**: navy (#12244b), light text, the current item in champagne on a gold-tinted pill.
 
 ## Do's and Don'ts
