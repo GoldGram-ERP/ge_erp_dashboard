@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, isRequestDecider, outcomeText, readOutcomeForm,
+  ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, draftHrefOf, draftTypeOfRequest, effectiveKind, expiresText, isRequestDecider, outOfStockIds, outcomeText, readFulfilForm, readOutcomeForm, remainingOf,
   readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress, latestAttemptText,
 } from "./price-requests-rules";
 
@@ -55,9 +55,15 @@ describe("the status", () => {
     expect(subStatusOf("rejected", "cancelled")).toBe("rejected");
   });
   it("why a request was cancelled", () => {
+    // by hand: with the sender's name when known; by itself: the 15 minutes; with its customer order
     expect(cancelReasonText(L, "requester")).toBe("Cancelled by the sender");
-    expect(cancelReasonText(L, "expired")).toContain("10 minutes");
-    expect(cancelReasonText(L, "order_cancelled")).toBe("The customer order was cancelled");
+    expect(cancelReasonText(L, "requester", "Sara")).toBe("Cancelled by Sara");
+    expect(cancelReasonText(L, "expired")).toBe("Cancelled by itself: 15 minutes with no action");
+    expect(cancelReasonText(L, "expired", "nobody")).toBe("Cancelled by itself: 15 minutes with no action");
+    expect(cancelReasonText(L, "order_cancelled")).toBe("Cancelled with its customer order");
+  });
+  it("tells when a request is cancelled by itself if nothing happens", () => {
+    expect(expiresText(L, "3:40 PM")).toBe("Cancelled by itself at 3:40 PM if nothing happens");
   });
 });
 
@@ -124,5 +130,89 @@ describe("the newest attempt beside a list row's status", () => {
   it("nothing when the request has no attempt", () => {
     expect(latestAttemptText(L, null, "rejected")).toBeNull();
     expect(latestAttemptText(L, undefined, "rejected")).toBeNull();
+  });
+});
+
+describe("the type of a request with an item out of stock (owner, 2026-12-07)", () => {
+  const stock = new Map([["a", true], ["b", false]]);
+  it("names the picked items that are not in stock, or are not on the board at all", () => {
+    expect(outOfStockIds(["a"], stock)).toEqual([]);
+    expect(outOfStockIds(["a", "b", "c"], stock)).toEqual(["b", "c"]);
+  });
+  it("names none before the board has answered, so nothing is forced early", () => {
+    expect(outOfStockIds(["a", "b"], undefined)).toEqual([]);
+  });
+  it("any item out of stock makes it a reservation confirmation, whatever was chosen; otherwise the choice stays", () => {
+    expect(effectiveKind("confirm_weight", true)).toBe("confirm_reservation");
+    expect(effectiveKind("", true)).toBe("confirm_reservation");
+    expect(effectiveKind("confirm_weight", false)).toBe("confirm_weight");
+    expect(effectiveKind("", false)).toBe("");
+  });
+  it("the form sends the forced type without a choice", () => {
+    const r = readRequestForm(L, effectiveKind("", true), [{ itemId: item, quantity: "1" }]);
+    expect(r.payload?.kind).toBe("confirm_reservation");
+  });
+});
+
+describe("the draft an accepted request opens (owner, 2026-12-07)", () => {
+  it("a reservation confirmation is a reservation; a weight confirmation follows the outcome", () => {
+    expect(draftTypeOfRequest("confirm_reservation", null)).toBe("reservation");
+    expect(draftTypeOfRequest("confirm_weight", "sale")).toBe("sale");
+    expect(draftTypeOfRequest("confirm_weight", "handover")).toBe("handover");
+    expect(draftTypeOfRequest("confirm_weight", "delivery")).toBe("shipping");
+  });
+  it("a customer order, no outcome, an old type or a retired outcome opens no draft", () => {
+    expect(draftTypeOfRequest("confirm_weight", "customer_order")).toBeNull();
+    expect(draftTypeOfRequest("confirm_weight", null)).toBeNull();
+    expect(draftTypeOfRequest("confirm_weight", "reservation")).toBeNull();
+    for (const kind of ["sale", "reservation", "handover", "delivery"]) expect(draftTypeOfRequest(kind, "sale"), kind).toBeNull();
+  });
+  const accepted = { branchId: "b1", kind: "confirm_weight", outcome: "sale", acceptedLines: [{ itemId: item, quantity: 4, fulfilledQuantity: 1 }, { itemId: item2, quantity: 2 }] };
+  it("the address carries the pieces still left, the branch and the type", () => {
+    const href = draftHrefOf(accepted)!;
+    const url = new URL(href, "https://erp.test");
+    expect(url.pathname).toBe("/sales/desk");
+    expect(url.searchParams.get("new")).toBe("draft");
+    expect(url.searchParams.get("op")).toBe("sell");
+    expect(url.searchParams.get("branch")).toBe("b1");
+    expect(url.searchParams.get("type")).toBe("sale");
+    expect(url.searchParams.get("items")).toBe(`${item}:3,${item2}:2`);
+  });
+  it("an item done in full is left out, and with nothing left there is no address", () => {
+    const some = draftHrefOf({ ...accepted, acceptedLines: [{ itemId: item, quantity: 4, fulfilledQuantity: 4 }, { itemId: item2, quantity: 2 }] })!;
+    expect(new URL(some, "https://erp.test").searchParams.get("items")).toBe(`${item2}:2`);
+    expect(draftHrefOf({ ...accepted, acceptedLines: [{ itemId: item, quantity: 4, fulfilledQuantity: 4 }] })).toBeNull();
+  });
+  it("uses the first lines when none were accepted separately, and no address for a customer order", () => {
+    expect(draftHrefOf({ branchId: "b1", kind: "confirm_reservation", lines: [{ itemId: item, quantity: 2 }] })).toContain(`items=${item}%3A2`);
+    expect(draftHrefOf({ ...accepted, outcome: "customer_order" })).toBeNull();
+  });
+});
+
+describe('"Done, invoice made for this request" (owner, 2026-12-07)', () => {
+  const lines = [{ itemId: "a", itemName: "A", quantity: 4 }, { itemId: "b", itemName: "B", quantity: 2, fulfilledQuantity: 1 }];
+  it("what is left of a line", () => {
+    expect(remainingOf({ quantity: 4 })).toBe(4);
+    expect(remainingOf({ quantity: 4, fulfilledQuantity: 1 })).toBe(3);
+    expect(remainingOf({ quantity: 4, fulfilledQuantity: 9 })).toBe(0);
+  });
+  it("all: just all", () => {
+    expect(readFulfilForm(L, lines, { mode: "all", counts: {} })).toEqual({ errors: {}, payload: { all: true } });
+  });
+  it("not all: the counts typed, an empty or zero one left out, Arabic digits read", () => {
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { a: "3", b: "" } }).payload).toEqual({ lines: [{ itemId: "a", quantity: 3 }] });
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { a: "٢", b: "0" } }).payload).toEqual({ lines: [{ itemId: "a", quantity: 2 }] });
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { a: "4", b: "1" } }).payload).toEqual({ lines: [{ itemId: "a", quantity: 4 }, { itemId: "b", quantity: 1 }] });
+  });
+  it("never above what is left of the item, naming the item", () => {
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { a: "5" } }).errors).toEqual({ "count:a": "Only 4 left." });
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { b: "2" } }).errors).toEqual({ "count:b": "Only 1 left." });
+  });
+  it("a bad count, or no count at all, is refused with nothing to send", () => {
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { a: "1.5" } })).toEqual({ errors: { "count:a": "Type a whole number." } });
+    expect(readFulfilForm(L, lines, { mode: "some", counts: { a: "-1" } }).payload).toBeUndefined();
+    const none = readFulfilForm(L, lines, { mode: "some", counts: {} });
+    expect(none.payload).toBeUndefined();
+    expect(Object.keys(none.errors)).toEqual(["lines"]);
   });
 });
