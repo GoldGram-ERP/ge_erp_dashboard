@@ -17,10 +17,12 @@ import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
-import { REQUEST_KINDS, REQUEST_NOTE_MAX, customerOrderHref, isRequestDecider, latestAttemptText, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone, subStatusOf } from "./price-requests-rules";
+import { REQUEST_KINDS, REQUEST_NOTE_MAX, cancelReasonText, customerOrderHref, draftHrefOf, effectiveKind, expiresText, isRequestDecider, latestAttemptText, outOfStockIds, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone, subStatusOf } from "./price-requests-rules";
+import { entriesOf, type Board } from "./price-board-rules";
 import { ItemQuantities } from "@/components/fields/ItemQuantity";
 import { RequestLine } from "@/components/fields/RequestLine";
 import { buildRequestsConfig } from "./price-requests";
+import PriceRequestFulfilForm from "./price-request-fulfil-form";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
 
@@ -44,12 +46,18 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
   const [general, setGeneral] = useState("");
   const [saving, setSaving] = useState(false);
   const saveKey = useRef(newSaveKey());
+  // The stock of the form's branch (owner, 2026-12-07): the price board's own read, so whoever sees the board sees it, and the board's cache when the branch is the same.
+  // Any picked item out of stock makes it a reservation confirmation, shown read only instead of the choice.
+  const board = useQuery<Board>({ queryKey: ["price-board", branch], enabled: Boolean(branch), staleTime: 10_000, queryFn: () => api("/price-board", { query: { branchId: branch } }) });
+  const sellable = useMemo(() => (board.data ? new Map(entriesOf(board.data.brands).map((e) => [e.id, e.sellable])) : undefined), [board.data]);
+  const outIds = outOfStockIds(picked.map((p) => p.id), sellable);
+  const forced = outIds.length > 0;
   const touch = () => { saveKey.current = newSaveKey(); setGeneral(""); };
   useEffect(touch, [picked.map((p) => `${p.id}:${p.quantity}`).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit() {
     if (saving) return;
-    const r = readRequestForm(L, kind, picked.map((p) => ({ itemId: p.id, quantity: String(p.quantity) })));
+    const r = readRequestForm(L, effectiveKind(kind, forced), picked.map((p) => ({ itemId: p.id, quantity: String(p.quantity) })));
     const e = { ...r.errors };
     if (!isUser && !branch) e.branchId = L("اختار الفرع.", "Pick the branch.");
     setErrs(e);
@@ -72,6 +80,7 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
         else if (["branchId", "kind", "note", "lines"].includes(f.field)) fe[f.field] = texts[f.field] ?? L("مش صالح.", "Not valid.");
         else gen = texts[f.field] ?? tr.errorText(error.error);
       }
+      if (error.error.message === "noStockForWeight") gen = tr.errorText(error.error);   // the lines say which; this says why (owner, 2026-12-07)
       if (!Object.keys(fe).length && !gen) gen = tr.errorText(error.error);
       setErrs(fe); setGeneral(gen);
     }
@@ -82,10 +91,19 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
       {general && <Banner tone="error" live>{general}</Banner>}
       <Banner>{L("علّم على الأصناف من لوحة الأسعار واختار العدد، والطلب هيوصل للمحاسب على طول. هيجيلك إشعار لما يتقبل أو يترفض.", "Tick the items on the price board and set the counts; the accountant is told at once. You are notified when it is accepted or rejected.")}</Banner>
       <div className="grid gap-3 reg:grid-cols-2">
-        <Field label={L("نوع الطلب", "Request type")} required htmlFor="prq-kind" error={errs.kind || undefined}>
-          <Picker id="prq-kind" ariaLabel={L("نوع الطلب", "Request type")} placeholder={L("اختار", "Choose")} value={kind || null} invalid={Boolean(errs.kind)}
-            onChange={(v) => { touch(); setErrs((x) => ({ ...x, kind: "" })); setKind(v); }} options={REQUEST_KINDS.map((k) => ({ value: k, label: requestKindText(L, k) }))} />
-        </Field>
+        {forced ? (
+          <Field label={L("نوع الطلب", "Request type")} htmlFor="prq-kind-fixed">
+            <div id="prq-kind-fixed" className="flex flex-col gap-1.5" data-forced>
+              <span><Chip tone="lapis">{requestKindText(L, "confirm_reservation")}</Chip></span>
+              <span className="meta">{L("في صنف مفيش منه مخزون في الفرع، فالطلب بيتبعت «تأكيد حجز».", "An item has no stock in the branch, so the request is sent as a reservation confirmation.")}</span>
+            </div>
+          </Field>
+        ) : (
+          <Field label={L("نوع الطلب", "Request type")} required htmlFor="prq-kind" error={errs.kind || undefined}>
+            <Picker id="prq-kind" ariaLabel={L("نوع الطلب", "Request type")} placeholder={L("اختار", "Choose")} value={kind || null} invalid={Boolean(errs.kind)}
+              onChange={(v) => { touch(); setErrs((x) => ({ ...x, kind: "" })); setKind(v); }} options={REQUEST_KINDS.map((k) => ({ value: k, label: requestKindText(L, k) }))} />
+          </Field>
+        )}
         {!isUser && (
           <Field label={L("الفرع", "Branch")} required htmlFor="prq-branch" error={errs.branchId || undefined}>
             <Picker id="prq-branch" ariaLabel={L("الفرع", "Branch")} placeholder={L("اختار", "Choose")} value={branch || null} invalid={Boolean(errs.branchId)}
@@ -104,7 +122,7 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
               <div className="flex items-center gap-2" data-line={i}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{p.itemName}</span>
-                  <span className="meta">{p.brandName} · <span dir="ltr">{milligramsText(p.weightMg)} g</span></span>
+                  <span className="meta">{p.brandName} · <span dir="ltr">{milligramsText(p.weightMg)} g</span>{outIds.includes(p.id) && <> · <Chip tone="carnelian">{L("مفيش مخزون", "Out of stock")}</Chip></>}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-fill p-[3px]">
                   <Button iconOnly size="sm" variant="plain" icon={<Icons.Minus aria-hidden />} label={L("قطعة أقل", "One less")} disabled={p.quantity <= 1} onClick={() => onStep(p.id, -1)} />
@@ -200,6 +218,7 @@ export function BoardRequests({ openId, onClosed }: { openId?: string | null; on
                       </Chip>
                     )}
                   </span>
+                  {r.status === "cancelled" && r.cancelReason ? <span className="meta max-w-56 truncate" data-cancel-reason>{cancelReasonText(L, String(r.cancelReason), r.cancelledByName as string | null)}</span> : null}
                   <span className="meta whitespace-nowrap"><Ltr>{dateTimeText(r.createdAt)}</Ltr>{Number(r.notesCount) > 0 && <> · <Icons.MessageSquare aria-label={L("ملاحظات", "Notes")} className="inline size-3" /> <Ltr>{intText(Number(r.notesCount))}</Ltr></>}</span>
                 </span>
               </TapRow>
@@ -233,7 +252,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const [text, setText] = useState("");
   type Act = "preliminary" | "accepted" | "rejected" | "subAccepted" | "subRejected" | "cancel" | "note";
   const [busy, setBusy] = useState<"" | Act>("");
-  const [form, setForm] = useState<"" | "outcome" | "sub">("");   // main's outcome / new-attempt forms, hosted in this sheet
+  const [form, setForm] = useState<"" | "outcome" | "sub" | "fulfil">("");   // main's outcome / new-attempt forms, and "Done" (owner, 2026-12-07), hosted in this sheet
   const [fail, setFail] = useState("");
   const saveKey = useRef(newSaveKey());
   const notes: Rec[] = Array.isArray(full.notes) ? full.notes : [];
@@ -272,7 +291,9 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   // the backend's per-action flags (main, 2026-11-29) decide which buttons show
   const can = (k: string) => Boolean(full[k]);
   const decides = can("canPreliminary") || can("canAccept") || can("canReject") || can("canDecideSub");
-  const any = decides || can("canAddNote") || can("canCancel") || can("canPickOutcome") || can("canSubRequest");
+  const any = decides || can("canAddNote") || can("canCancel") || can("canPickOutcome") || can("canSubRequest") || can("canFulfil");
+  // After acceptance (owner, 2026-12-07): the requester opens the desk draft with the pieces still left, or says how many were sold. Only while some are left.
+  const draftHref = can("canFulfil") ? draftHrefOf(full) : null;
   const footer = form || !any ? undefined : (
     <div className="flex w-full flex-col gap-2">
       {(decides || can("canAddNote")) && <TextArea id="prq-sheet-note" aria-label={decides ? L("ملاحظة (لازم مع الرفض)", "Note (needed to reject)") : L("الملاحظة", "Note")} placeholder={L("اكتب ملاحظة…", "Write a note…")}
@@ -287,6 +308,8 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         {can("canAccept") && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
         {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{weight ? L("تأكيد مبدئي للمحاولة", "Confirm the attempt preliminarily") : L("قبول المحاولة", "Accept the attempt")}</Button>}
         {can("canPickOutcome") && <Button variant="primary" id="prq-outcome" onClick={() => setForm("outcome")}>{L("اختار نتيجة الطلب", "Choose the outcome")}</Button>}
+        {can("canFulfil") && <Button variant="soft" id="prq-fulfil" icon={<Icons.CheckCheck aria-hidden />} onClick={() => setForm("fulfil")}>{L("تم عمل الفاتورة للطلب", "Done: invoice made for this request")}</Button>}
+        {draftHref && <Button variant="primary" id="prq-draft" icon={<Icons.FilePlus aria-hidden />} onClick={() => router.push(draftHref)}>{L("اعمل مسودة", "Create a draft")}</Button>}
       </div>
     </div>
   );
@@ -295,7 +318,9 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }} kind="side" width="md" title={<>{L("طلب", "Request")} <Ltr>{code6(full.requestNumber)}</Ltr></>} footer={footer}>
       {form ? (form === "outcome"
         ? <PriceRequestOutcomeForm row={full} close={() => setForm("")} reload={formSaved} tr={tr} />
-        : <PriceSubRequestForm row={full} close={() => setForm("")} reload={formSaved} tr={tr} />) : <div className="flex flex-col gap-4">
+        : form === "fulfil"
+          ? <PriceRequestFulfilForm row={full} close={() => setForm("")} reload={formSaved} tr={tr} />
+          : <PriceSubRequestForm row={full} close={() => setForm("")} reload={formSaved} tr={tr} />) : <div className="flex flex-col gap-4">
         {fail && <Banner tone="error" live>{fail}</Banner>}
         {rec.isError && <Banner tone="warn" live>{L("ماعرفناش نجيب تفاصيل الطلب.", "Couldn't load the request.")}</Banner>}
         <Group>
@@ -304,6 +329,8 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
           <Row label={L("الفرع", "Branch")}>{full.branchName ?? "—"}</Row>
           <Row label={L("بعته", "Sent by")}>{full.requesterName ?? "—"}</Row>
           <Row label={L("الوقت", "Time")}><Ltr>{dateTimeText(full.createdAt)}</Ltr></Row>
+          {full.status === "cancelled" && full.cancelReason ? <Row label={L("سبب الإلغاء", "Why cancelled")}><span data-cancel-reason>{cancelReasonText(L, String(full.cancelReason), full.cancelledByName as string | null)}</span>{full.cancelledAt ? <> · <Ltr>{dateTimeText(full.cancelledAt)}</Ltr></> : null}</Row> : null}
+          {(full.status === "preliminary" || full.status === "rejected") && full.expiresAt ? <Row label={L("إلغاء تلقائي", "Auto-cancel")}><span data-expires>{expiresText(L, dateTimeText(String(full.expiresAt)))}</span></Row> : null}
           {full.decidedByName ? <Row label={L("القرار", "Decision")}>{full.decidedByName} · <Ltr>{dateTimeText(full.decidedAt)}</Ltr></Row> : null}
           {full.decisionNote ? <Row label={L("ملاحظة القرار", "Decision note")}>{full.decisionNote}</Row> : null}
           {full.outcome ? <Row label={L("نتيجة الطلب", "Outcome")}>{outcomeText(L, String(full.outcome))}</Row> : null}

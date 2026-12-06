@@ -24,7 +24,7 @@ import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
 import { PieceScanner } from "./piece-scanner";
-import { LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
+import { LINES_MAX, readCarried, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
@@ -41,17 +41,6 @@ import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
-/** The Price board's picked items (?items=id:n,id:n, counts 1..999), its branch (?branch=) and its side (?op=buy|sell, owner 2026-12-03)
- *  for a new draft. */
-export function readCarried(search = typeof window === "undefined" ? "" : window.location.search): { lines: DeskLine[]; branchId: string; operation: Operation | null } {
-  const q = new URLSearchParams(search);
-  const lines = (q.get("items") ?? "").split(",").flatMap((part) => {
-    const [itemId, n] = part.split(":"), count = Number(n);
-    return itemId && Number.isInteger(count) && count >= 1 && count <= 999 ? [{ itemId, count: String(count) }] : [];
-  });
-  const op = q.get("op");
-  return { lines, branchId: q.get("branch") ?? "", operation: op === "buy" || op === "sell" ? op : null };
-}
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
 type Scanned = { code: string; itemName: string; karat: string };
@@ -82,7 +71,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [accounts, setAccounts] = useState<Row[]>([]);
   const [branches, setBranches] = useState<Row[]>([]);
   const [price, setPrice] = useState<Row | null | undefined>(undefined);
-  const [type, setType] = useState("sale");
+  // A new draft from an accepted price request opens on its type (owner, 2026-12-07), read only; any other new draft starts as a sale.
+  const [type, setType] = useState<string>(() => (!row?.id && carried.type ? carried.type : "sale"));
   const [governorate, setGovernorate] = useState("");
   // A new draft from the Price board opens on the board's side (owner, 2026-12-03); a new Buy starts as a plain sale type, no discount, no rows.
   const [operation, setOperation] = useState<Operation>(() => (!row?.id && carried.operation === "buy" ? "buy" : "sell"));
@@ -334,7 +324,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       saveKey.current = newSaveKey();
       fill(saved);
       // the address names the draft, so a reload reopens it instead of an empty form
-      if (isNew) { const u = new URL(window.location.href); u.searchParams.set("new", "draft"); u.searchParams.set("open", String(saved.id)); u.searchParams.delete("held"); u.searchParams.delete("items"); u.searchParams.delete("branch"); window.history.replaceState(null, "", u); }
+      if (isNew) { const u = new URL(window.location.href); u.searchParams.set("new", "draft"); u.searchParams.set("open", String(saved.id)); u.searchParams.delete("held"); u.searchParams.delete("items"); u.searchParams.delete("branch"); u.searchParams.delete("type"); window.history.replaceState(null, "", u); }
       else void pp.refetch();
       toast(d("saved", { number: saved.draftNumber }));
       requestAnimationFrame(() => document.getElementById("sd-head")?.scrollIntoView({ block: "start", behavior: "auto" }));
@@ -668,7 +658,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     onChange={(v) => pick(() => { setOperation(v); if (v === "buy") { setType("sale"); setKind("amount"); setDisc(""); } setBanks([]); })} />
                   <Segmented label={L("المعدن", "Metal")} value={metal} options={metalItems.map((o) => ({ value: o.id, label: o.label }))}
                     onChange={(v) => pick(() => { setMetal(v); setLines([]); })} />
-                  {!buy && <Segmented label={L("النوع", "Type")} value={type} options={typeItems.map((o) => ({ value: o.id, label: o.label }))} onChange={(v) => pick(() => setType(v))} />}
+                  {!buy && (isNew && carried.type
+                    ? <Chip>{typeLabels[type] ?? type}</Chip>   // from an accepted request: fixed
+                    : <Segmented label={L("النوع", "Type")} value={type} options={typeItems.map((o) => ({ value: o.id, label: o.label }))} onChange={(v) => pick(() => setType(v))} />)}
                   {metal === "silver" && !rsv && <Segmented label={L("التغليف", "Wrapping")} value={wrapping} onChange={(v) => pick(() => setWrapping(v))}
                     options={[{ value: "wrapped" as Wrapping, label: L("متغلفة", "Wrapped") }, { value: "unwrapped" as Wrapping, label: L("من غير تغليف", "Unwrapped") }]} />}
                 </div>

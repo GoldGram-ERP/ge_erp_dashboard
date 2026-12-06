@@ -1,7 +1,9 @@
 "use client";
 // A new attempt inside a refused price request (owner, 2026-11-29), one workspace page: the items, their counts and an optional note. Sent to the accountant, who accepts or
-// refuses it. It must be sent within 10 minutes of the refusal.
-import { useRef, useState } from "react";
+// refuses it. It must be sent before the request runs out (15 minutes with no action by anyone, owner 2026-12-07). An attempt of a confirm weight request offers only the
+// items with stock in the request's branch (the backend refuses the others), read from the price board's own stock.
+import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { CustomFormProps } from "@/lib/engine-types";
 import { backendFieldErrors } from "@/lib/fields";
@@ -10,13 +12,19 @@ import { toast } from "@/components/engine";
 import { Button, Textarea } from "@/components/ui";
 import { revealFirstError } from "@/lib/submit-guard";
 import { ErrBox, code6 } from "./sales-form-parts";
+import { entriesOf, type Board } from "./price-board-rules";
 import { ItemCountLines } from "@/components/fields/ItemCountLines";
 import { lineErrorOf, useRequestItems } from "./price-request-lines";
 import { REQUEST_LINES_MAX, REQUEST_NOTE_MAX, blankRequestLine, readRequestLines, type RequestLineForm } from "./price-requests-rules";
 
 export default function PriceSubRequestForm({ row, close, reload, tr }: CustomFormProps) {
   const { t, L } = tr;
-  const items = useRequestItems();
+  const everyItem = useRequestItems();
+  const weight = row?.kind === "confirm_weight";
+  const board = useQuery<Board>({ queryKey: ["price-board", String(row?.branchId ?? "")], enabled: weight && Boolean(row?.branchId), staleTime: 10_000, queryFn: () => api("/price-board", { query: { branchId: String(row?.branchId) } }) });
+  const inStock = useMemo(() => (board.data ? new Set(entriesOf(board.data.brands).filter((e) => e.sellable).map((e) => e.id)) : undefined), [board.data]);
+  // not heard yet: all are offered (the backend still refuses an item without stock)
+  const items = weight && inStock ? everyItem.filter((it) => inStock.has(String(it.id))) : everyItem;
   const [lines, setLines] = useState<RequestLineForm[]>([blankRequestLine()]);
   const [note, setNote] = useState("");
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -62,6 +70,7 @@ export default function PriceSubRequestForm({ row, close, reload, tr }: CustomFo
         {row?.decisionNote ? <div className="note">{L("سبب الرفض", "Why it was refused")}: {String(row.decisionNote)}</div> : null}
         <div className="help">
           {L("اختر الأصناف والعدد.", "Pick the items and counts.")}
+          {weight ? <> {L("تأكيد الوزن للأصناف اللي ليها مخزون بس.", "A weight confirmation is for items with stock only.")}</> : null}
           {row?.expiresAt ? <> {L("لازم تبعته قبل", "Send it before")} <bdi dir="ltr">{dateTimeText(String(row.expiresAt))}</bdi>.</> : null}
         </div>
         <ItemCountLines L={L} idPrefix="prq" items={items} lines={lines} errs={errs} max={REQUEST_LINES_MAX} onChange={change} />

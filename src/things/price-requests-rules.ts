@@ -53,10 +53,17 @@ export const isOutcome = (v: string): v is Outcome => (PICKABLE_OUTCOMES as read
 export const customerOrderHref = (me: Person, orderId: unknown): string | null =>
   typeof orderId === "string" && orderId !== "" && me?.screens?.includes("gold-sales/customer-orders") ? `/sales/customer-orders?open=${encodeURIComponent(orderId)}` : null;
 
-export const cancelReasonText = (L: L, reason: string): string =>
-  reason === "expired" ? L("انتهت مهلة الـ10 دقائق من غير محاولة جديدة", "The 10 minutes ran out with no new attempt")
-    : reason === "order_cancelled" ? L("تم إلغاء طلب العميل", "The customer order was cancelled")
-      : L("ألغاه صاحب الطلب", "Cancelled by the sender");
+/** After the first decision a request with no real action by anyone for this long is cancelled by itself (owner, 2026-12-07; the backend's INACTIVITY_WINDOW_MS). */
+export const INACTIVITY_MINUTES = 15;
+
+/** Why a request was cancelled (owner, 2026-12-07): by itself for the time, by its sender by hand (with their name), or with its customer order. */
+export const cancelReasonText = (L: L, reason: string, by?: string | null): string =>
+  reason === "expired" ? L(`اتلغى تلقائي: ${INACTIVITY_MINUTES} دقيقة من غير أي حركة`, `Cancelled by itself: ${INACTIVITY_MINUTES} minutes with no action`)
+    : reason === "order_cancelled" ? L("اتلغى مع طلب العميل", "Cancelled with its customer order")
+      : by ? L(`اتلغى بواسطة ${by}`, `Cancelled by ${by}`) : L("اتلغى بواسطة صاحب الطلب", "Cancelled by the sender");
+
+/** The warning on a preliminary or refused request: when it is cancelled by itself if nothing happens (the backend's expiresAt). */
+export const expiresText = (L: L, time: string): string => L(`هيتلغي تلقائي الساعة ${time} لو مفيش أي حركة`, `Cancelled by itself at ${time} if nothing happens`);
 
 /** The status of one new attempt: a waiting one inside a cancelled request is cancelled with it. */
 export const subStatusOf = (subStatus: string, requestStatus: string): string => (subStatus === "pending" && requestStatus === "cancelled" ? "cancelled" : subStatus);
@@ -103,6 +110,13 @@ export function readRequestLines(L: L, lines: readonly RequestLineForm[]): { err
   return { errors, lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantityOf(l.quantity) as number })) };
 }
 
+/** Which of the picked items have no stock in the form's branch (owner, 2026-12-07). `sellable`: item id -> in stock and switched on, from the price board of that branch.
+ *  Not heard yet (undefined): none, so nothing is forced before the board answers; the backend still refuses a confirm weight with an item out of stock. */
+export const outOfStockIds = (ids: readonly string[], sellable: ReadonlyMap<string, boolean> | undefined): string[] => (sellable === undefined ? [] : ids.filter((id) => sellable.get(id) !== true));
+
+/** The type a send form really sends (owner, 2026-12-07): with any picked item out of stock it can only be a reservation confirmation, whatever was chosen before. */
+export const effectiveKind = (kind: string, anyOutOfStock: boolean): string => (anyOutOfStock ? "confirm_reservation" : kind);
+
 /** The send form -> the errors by field (`kind` and the lines'), or the payload. The type is required. */
 export function readRequestForm(L: L, kind: string, lines: readonly RequestLineForm[]): { errors: Record<string, string>; payload?: { kind: RequestKind; lines: RequestLinePayload[] } } {
   const read = readRequestLines(L, lines);
@@ -130,4 +144,52 @@ export function readOutcomeForm(tr: Tr, form: OutcomeForm): { errors: Record<str
   if (phoneError) errors.customerPhone = phoneError;
   if (Object.keys(errors).length > 0) return { errors };
   return { errors, payload: { outcome: form.outcome, customerName: name, customerPhone: phone, ...(note ? { note } : {}) } };
+}
+
+// ── After a request is accepted (owner, 2026-12-07) ──
+
+/** The type of the desk draft an accepted request opens (the desk's own names): a reservation confirmation is a reservation; a weight confirmation follows the outcome the
+ *  sender picked (sale, handover, delivery = shipping). A customer order, or no outcome, opens no draft: null. */
+export type DraftType = "sale" | "handover" | "shipping" | "reservation";
+export const draftTypeOfRequest = (kind: string, outcome: string | null | undefined): DraftType | null => {
+  if (kind === "confirm_reservation") return "reservation";
+  if (kind !== "confirm_weight") return null;
+  return ({ sale: "sale", handover: "handover", delivery: "shipping" } as Record<string, DraftType>)[String(outcome ?? "")] ?? null;
+};
+
+export type AcceptedLine = { itemId: string; itemName?: string; quantity: number; fulfilledQuantity?: number };
+/** What is left of an accepted line: its pieces less the ones said sold (the backend's remainingOf). */
+export const remainingOf = (line: { quantity: number; fulfilledQuantity?: number | null }): number => Math.max(0, Number(line.quantity) - Number(line.fulfilledQuantity ?? 0));
+
+/** The address of the new desk draft for an accepted request: the pieces still left of each accepted item, the request's branch and the draft type (locked on the desk).
+ *  null when there is no type for it, or nothing is left. */
+export function draftHrefOf(request: { branchId?: unknown; kind?: unknown; outcome?: unknown; acceptedLines?: unknown; lines?: unknown }): string | null {
+  const type = draftTypeOfRequest(String(request.kind ?? ""), request.outcome as string | null | undefined);
+  const lines = (Array.isArray(request.acceptedLines) ? request.acceptedLines : Array.isArray(request.lines) ? request.lines : []) as AcceptedLine[];
+  const items = lines.flatMap((l) => (remainingOf(l) > 0 ? [`${l.itemId}:${remainingOf(l)}`] : []));
+  if (!type || items.length === 0) return null;
+  const q = new URLSearchParams({ new: "draft", op: "sell", ...(request.branchId ? { branch: String(request.branchId) } : {}), type, items: items.join(",") });
+  return `/sales/desk?${q.toString()}`;
+}
+
+export type FulfilForm = { mode: "all" | "some"; counts: Record<string, string> };
+export type FulfilPayload = { all: true } | { lines: { itemId: string; quantity: number }[] };
+/** "Done, invoice made for this request": all that is left, or a count per item, each from 1 up to what is left of it; an empty or 0 count leaves the item out, and
+ *  at least one item must have a count. Errors by `count:<itemId>` and `lines`. */
+export function readFulfilForm(L: L, lines: readonly AcceptedLine[], form: FulfilForm): { errors: Record<string, string>; payload?: FulfilPayload } {
+  if (form.mode === "all") return { errors: {}, payload: { all: true } };
+  const errors: Record<string, string> = {};
+  const sent: { itemId: string; quantity: number }[] = [];
+  for (const line of lines) {
+    const left = remainingOf(line);
+    const typed = latinNumber((form.counts[line.itemId] ?? "").trim());
+    if (typed === "" || /^0+$/.test(typed)) continue;
+    const n = /^\d{1,3}$/.test(typed) ? Number(typed) : 0;
+    if (n < 1) errors[`count:${line.itemId}`] = L("اكتب عدد صحيح.", "Type a whole number.");
+    else if (n > left) errors[`count:${line.itemId}`] = L(`الباقي ${left} بس.`, `Only ${left} left.`);
+    else sent.push({ itemId: line.itemId, quantity: n });
+  }
+  if (Object.keys(errors).length === 0 && sent.length === 0) errors.lines = L("اكتب عدد القطع اللي اتباعت من صنف واحد على الأقل.", "Type how many pieces were sold, for at least one item.");
+  if (Object.keys(errors).length > 0) return { errors };
+  return { errors, payload: { lines: sent } };
 }

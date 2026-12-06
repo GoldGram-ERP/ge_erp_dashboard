@@ -421,6 +421,7 @@ Object.assign(APP, {
   "common.fieldErrors.incomplete": ["هذا الصنف بلا وزن أو مصنعية: أكمله في صفحة الأصناف", "This item has no weight or workmanship: complete it on the Items screen"],
   "errors.draftLocked": ["لم تُحفظ: أُنشئت هذه المسودة يوم {day} وقُفلت. لم يبقَ إلا الحذف.", "Not saved: this draft was made on {day} and is locked. Only Delete remains."],
   "errors.draftWithAccountant": ["لم يتم ذلك: أُرسلت هذه المسودة إلى المحاسب، ولا يعدّلها أو يحذفها إلا المحاسب أو المدير.", "Not done: this draft was sent to the accountant. Only the accountant or an Admin can edit or delete it."],
+  "errors.noStockForWeight": ["لم يتم الإرسال: طلب تأكيد الوزن لا يضم إلا أصنافًا لها مخزون في الفرع. احذف الصنف الذي لا مخزون له، أو أرسله «تأكيد حجز».", "Not sent: a weight confirmation holds only items with stock in the branch. Remove the item with no stock, or send a reservation confirmation."],
   "errors.draftCompleted": ["اكتملت هذه المسودة وصارت فاتورة، فلا تُعدَّل ولا تُحذف ولا تُتمّ مرة أخرى.", "This draft is already completed. It cannot be edited, deleted or completed again."],
   "errors.draftItemsMismatch": ["القطع الممسوحة لا تطابق أصناف المسودة وعددها. راجع الجدول وامسح من جديد.", "The scanned pieces do not match the draft's items and counts. Check the table and scan again."],
   "errors.salesDraftNotFound": ["لم يتم العثور على هذه المسودة.", "This draft was not found."],

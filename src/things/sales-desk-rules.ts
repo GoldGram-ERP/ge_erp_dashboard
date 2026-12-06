@@ -6,6 +6,7 @@ import { passportText } from "@/lib/phone";
 import type { Tr } from "@/lib/t";
 import { customerRules } from "./sales-form-parts";
 import { LINES_MAX, bankPaid, cashPaid, paymentErrors, type Bank } from "./sales-invoices-math";
+import type { Operation } from "./sales-desk-quote";
 
 export { LINES_MAX };
 
@@ -183,3 +184,20 @@ export function paymentMethodsOf(d: DraftMoney): DeskPayMethod[] {
 
 /** A completed Buy that made new pieces: they have codes and labels to look at and print (owner, 2026-11-29). */
 export const madeLabels = (draft: { boughtPieces?: unknown } | null | undefined): boolean => Array.isArray(draft?.boughtPieces) && draft.boughtPieces.length > 0;
+
+/** The draft types an accepted price request may open (owner, 2026-12-07): the desk's own names. */
+export const CARRIED_TYPES = ["sale", "handover", "shipping", "reservation"] as const;
+export type CarriedType = (typeof CARRIED_TYPES)[number];
+
+/** The Price board's picked items (?items=id:n,id:n, counts 1..999), its branch (?branch=) and its side (?op=buy|sell, owner 2026-12-03)
+ *  for a new draft. An accepted price request also names the draft type (?type=, owner 2026-12-07): the new draft opens on it, and it cannot be changed. */
+export function readCarried(search = typeof window === "undefined" ? "" : window.location.search): { lines: DeskLine[]; branchId: string; operation: Operation | null; type: CarriedType | null } {
+  const q = new URLSearchParams(search);
+  const lines = (q.get("items") ?? "").split(",").flatMap((part) => {
+    const [itemId, n] = part.split(":"), count = Number(n);
+    return itemId && Number.isInteger(count) && count >= 1 && count <= 999 ? [{ itemId, count: String(count) }] : [];
+  });
+  const op = q.get("op");
+  const type = q.get("type");
+  return { lines, branchId: q.get("branch") ?? "", operation: op === "buy" || op === "sell" ? op : null, type: (CARRIED_TYPES as readonly string[]).includes(type ?? "") ? (type as CarriedType) : null };
+}
