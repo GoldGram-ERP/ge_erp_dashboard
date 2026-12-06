@@ -34,8 +34,12 @@ for (const lang of LANGS as Lang[]) {
     const { api, items, remove } = await seedItems(tag);
     const [A, B, C, D] = items.map((i) => i.id);
     try {
+      // The switch "update the workmanship of all unsold pieces" is on by default (owner, 2026-12-06), so this save reprices pieces and the backend
+      // needs today's gold price for it (409 noGoldPriceToday without one), as the item edit examples need a saved price.
+      expect((await api('GET', '/gold-prices/today')).status).toBe(200);
       const seen = await capture(browser, /\/api\/items\/fees/, ['PATCH']);
       await go('superadmin', GO, lang);
+      expect(await browser.locator('#fee-update-unsold').isChecked()).toBe(true);   // on by default
       await browser.locator('#fee-q').fill(tag);
       await expect.poll(() => browser.locator('#fees-body tr').count()).toBe(4);
       await shot(`item-fees-${lang}-1-list`);
@@ -83,6 +87,7 @@ for (const lang of LANGS as Lang[]) {
       expect(await fees(api, D)).toBe('12.00/7.25');
       expect(seen.length).toBe(1);
       expect(seen[0].body.changes).toHaveLength(4);
+      expect(seen[0].body.updateUnsoldPieces).toBe(true);   // the switch is always said, on here
       expect(seen[0].body.changes.find((c: any) => c.id === A)).toEqual({ id: A, workmanshipValue: '20.00', cashbackValue: '1.00' });
       await expect.poll(() => browser.locator('#fees-body tr[data-state=changed]').count()).toBe(0);   // the table was reloaded: nothing is marked
       await shot(`item-fees-${lang}-5-saved`);

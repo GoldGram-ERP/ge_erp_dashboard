@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBulk, cellState, changesOf, filterRows, invalidCount, refusals, rowState, setEdit, shown, toRows, type Edits, type FeeItem, type FeeRow } from "./item-fees-rules";
+import { applyBulk, cellState, changesOf, filterRows, invalidCount, refusals, rowState, saveBody, setEdit, shown, toRows, type Edits, type FeeItem, type FeeRow } from "./item-fees-rules";
 
 const item = (n: number, over: Partial<FeeItem> = {}): FeeItem => ({
   id: `id-${n}`, itemCode: n, itemName: `Ring ${n}`, categoryId: n % 2 ? "cat-a" : "cat-b", categoryName: n % 2 ? "Rings" : "Bracelets", karat: n % 3 ? "21" : "18",
@@ -45,6 +45,12 @@ describe("the diff of what was typed against what is saved", () => {
   it("sends both values of a changed row, with two decimals", () => {
     const e = setEdit({}, rows[0], "cashback", "3.5");
     expect(changesOf(rows, e)).toEqual([{ id: "id-1", workmanshipValue: "12.50", cashbackValue: "3.50" }]);
+  });
+  it("says whether the unsold pieces follow, always: on sends true, off sends false (owner, 2026-12-06)", () => {
+    const changes = changesOf(rows, setEdit({}, rows[0], "workmanship", "20"));
+    expect(saveBody(changes, true)).toEqual({ changes, updateUnsoldPieces: true });
+    expect(saveBody(changes, false)).toEqual({ changes, updateUnsoldPieces: false });
+    expect(Object.keys(saveBody(changes, false))).toContain("updateUnsoldPieces");   // never left out, so off is never the server's default
   });
   it("accepts Arabic digits, as the item form does", () => {
     expect(changesOf(rows, setEdit({}, rows[0], "workmanship", "٢٠٫٢٥"))[0].workmanshipValue).toBe("20.25");
