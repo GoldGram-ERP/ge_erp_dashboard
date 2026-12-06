@@ -73,6 +73,10 @@ export function changesOf(rows: FeeRow[], edits: Edits): FeeChange[] {
 }
 export const invalidCount = (rows: FeeRow[], edits: Edits) => rows.filter((r) => rowState(r, edits) === "invalid").length;
 
+/** The body of the save (owner, 2026-12-06): the changes, and whether the unsold pieces of the items whose workmanship changed follow it (the switch,
+ *  on by default, as on one item's edit). Always said, so off is "do not touch the pieces" and never "the server's default". */
+export const saveBody = (changes: FeeChange[], updateUnsoldPieces: boolean): { changes: FeeChange[]; updateUnsoldPieces: boolean } => ({ changes, updateUnsoldPieces });
+
 /** The save's answer to a refusal: `fields` as [{field:"changes.2.workmanshipValue", message}] (or an object of the same), mapped to the item sent at that index. */
 export type Refusal = { id: string; itemName: string; field: Field | null; message: string };
 export function refusals(error: { fields?: unknown } | undefined, sent: FeeChange[], rows: FeeRow[]): Refusal[] {
