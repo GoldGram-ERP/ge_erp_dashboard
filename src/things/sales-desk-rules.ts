@@ -81,13 +81,15 @@ export function plannedAgainst(total: number, cash: string, banks: (Bank & { met
   return { errors: paymentErrors(cash, forMath(banks), "none"), planned, left: total - planned, over: planned > total };
 }
 
-export type LockDraft = { status: string; locked: boolean; createdDay: string; operation?: string };
-/** What the screen says about a draft's edit state, from the server's own `locked` and `createdDay` (the client never works out midnight). */
+export type LockDraft = { status: string; locked: boolean; createdDay: string; operation?: string; sentLocked?: boolean };
+/** What the screen says about a draft's edit state, from the server's own `locked`, `sentLocked` and `createdDay` (the client never works out midnight).
+ *  `sentLocked` (owner, 2026-12-06): sent to the accountant, so this person may no longer edit or delete it; Complete is not affected. */
 export function lockNote(d: LockDraft, tr: Tr): { state: "editable" | "locked" | "completed" | "reserved" | "deleted"; text: string } {
   const t = (k: string, v?: Record<string, string | number>) => tr.t("gold-sales", `salesDesk.lock.${k}`, v);
   if (d.status === "completed") return { state: "completed", text: t(d.operation === "buy" ? "bought" : "completed") };
   if (d.status === "reserved") return { state: "reserved", text: t("reserved") };
   if (d.status === "deleted") return { state: "deleted", text: t("deleted") };
+  if (d.sentLocked) return { state: "locked", text: t("withAccountant") };
   return d.locked ? { state: "locked", text: t("reason", { day: d.createdDay }) } : { state: "editable", text: t("editable") };
 }
 

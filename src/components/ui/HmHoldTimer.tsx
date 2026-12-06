@@ -1,6 +1,6 @@
 "use client";
 // The price-hold timer card (owner, 2026-11-26): a ring that empties with the window, the big countdown, the window («مبيعات · n» /
-// «محاسب · n»), «السعر ثابت لحد ...» and the held 21 (or silver) sell price. It only shows the numbers it is given.
+// «محاسب · n»), a line only when the price has stopped, and the held 21 (or silver) sell price. It only shows the numbers it is given.
 import { useReducedMotion } from "motion/react";
 import { Chip, Group } from "@/components/hallmark";
 import { piastresText, timeText } from "@/lib/format";
@@ -35,11 +35,10 @@ export function HmHoldTimer({ stage, state, windowNumber, startsAt, endsAt, left
         </svg>
         <span className="grid min-w-0 flex-1 gap-0.5">
           <b dir="ltr" role="timer" aria-label={L("الوقت الباقي", "Time left")} className={`justify-self-start text-[2rem] font-bold leading-none tracking-[-0.02em] tabular-nums ${ending ? "text-[var(--amber)]" : "text-label"}`}>{left === null ? "—" : mmss(left)}</b>
-          <span className="text-body font-semibold text-label">{stopped
-            ? (state === "ended" ? L(`خلصت مهلة المحاسب ${until}`, `Accountant time ended ${until}`)
-              : stage === "accountant" ? L("السعر وقف آخر اليوم: سجّل الفلوس تاني عشان يبدأ من جديد", "The price stopped at day end: record the money again to start again")
-              : L("السعر وقف آخر اليوم: عدّل المسودة عشان يبدأ من جديد", "The price stopped at day end: edit the draft to start again"))
-            : L(`السعر ثابت لحد ${until}`, `Price held until ${until}`)}</span>
+          {/* while it runs the line «السعر ثابت لحد ...» is gone (owner, 2026-12-06): the countdown says it; only a stopped price explains itself */}
+          {stopped && <span className="text-body font-semibold text-label">{state === "ended" ? L(`خلصت مهلة المحاسب ${until}`, `Accountant time ended ${until}`)
+            : stage === "accountant" ? L("السعر وقف آخر اليوم: سجّل الفلوس تاني عشان يبدأ من جديد", "The price stopped at day end: record the money again to start again")
+            : L("السعر وقف آخر اليوم: عدّل المسودة عشان يبدأ من جديد", "The price stopped at day end: edit the draft to start again")}</span>}
           <span className="meta">{silver ? L("فضة · بيع", "Silver · sell") : L("عيار 21 · بيع", "Karat 21 · sell")} <span dir="ltr" className="tabular-nums">{held === null ? "—" : piastresText(held)}</span></span>
         </span>
       </div>

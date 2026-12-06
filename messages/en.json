@@ -983,7 +983,8 @@
   "piecesNotAlike": "{reason, select, karat {The new piece has another karat.} weight {The new piece has another weight.} category {The new piece is of another category.} sameBrand {The new piece is the same brand. Pick another brand.} other {The new piece cannot take this one's place.}}",
   "priceChanged": "The price changed. Check the new total and enter the payment.",
   "invoiceEmpty": "This invoice is empty after a change of branch. Add pieces with Edit first.",
-  "treasuryNameTaken": "Another treasury of this branch already has this name."
+  "treasuryNameTaken": "Another treasury of this branch already has this name.",
+  "draftWithAccountant": "Not done: this draft was sent to the accountant. Only the accountant or an Admin can edit or delete it."
  },
  "expenses": {
   "expenseTypes": {
@@ -2287,7 +2288,8 @@
     "completed": "This draft is completed and became an invoice, so it cannot be edited.",
     "reserved": "This draft is confirmed and became a reservation, so it cannot be edited.",
     "deleted": "This draft is deleted.",
-    "bought": "This draft is completed and the return was made, so it cannot be edited."
+    "bought": "This draft is completed and the return was made, so it cannot be edited.",
+    "withAccountant": "This draft was sent to the accountant, so only the accountant or an Admin can edit or delete it."
    },
    "delete": "Delete the draft",
    "deleteAsk": "Delete draft number {number}? Afterwards it stays visible, read only, under Deleted.",

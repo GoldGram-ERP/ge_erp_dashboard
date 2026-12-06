@@ -71,6 +71,11 @@ describe("lock note", () => {
     expect(lockNote({ status: "open", locked: false, createdDay: "2026-11-05" }, tr)).toEqual({ state: "editable", text: "salesDesk.lock.editable" });
     expect(lockNote({ status: "open", locked: true, createdDay: "2026-11-04" }, tr)).toEqual({ state: "locked", text: 'salesDesk.lock.reason|{"day":"2026-11-04"}' });
   });
+  it("a draft sent to the accountant says so, locked for this person at any hour (owner, 2026-12-06), before and after midnight", () => {
+    expect(lockNote({ status: "open", locked: false, createdDay: "2026-11-05", sentLocked: true }, tr)).toEqual({ state: "locked", text: "salesDesk.lock.withAccountant" });
+    expect(lockNote({ status: "open", locked: true, createdDay: "2026-11-04", sentLocked: true }, tr)).toEqual({ state: "locked", text: "salesDesk.lock.withAccountant" });
+    expect(lockNote({ status: "open", locked: false, createdDay: "2026-11-05", sentLocked: false }, tr).state).toBe("editable");   // the accountant and an Admin
+  });
   it("a completed or deleted draft says so, whatever `locked` is", () => {
     expect(lockNote({ status: "completed", locked: false, createdDay: "2026-11-05" }, tr).state).toBe("completed");
     expect(lockNote({ status: "deleted", locked: true, createdDay: "2026-11-04" }, tr).state).toBe("deleted");
