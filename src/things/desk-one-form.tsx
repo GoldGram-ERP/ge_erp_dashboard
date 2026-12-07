@@ -39,7 +39,7 @@ import { buildDeskMessage } from "./sales-desk-whatsapp";
 import { PriceHistory, Settlement, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
-import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
+import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, heldMatchesQuote, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
@@ -315,7 +315,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     const body = {
       ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, ...(shipping ? { deliveryGovernorate: governorate } : {}), salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
-      ...(isNew && local && !rsv && !buy ? { heldFromBoard: local.held } : {}),
+      ...(isNew && local && !buy && (!rsv || heldMatchesQuote(local.held, quote.q, metal)) ? { heldFromBoard: local.held } : {}),
       ...(waNote.trim() || draft?.note ? { note: waNote.trim() } : {}),
       ...receiverBody(receiver, Boolean(draft?.receiverName)),
     };
@@ -492,9 +492,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The seller (اسم البائع) and the creator (اسم المستخدم), kept apart since backend #223. A saved draft: its own (an older one's seller is its creator).
   const sellerName = (draft ? draft.sellerName || draft.employeeName : sellers.find((x) => x.id === sellerId)?.name as string | undefined) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
-  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
+  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), ...(receiver.on ? { receiverName: receiver.name.trim(), receiverNationalId: latinNumber(receiver.nationalId.trim()) } : {}), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
   // the local window of a new draft (before its first save): it ends one sales window after its snapshot
-  const localOn = isNew && !row?.id && !rsv && !buy && salesWindow > 0 && local;
+  const localOn = isNew && !row?.id && !buy && salesWindow > 0 && local;   // a reservation too (owner, 2026-12-07)
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
   const heldUntil = pp.data?.stage === "sales" && pp.data.current && !pp.data.off ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
   const waShown = shownMessage(waText, heldUntil, waNote);

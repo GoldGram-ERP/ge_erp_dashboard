@@ -11,7 +11,7 @@ import type { Column, MakeConfig, Row, ThingConfig } from "@/lib/engine-types";
 import { addDays, dateTimeText, intText, latinNumber, milligramsText, monthStart, piastresText, today } from "@/lib/format";
 import { useSession } from "@/stores/session";
 import { Kv, Ltr, Section, ThingPage, cellNode } from "@/components/engine";
-import { LAYOUTS, downloadInvoicePdf, openPrint } from "./sales-invoices-print";
+import { downloadInvoicePdf, openPrint } from "./sales-invoices-print";
 import { GiftPrintBox } from "./sales-gift";
 import { CustomPrintBox } from "@/components/invoice/CustomPrintBox";
 import { ChangeInvoiceBranch } from "@/components/fields/ChangeInvoiceBranch";
@@ -226,7 +226,8 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
         // Switch pieces: shown when the server says this user may now (as Edit, with pieces, not handed over, not from a reservation).
         { id: "switch", label: L("تبديل القطع", "Switch pieces"), icon: "refresh", when: (r: Row) => !!r.switchable, run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("switchPieces", r); } },
         { id: "branch", label: L("تغيير الفرع", "Change branch"), icon: "refresh", when: (r: Row) => !!r.branchMovable && hasAction(useSession.getState().me, "change-invoice-branch"), run: (r: Row, h: { close: () => void; openForm: (id: string, row?: Row | null) => void }) => { h.close(); h.openForm("changeBranch", r); } },
-        ...LAYOUTS.filter((layout) => layout !== "gift").map((layout) => ({ id: `print-${layout}`, label: t("gold-sales", `prints.layouts.${layout}`), icon: "print", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => { openPrint(r.id, layout, tr); } })),
+        // the A5 invoice only: no thermal, receipt or star print (owner, 2026-12-07). Reservation and delivery invoices take these actions too.
+        { id: "print-a4", label: t("gold-sales", "prints.layouts.a4"), icon: "print", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => { openPrint(r.id, "a4", tr); } },
         // Download as PDF (owner, 2026-12-02): the A5 invoice as a file.
         { id: "pdf", label: L("تحميل PDF", "Download PDF"), icon: "download", when: (r: Row) => !r.deletedAt && (r.lines?.length ?? 0) > 0, run: (r: Row) => downloadInvoicePdf(r.id, "a4", tr) }],   // awaited: the button waits while the file is made
       // Edit (issue #175) is the first action, shown when the server says this user may edit it now. Delete marks it, puts its pieces back for sale and gives back cash and bank.

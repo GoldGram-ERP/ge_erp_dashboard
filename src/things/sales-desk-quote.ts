@@ -47,6 +47,11 @@ export type Quote = {
   lines: { itemId: string; itemName: string; karat: string; weightMg: number; quantity: number; feePerGram: number; pricePiastres: number }[];
 };
 
+/** Whether the price held on screen is the one the shown total was priced at (owner, 2026-12-07: a reservation shows its timer before the save). A reservation is
+ *  paid exactly, so it is saved at the held price only then; if the price moved inside the window, it is saved at the live price, which the total shows. */
+export const heldMatchesQuote = (held: { sell21: number; silverSell?: number | null }, q: Pick<Quote, "goldPriceUsed">, metal: Metal): boolean =>
+  q.goldPriceUsed === (metal === "silver" ? held.silverSell : held.sell21);
+
 /** A typed price: "" is none, a valid one is sent as typed (Latin digits), anything else is `invalid`. */
 export const manualPrice = (typed: string): { value?: string; invalid: boolean } => {
   const t = latinNumber(typed.trim());
@@ -67,7 +72,7 @@ export function quoteBody(f: QuoteForm, payment: Payment = f.payment): QuoteBody
     ...(typed.value ? { [sell ? "manualSellPrice" : "manualBuyPrice"]: typed.value } : {}), lines };
 }
 
-export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; rows: PayRow[]; delivery?: { name: string; amount: number } };
+export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; receiverName?: string; receiverNationalId?: string; rows: PayRow[]; delivery?: { name: string; amount: number } };
 /** The WhatsApp builder's input from the form and the quote (`cash`: the same quote paid in cash, the "before Visa" total). */
 /** The message as shown and copied: the reference text, then until when the price holds, then the desk's note (owner, 2026-12-01). Both are
  *  added after the text, which stays the reference's own. */
@@ -79,7 +84,7 @@ export function shownMessage(text: string, heldUntil: string, note: string): str
 export function messageInput(f: QuoteForm, q: Quote, cash: Quote | null, p: MessageParts): DeskMessageInput {
   const sell = f.operation === "sell", visa = sell && f.payment === "visa";
   return {
-    date: p.date, branch: p.branch, channel: p.channel, seller: p.seller, customer: p.customer, nationalId: p.nationalId, passport: p.passport, phone: p.phone, operation: f.operation, metal: f.metal,
+    date: p.date, branch: p.branch, channel: p.channel, seller: p.seller, customer: p.customer, nationalId: p.nationalId, passport: p.passport, phone: p.phone, receiverName: p.receiverName, receiverNationalId: p.receiverNationalId, operation: f.operation, metal: f.metal,
     payment1: PAYMENT_NAMES[p.rows[0]?.method ?? f.payment], ...(p.rows.length > 1 ? { payments: p.rows.map((r) => ({ name: PAYMENT_NAMES[r.method], amount: r.amountPiastres })) } : {}),
     discount: sell && f.discount?.kind === "percent" ? f.discount.value : 0, ...(sell && f.discount?.kind === "amount" ? { discountAmount: f.discount.value } : {}), visa, visaPercent: VISA_PERCENT, basePrice21: q.goldPriceUsed / 100, finalPrice21: q.pricePerGram21 / 100, manual: q.manualPriceUsed,
     lines: q.lines.map((l) => ({ productName: l.itemName, quantity: l.quantity, feePerGram: l.feePerGram / 100, wrapping: f.metal === "silver" ? f.wrapping : undefined })),
