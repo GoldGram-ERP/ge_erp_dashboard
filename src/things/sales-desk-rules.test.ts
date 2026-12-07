@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import {  describe, expect, it } from "vitest";
 import { noCounterSale } from "@/lib/actions";
-import { madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
+import { linesLockedOf, madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
 const tr: any = { t: (_ns: string, key: string, v?: Record<string, unknown>) => (v ? `${key}|${JSON.stringify(v)}` : key) };
@@ -358,5 +358,17 @@ describe("after a Buy is completed", () => {
   it("stays on the draft only when new pieces were coded", () => {
     expect(madeLabels({ boughtPieces: [{ code: "22" }] })).toBe(true);
     for (const draft of [{ boughtPieces: [] }, {}, null, undefined]) expect(madeLabels(draft)).toBe(false);
+  });
+});
+
+describe("the pieces once the payment is confirmed (owner, 2026-12-07)", () => {
+  it("are read only for everyone while the draft is with the accountant, even on a form they may edit", () => {
+    expect(linesLockedOf(false, "accountant")).toBe(true);
+  });
+  it("are editable before that, and read only on any read-only form", () => {
+    expect(linesLockedOf(false, "sales")).toBe(false);
+    expect(linesLockedOf(false, null)).toBe(false);
+    expect(linesLockedOf(false, undefined)).toBe(false);
+    expect(linesLockedOf(true, "sales")).toBe(true);
   });
 });

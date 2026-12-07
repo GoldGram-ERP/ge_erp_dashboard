@@ -82,6 +82,10 @@ export function plannedAgainst(total: number, cash: string, banks: (Bank & { met
   return { errors: paymentErrors(cash, banks, "none", true), planned, left: total - planned, over: planned > total };
 }
 
+/** The pieces are read only (owner, 2026-12-07): on a form that cannot be edited, and for everyone once the payment is confirmed. `stage` is the price timer's
+ *  (GET /sales-drafts/:id/price-protection): a single draft does not carry it. */
+export const linesLockedOf = (readonly: boolean, stage: string | null | undefined): boolean => readonly || stage === "accountant";
+
 export type LockDraft = { status: string; locked: boolean; createdDay: string; operation?: string; sentLocked?: boolean };
 /** What the screen says about a draft's edit state, from the server's own `locked`, `sentLocked` and `createdDay` (the client never works out midnight).
  *  `sentLocked` (owner, 2026-12-06): sent to the accountant, so this person may no longer edit or delete it; Complete is not affected. */

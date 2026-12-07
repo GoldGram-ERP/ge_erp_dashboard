@@ -24,7 +24,7 @@ import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
 import { PieceScanner } from "./piece-scanner";
-import { LINES_MAX, readCarried, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
+import { LINES_MAX, readCarried, linesLockedOf, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
@@ -577,7 +577,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // other that always holds the price, the total, the WhatsApp text and Save; on a phone the total, Copy and Save ride in a bar pinned to the bottom.
   const locked = readonly;
   // Once the payment is confirmed the pieces are fixed for everyone, the accountant and admins too (owner, 2026-12-07); the rest of the form is as before.
-  const linesLocked = locked || draft?.priceStage === "accountant";
+  const linesLocked = linesLockedOf(locked, pp.data?.stage);
   const setupLocked = !isNew || locked;
   const opItems = [{ id: "sell" as Operation, label: L("بيع", "Sell") }, { id: "buy" as Operation, label: L("شراء", "Buy") }];
   const metalItems = [{ id: "gold" as Metal, label: L("دهب", "Gold") }, { id: "silver" as Metal, label: L("فضة", "Silver") }];
