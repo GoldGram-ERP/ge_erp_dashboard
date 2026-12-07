@@ -52,6 +52,37 @@ export type Quote = {
 export const heldMatchesQuote = (held: { sell21: number; silverSell?: number | null }, q: Pick<Quote, "goldPriceUsed">, metal: Metal): boolean =>
   q.goldPriceUsed === (metal === "silver" ? held.silverSell : held.sell21);
 
+// ── The held price on screen (owner, 2026-12-07): while the timer runs, the price list, the total and the message are at it, not at the live price ──
+
+export type HeldPrices = { sell21: number; buy21?: number | null; silverSell?: number | null; silverBuy?: number | null };
+export type Held = { at: string; price: HeldPrices };
+
+/** The price the desk's timer holds now, or null (no timer: the live price). A saved draft: the server's running window. A new one: the board snapshot of its
+ *  own countdown (not on a Buy, which has none). Protection switched off, or a window that stopped at day end, holds nothing. */
+export function heldNow(x: {
+  saved: boolean;
+  protection?: { stage?: string | null; off?: boolean; state?: string | null; current?: { startsAt: string; price: HeldPrices } | null } | null;
+  local: ({ takenAt: string } & HeldPrices) | null;
+  buy: boolean;
+}): Held | null {
+  if (x.saved) {
+    const p = x.protection;
+    return p?.stage && !p.off && (p.state ?? "running") === "running" && p.current ? { at: p.current.startsAt, price: p.current.price } : null;
+  }
+  return !x.buy && x.local ? { at: x.local.takenAt, price: x.local } : null;
+}
+
+/** The held price in the shape of a list price, for the price card. */
+export const listOfHeld = (h: Held) => ({ sellPrice: h.price.sell21, buyPrice: h.price.buy21 ?? null, silverSellPrice: h.price.silverSell ?? null, silverBuyPrice: h.price.silverBuy ?? null });
+
+/** The live price is no longer the held one, for the metal on screen: said under the price card. */
+export function priceMoved(live: { sellPrice?: unknown; buyPrice?: unknown; silverSellPrice?: unknown; silverBuyPrice?: unknown } | null | undefined, held: Held | null, metal: Metal): boolean {
+  if (!live || !held) return false;
+  const list = listOfHeld(held);
+  const keys = metal === "silver" ? (["silverSellPrice", "silverBuyPrice"] as const) : (["sellPrice", "buyPrice"] as const);
+  return keys.some((k) => list[k] !== null && live[k] !== undefined && live[k] !== null && Number(live[k]) !== Number(list[k]));
+}
+
 /** A typed price: "" is none, a valid one is sent as typed (Latin digits), anything else is `invalid`. */
 export const manualPrice = (typed: string): { value?: string; invalid: boolean } => {
   const t = latinNumber(typed.trim());
