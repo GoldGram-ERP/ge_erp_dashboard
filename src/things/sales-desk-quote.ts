@@ -105,11 +105,10 @@ export function quoteBody(f: QuoteForm, payment: Payment = f.payment): QuoteBody
 
 export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; receiverName?: string; receiverNationalId?: string; rows: PayRow[]; delivery?: { name: string; amount: number } };
 /** The WhatsApp builder's input from the form and the quote (`cash`: the same quote paid in cash, the "before Visa" total). */
-/** The message as shown and copied: the reference text, then until when the price holds, then the desk's note (owner, 2026-12-01). Both are
- *  added after the text, which stays the reference's own. */
-export function shownMessage(text: string, heldUntil: string, note: string): string {
+/** The message as shown and copied: the reference text, then the desk's note (owner, 2026-12-01). The «السعر ثابت لحد ...» line is gone (owner, 2026-12-07). */
+export function shownMessage(text: string, note: string): string {
   if (!text) return text;
-  return [text, heldUntil ? `السعر ثابت لحد ${heldUntil}` : "", note.trim() ? `ملاحظة: ${note.trim()}` : ""].filter(Boolean).join("\n");
+  return [text, note.trim() ? `ملاحظة: ${note.trim()}` : ""].filter(Boolean).join("\n");
 }
 
 export function messageInput(f: QuoteForm, q: Quote, cash: Quote | null, p: MessageParts): DeskMessageInput {

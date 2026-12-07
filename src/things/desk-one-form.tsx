@@ -37,6 +37,7 @@ import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
 import { PriceHistory, Settlement, RollingTotal, absorbedText, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
+import { firstAvailablePiece } from "@/lib/pieces";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, heldMatchesQuote, heldNow, listOfHeld, priceMoved, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
@@ -303,7 +304,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (ce) e.salesChannelId = fieldErr(ce);
     if (shipping && (!governorate || (delivery.loaded && listFee === undefined))) e.deliveryGovernorate = fieldErr(governorate ? "invalid" : "required");
     const money = paidInto();
-    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, rsv ? money : banks)));
+    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, rsv ? money : banks, "none", !buy)));
     if (dsc.invalid && !buy) e.cashDiscount = sg(tr, "cashDiscountInvalid");
     const xr = checkReceiver(tr, receiver);
     if (xr.name) e.receiverName = xr.name;
@@ -359,7 +360,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
     if (err.error.message === "notAllowed" && !gen && !Object.keys(e).length) gen = tr.errorText(err.error);
     setErrs(e); setGeneral(gen);
-    if (draft && ["draftLocked", "draftWithAccountant", "draftCompleted", "draftReserved"].includes(err.error.message)) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
+    if (draft && ["draftLocked", "draftWithAccountant", "draftLinesLocked", "draftCompleted", "draftReserved"].includes(err.error.message)) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
   }
 
   // ── Confirm of a reservation draft, and Complete of a Buy draft (owner, 2026-11-26) ──
@@ -442,13 +443,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (!draft || seeking) return;
     setSeeking(line.itemId); setPcErr("");
     try {
-      for (let page = 1; ; page++) {
-        const r = await api("/piece-choices", { query: { itemId: line.itemId, branchId: draft.branchId, state: "available", page } });
-        const items = (r.items ?? []) as Row[];
-        const free = items.find((p) => !scanned.some((s) => s.code.toLowerCase() === String(p.pieceCode).toLowerCase()));
-        if (free) { setPc(String(free.pieceCode)); document.getElementById("sd-code")?.focus(); return; }
-        if (!items.length || page * Number(r.pageSize) >= Number(r.total)) break;
-      }
+      const code = await firstAvailablePiece(line.itemId, draft.branchId, scanned.map((one) => one.code));
+      if (code) { setPc(code); document.getElementById("sd-code")?.focus(); return; }
       setPcErr(L(`مفيش قطعة متاحة من ${line.itemName} في الفرع.`, `No piece of ${line.itemName} is available in the branch.`));
     } catch (err) { setPcErr(err instanceof ApiFailure ? tr.errorText(err.error) : d("codeNotFound")); }
     finally { setSeeking(""); }
@@ -464,7 +460,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   async function complete() {
     if (!draft || completing) return;
     const money = paidInto();
-    const p = paymentErrors(cash, money);
+    const p = paymentErrors(cash, money, "none", !buy);
     if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
     // The invoice is paid with the payment on the draft (owner, 2026-12-03): on a protected draft the accountant corrects it to what
     // actually arrived and saves; the backend settles against the same money (inside the tolerance the shop absorbs the difference).
@@ -512,8 +508,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // the local window of a new draft (before its first save): it ends one sales window after its snapshot
   const localOn = isNew && !row?.id && !buy && salesWindow > 0 && local;   // a reservation too (owner, 2026-12-07)
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
-  const heldUntil = pp.data?.stage === "sales" && pp.data.current && !pp.data.off ? timeText(pp.data.current.endsAt, "ar") : localOn ? timeText(localEnds, "ar") : "";
-  const waShown = shownMessage(waText, heldUntil, waNote);
+  const waShown = shownMessage(waText, waNote);
   const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
@@ -581,6 +576,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // ── Desk one: "the counter slip". The work on one side (setup, pieces, then customer, payment and complete as they become relevant) and one slip on the
   // other that always holds the price, the total, the WhatsApp text and Save; on a phone the total, Copy and Save ride in a bar pinned to the bottom.
   const locked = readonly;
+  // Once the payment is confirmed the pieces are fixed for everyone, the accountant and admins too (owner, 2026-12-07); the rest of the form is as before.
+  const linesLocked = locked || draft?.priceStage === "accountant";
   const setupLocked = !isNew || locked;
   const opItems = [{ id: "sell" as Operation, label: L("بيع", "Sell") }, { id: "buy" as Operation, label: L("شراء", "Buy") }];
   const metalItems = [{ id: "gold" as Metal, label: L("دهب", "Gold") }, { id: "silver" as Metal, label: L("فضة", "Silver") }];
@@ -666,9 +663,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
               {setupLocked ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Chip>{opLabel}</Chip><Chip>{metalLabel}</Chip>{!buy && <Chip>{typeLabels[type] ?? type}</Chip>}
-                  {metal === "silver" && !rsv && !locked && <Segmented size="sm" label={L("التغليف", "Wrapping")} value={wrapping} onChange={(v) => pick(() => setWrapping(v))}
+                  {metal === "silver" && !rsv && !linesLocked && <Segmented size="sm" label={L("التغليف", "Wrapping")} value={wrapping} onChange={(v) => pick(() => setWrapping(v))}
                     options={[{ value: "wrapped" as Wrapping, label: L("متغلفة", "Wrapped") }, { value: "unwrapped" as Wrapping, label: L("من غير تغليف", "Unwrapped") }]} />}
-                  {metal === "silver" && !rsv && locked && <Chip>{wrapping === "wrapped" ? L("متغلفة", "Wrapped") : L("من غير تغليف", "Unwrapped")}</Chip>}
+                  {metal === "silver" && !rsv && linesLocked && <Chip>{wrapping === "wrapped" ? L("متغلفة", "Wrapped") : L("من غير تغليف", "Unwrapped")}</Chip>}
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
@@ -722,8 +719,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
           <div id="lineRows" data-k="lines" data-err={errs.lines ? "" : undefined}>
             <Group title={L("القطع", "Pieces")}
-              action={lines.length > 0 && !locked ? <Button variant="soft" size="sm" onClick={() => pick(() => { setLines([]); setErrs({}); })}>{L("امسح الكل", "Clear all")}</Button> : undefined}>
-              {!stepBranch ? <div className="meta px-3 py-3">{L("اختار الفرع الأول، وبعدين ضيف القطع.", "Pick the branch first, then add the pieces.")}</div> : !locked && (
+              action={lines.length > 0 && !linesLocked ? <Button variant="soft" size="sm" onClick={() => pick(() => { setLines([]); setErrs({}); })}>{L("امسح الكل", "Clear all")}</Button> : undefined}>
+              {!stepBranch ? <div className="meta px-3 py-3">{L("اختار الفرع الأول، وبعدين ضيف القطع.", "Pick the branch first, then add the pieces.")}</div> : !linesLocked && (
                 visual ? (
                   <div className="one-tiles p-3" role="group" aria-label={L("ضيف قطعة", "Add a piece")}>
                     {pickable.map((it) => (
@@ -742,10 +739,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   </div>
                 )
               )}
-              {full && !locked && <div className="meta px-3 py-2">{L(`وصلت لآخر عدد سطور (${LINES_MAX}).`, `The lines limit (${LINES_MAX}) is reached.`)}</div>}
+              {full && !linesLocked && <div className="meta px-3 py-2">{L(`وصلت لآخر عدد سطور (${LINES_MAX}).`, `The lines limit (${LINES_MAX}) is reached.`)}</div>}
               {errs.lines && <div className="px-3 py-2">{errLine(errs.lines)}</div>}
               {lines.length === 0 ? (
-                stepBranch && <div className="meta px-3 py-3">{locked ? L("مفيش قطع.", "No pieces.") : L("لسه مفيش قطع: دوس على قطعة من فوق تتضاف هنا.", "No pieces yet: press a piece above to add it here.")}</div>
+                stepBranch && <div className="meta px-3 py-3">{linesLocked ? L("مفيش قطع.", "No pieces.") : L("لسه مفيش قطع: دوس على قطعة من فوق تتضاف هنا.", "No pieces yet: press a piece above to add it here.")}</div>
               ) : lines.map((l, i) => {
                 const it = rowItem(l.itemId), ql = quoteLine(l.itemId), msg = lineMsg[String(i)] || errs[`line${i}Item`] || errs[`line${i}Count`];
                 const n = left(l.itemId);
@@ -761,13 +758,13 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                       </span>
                     </div>
                     <div className="inline-flex items-center gap-1 rounded-full bg-fill p-0.5" role="group" aria-label={L("العدد", "Count")}>
-                      <Button size="sm" iconOnly label={L("أقل", "Fewer")} icon={<Icons.Minus aria-hidden />} disabled={locked || countOf(l) <= 1} onClick={() => step(i, -1)} />
-                      <Input id={`line${i}Count`} inputMode="numeric" dir="ltr" maxLength={3} value={l.count} disabled={locked} aria-label={L("العدد", "Count")} aria-invalid={!!errs[`line${i}Count`]}
+                      <Button size="sm" iconOnly label={L("أقل", "Fewer")} icon={<Icons.Minus aria-hidden />} disabled={linesLocked || countOf(l) <= 1} onClick={() => step(i, -1)} />
+                      <Input id={`line${i}Count`} inputMode="numeric" dir="ltr" maxLength={3} value={l.count} disabled={linesLocked} aria-label={L("العدد", "Count")} aria-invalid={!!errs[`line${i}Count`]}
                         className="!min-h-7 !w-11 !px-1 text-center tabular-nums !min-h-7 h-7" onChange={(e) => { touch(); const v = e.target.value; setLines((ls) => ls.map((x, j) => (j === i ? { ...x, count: v } : x))); }} />
-                      <Button size="sm" iconOnly label={L("أكتر", "More")} icon={<Icons.Plus aria-hidden />} disabled={locked || countOf(l) >= 999} onClick={() => step(i, 1)} />
+                      <Button size="sm" iconOnly label={L("أكتر", "More")} icon={<Icons.Plus aria-hidden />} disabled={linesLocked || countOf(l) >= 999} onClick={() => step(i, 1)} />
                     </div>
                     <b className="one-line-price text-end font-semibold tabular-nums" dir="ltr">{kept && draft?.lines?.[i] ? piastresText(draft.lines[i].linePrice) : ql ? piastresText(ql.pricePiastres) : "—"}</b>
-                    {!locked && <Button size="sm" variant="quiet" iconOnly label={L(`شيل ${it.name}`, `Remove ${it.name}`)} icon={<Icons.Trash2 aria-hidden />} onClick={() => dropLine(i)} />}
+                    {!linesLocked && <Button size="sm" variant="quiet" iconOnly label={L(`شيل ${it.name}`, `Remove ${it.name}`)} icon={<Icons.Trash2 aria-hidden />} onClick={() => dropLine(i)} />}
                     {msg && <div className="col-span-full">{errLine(msg)}</div>}
                   </div>
                 );
@@ -814,7 +811,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   <HmPayRows tr={tr} cash={cash} onCash={(v) => { if (takesPayment) setGeneral(""); else touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(r) => { if (takesPayment) setGeneral(""); else touch(); setBanks(r as DeskBank[]); setErrs(withoutPayErrors); }}
                     accounts={accountOptions(accounts)} methods={bankMethodChoices(operation)} methodLabel={(m) => d(`desk.pay.${m}`)} blank={() => blankDeskBank(operation)}
                     total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked}
-                    noCash={noCashPay(me) && cash.trim() === ""} />{/* the call center takes no cash (owner, 2026-12-03); a cash amount already saved stays shown, to be cleared */}
+                    noCash={noCashPay(me) && cash.trim() === ""} repeat={!buy} />{/* the call center takes no cash (owner, 2026-12-03); a cash amount already saved stays shown, to be cleared */}
                   {rsv && receivedInto}
                   {rsv && errLine(completeMsg)}
                   {against.over && (overBy <= overAllowed
@@ -951,7 +948,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
             </div>}
           </Group>
 
-          {draft && ppOn && <PriceHistory pp={pp.data} locale={tr.locale} L={L} silver={metal === "silver"} />}
+          {/* kept after Complete or Confirm, as it ended (owner, 2026-12-07) */}
+          {draft && (pp.data?.history?.length ?? 0) > 0 && <PriceHistory pp={pp.data} locale={tr.locale} L={L} silver={metal === "silver"} />}
 
           {breakdown.length > 0 && (
             <Group title={L("اتحسب إزاي", "How it is worked out")}>
@@ -986,7 +984,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
           if (!ppOn) { void confirmation.run(draft!); return; }
           // a protected reservation is confirmed with the payment on the draft, as the accountant corrected it (owner, 2026-12-03)
           const money = paidInto();
-          const p = paymentErrors(cash, money);
+          const p = paymentErrors(cash, money, "none", !buy);
           if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
           void sayDifference().then((go) => { if (go) void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) }); });
         }}>{L("تأكيد الحجز", "Confirm the reservation")}</Button>}

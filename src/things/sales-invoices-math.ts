@@ -53,14 +53,15 @@ export function totalsOf({ lines, discount, made, cash, banks, delivery, settled
 
 // One row of bank payment: nothing typed = not sent; half a row needs the other half; an account once.
 // -> [{ account?: key, amount?: key }] aligned with rows (keys are common.fieldErrors names)
-export function bankRowErrors(rows: Bank[]) {
+// `repeat`: a sale may pay one account on several lines (owner, 2026-12-07); expenses, returns and purchases may not.
+export function bankRowErrors(rows: Bank[], repeat = false) {
   return rows.map((row, i) => {
     const e: { account?: string; amount?: string } = {}, text = String(row.amount ?? "").trim();
     let amount: number | undefined;
     if (text !== "") { amount = typedPiastres(text); if (amount === undefined || amount <= 0 || amount > MAX_PIASTRES) e.amount = "invalid"; }
     if (text !== "" && !row.bankAccountId) e.account = "required";
     if (row.bankAccountId && text === "") e.amount = "required";
-    if (row.bankAccountId && rows.findIndex((o: Bank) => o.bankAccountId === row.bankAccountId) < i) e.account = "duplicateAccount";
+    if (!repeat && row.bankAccountId && rows.findIndex((o: Bank) => o.bankAccountId === row.bankAccountId) < i) e.account = "duplicateAccount";
     return e;
   });
 }
@@ -68,10 +69,10 @@ export function bankRowErrors(rows: Bank[]) {
 // The whole payment block (cash box + bank rows), checked as the backend checks it.
 // -> { [key]: fieldErrors key } with keys "cash", "bank<i>Account", "bank<i>Amount", "sum".
 // need: "any" = cash and banks together above 0 (expense, refund, return); "none" = may be all empty (sale, reservation: the total decides).
-export function paymentErrors(cash: string, banks: Bank[], need: "any" | "none" = "none"): Record<string, string> {
+export function paymentErrors(cash: string, banks: Bank[], need: "any" | "none" = "none", repeat = false): Record<string, string> {
   const e: Record<string, string> = {}, text = String(cash ?? "").trim();
   if (text !== "") { const c = typedPiastres(text); if (c === undefined || c <= 0 || c > MAX_PIASTRES) e.cash = "invalid"; }
-  bankRowErrors(banks).forEach((r, i) => { if (r.account) e[`bank${i}Account`] = r.account; if (r.amount) e[`bank${i}Amount`] = r.amount; });
+  bankRowErrors(banks, repeat).forEach((r, i) => { if (r.account) e[`bank${i}Account`] = r.account; if (r.amount) e[`bank${i}Amount`] = r.amount; });
   const total = cashPaid(cash) + bankPaid(banks);
   if (!Object.keys(e).length) {
     if (need === "any" && total === 0) e.sum = "required";

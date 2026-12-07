@@ -10,6 +10,7 @@ import type { CustomFormProps, Row } from "@/lib/engine-types";
 import { code6 } from "@/lib/code6";
 import { latinNumber } from "@/lib/format";
 import { Button, DataTable, Icon, Input, Td, Tr, toast } from "@/components/ui";
+import { firstAvailablePiece } from "@/lib/pieces";
 import { PieceScanner } from "@/things/piece-scanner";
 import { downloadInvoicePdf, openPrint } from "@/things/sales-invoices-print";
 import { FieldError } from "./FieldError";
@@ -26,6 +27,7 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
   const [pc, setPc] = useState("");
   const [pcErr, setPcErr] = useState("");
   const [adding, setAdding] = useState(false);
+  const [seeking, setSeeking] = useState("");   // the item whose first free piece is being looked for
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [general, setGeneral] = useState("");
@@ -60,6 +62,18 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
     tooMany: L("اكتمل عدد هذا الصنف في الحجز.", "This item is already full on the reservation."),
     duplicate: L("هذه القطعة مضافة مرتين.", "This piece is listed twice."),
   } as Record<string, string>)[reason] ?? L("لا يمكن حجز هذه القطعة.", "This piece cannot be held.");
+
+  // «أول قطعة متاحة» (owner, 2026-12-07): fills the code box with a free piece of the item in the reservation's branch; Add still checks it.
+  const firstFree = async (ln: Row) => {
+    if (seeking || !made) return;
+    setSeeking(String(ln.itemId)); setPcErr("");
+    try {
+      const code = await firstAvailablePiece(String(ln.itemId), String(made.branchId), list.map((p) => p.pieceCode));
+      if (code) { setPc(code); document.getElementById("rp-code")?.focus(); }
+      else setPcErr(L(`مفيش قطعة متاحة من ${ln.itemName} في الفرع.`, `No piece of ${ln.itemName} is available in the branch.`));
+    } catch (e) { setPcErr(e instanceof ApiFailure ? errorText(e.error) : L("تعذر البحث عن القطعة. حاول مرة أخرى.", "Could not look the piece up. Try again.")); }
+    finally { setSeeking(""); }
+  };
 
   const addPiece = async (scanned?: string) => {
     const typed = latinNumber((scanned ?? pc).trim());
@@ -115,7 +129,8 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
         <DataTable fixedOrder bodyId="rp-fill" head={[L("الصنف", "Item"), L("العيار", "Karat"), { label: L("المحجوز", "Held"), num: true }]}>
           {lines.map((ln, i) => (
             <Tr key={i}><Td>{ln.itemName}</Td><Td dir="ltr">{ln.karat}</Td>
-              <Td num><b data-full={heldOf(ln).length === ln.quantity ? "" : undefined}>{heldOf(ln).length} / {ln.quantity}</b></Td></Tr>
+              <Td num><b data-full={heldOf(ln).length === ln.quantity ? "" : undefined}>{heldOf(ln).length} / {ln.quantity}</b>
+                {open && heldOf(ln).length < ln.quantity && <Button size="sm" data-first={ln.itemName} disabled={Boolean(seeking)} onClick={() => void firstFree(ln)}>{L("أول قطعة متاحة", "First available")}</Button>}</Td></Tr>
           ))}
         </DataTable>
         <p className="help" id="rp-total"><b>{list.length} / {total}</b> {complete && <>· {L("الحجز مكتمل", "complete")}</>}</p>

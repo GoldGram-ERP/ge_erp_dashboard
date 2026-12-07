@@ -108,3 +108,13 @@ describe("the All and Fill the rest buttons take what the other boxes leave (own
     expect(bankRest(0, "", [{ bankAccountId: "a", amount: "" }], 0)).toBe("");
   });
 });
+
+describe("one bank account on two lines (owner, 2026-12-07)", () => {
+  const rows = [{ bankAccountId: "a", amount: "1" }, { bankAccountId: "a", amount: "2" }];
+  it("is taken on a sale", () => {
+    expect(paymentErrors("", rows, "none", true)).toEqual({});
+  });
+  it("is still refused elsewhere", () => {
+    expect(paymentErrors("", rows)).toEqual({ bank1Account: "duplicateAccount" });
+  });
+});

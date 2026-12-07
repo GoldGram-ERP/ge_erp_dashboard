@@ -63,7 +63,7 @@ export function SwitchPieces({ row, close, reload, tr }: CustomFormProps) {
     setGeneral("");
     if (!switches.length) { setGeneral(L("اختر قطعة بديلة لقطعة واحدة على الأقل.", "Pick a new piece for at least one piece.")); return; }
     if (changed) {
-      const wrong = payErrorTexts(tr, paymentErrors(cash, banks));
+      const wrong = payErrorTexts(tr, paymentErrors(cash, banks, "none", true));
       setErrs(wrong);
       if (Object.keys(wrong).length || newTotal === undefined) { revealFirstError(); return; }
       // Visa is the only payment: one cash box or one bank row.

@@ -54,11 +54,15 @@ export function Table({ view, rows: given, vs, answer, unit, whole, selected, on
   const g = vs.group !== "" ? view.groupBy?.[+vs.group] : null;
   const sumIdx = view.sum ? cols.findIndex((c) => c.key === view.sum!.key) : -1;
 
+  // Two rows may share their key (a bank statement: two payments of one invoice into one account): React needs its own for each.
+  const seen = new Map<string, number>();
   const tableRow = (r: Row) => {
     const k = String(r[key]);
+    const again = seen.get(k) ?? 0;
+    seen.set(k, again + 1);
     const open = () => view.onRow !== false && onRow(r);
     return (
-      <TableRow key={k} className={`row ${view.rowClass?.(r) ?? ""}${flashId === k ? " flash" : ""}`} tabIndex={view.onRow === false ? undefined : 0} data-k={k} aria-selected={selected === k}
+      <TableRow key={again ? `${k}~${again}` : k} className={`row ${view.rowClass?.(r) ?? ""}${flashId === k ? " flash" : ""}`} tabIndex={view.onRow === false ? undefined : 0} data-k={k} aria-selected={selected === k}
         onClick={open} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}>
         {cols.map((c, i) => <Td key={c.key} data-label={typeof c.label === "string" ? c.label : undefined} className={`${isNum(c) ? "num " : ""}${i === 0 ? "id " : ""}${c.className ?? ""}`.trim()}>{cellNode(c, r, tr)}</Td>)}
       </TableRow>

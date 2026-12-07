@@ -29,6 +29,9 @@ import { Link as NavLink } from "@/i18n/navigation";
 import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
 import { HmGiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
 import { PieceScanner } from "./piece-scanner";
+import { firstAvailablePiece } from "@/lib/pieces";
+import { useItems } from "@/lib/items";
+import { ItemPicker } from "@/components/fields/ItemPicker";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
 
@@ -61,6 +64,9 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const [pc, setPc] = useState("");
   const [scanning, setScanning] = useState(false);
   const [pcErr, setPcErr] = useState("");
+  const [seeking, setSeeking] = useState("");
+  const [wantedItem, setWantedItem] = useState("");   // the item picked to take its first free piece
+  const { items: allItems } = useItems({ active: true });
   const [choices, setChoices] = useState<Row[]>([]);
   const [adding, setAdding] = useState(false);
   const [cash, setCash] = useState<string>(edit && edit.cash > 0 ? piastresInput(edit.cash) : "");
@@ -196,6 +202,18 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const may = open && lines.length > 0 && allFilled && tot.left === 0 && !saving && !d.invalid && !d.tooBig && !waitsForPieces && !noGovernorate;
   const nothingToPay = Boolean(made) && made!.totals.remaining + (fee ?? 0) === 0;
 
+  // ── «أول قطعة متاحة» (owner, 2026-12-07): the code box is filled with a free piece of the item in the invoice's branch; Add still checks it ──
+  const firstFree = async (itemId: string, itemName: string) => {
+    if (seeking || !itemId) return;
+    setSeeking(itemId); setPcErr("");
+    try {
+      const code = await firstAvailablePiece(itemId, made?.branchId ?? branchId, lines.map((l) => String(l.pieceCode)));
+      if (code) { setPc(code); document.getElementById("pc")?.focus(); }
+      else setPcErr(L(`مفيش قطعة متاحة من ${itemName} في الفرع.`, `No piece of ${itemName} is available in the branch.`));
+    } catch (e) { setPcErr(e instanceof ApiFailure ? errorText(e.error) : m("pieceLookupFailed")); }
+    finally { setSeeking(""); }
+  };
+
   // ── the piece box ──
   const addPiece = async (scanned?: string) => {
     const typed = (scanned ?? pc).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).trim();
@@ -257,7 +275,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     if (!type) e.invoiceType = fe(tr, "required");
     if (!branchId && !isUser) e.branchId = fe(tr, "required");
     if (!made && !(await cust.read())) e.customer = "x";
-    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, banks)));
+    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, banks, "none", true)));
     if (!lines.length) e.pieceCode = fe(tr, "required");
     if (noGovernorate) e.deliveryGovernorate = fe(tr, "required");
     const rErr = gift ? checkRecipient(tr, recipient) : {};
@@ -360,13 +378,20 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
             {made && <Group title={<span>{m("fromReservation", { number: code6(made.reservationNumber) })} <span className="meta">{m("fromReservationNote")}</span></span>}>
               <div id="fillRows">{made.lines.map((ln: Row, i: number) => (
                 <ListRow key={i} label={<span className="flex items-center gap-1.5">{ln.itemName} <Chip><span dir="ltr">{ln.karat}</span></Chip></span>}>
-                  <span className="flex items-center justify-end gap-2"><Chip tone={scannedOf(ln) === ln.quantity ? "malachite" : "amber"}>{m("filledOf", { scanned: scannedOf(ln), expected: ln.quantity })}</Chip><b dir="ltr" className="tabular-nums">{piastresText(ln.linePrice)}</b></span>
+                  <span className="flex items-center justify-end gap-2"><Chip tone={scannedOf(ln) === ln.quantity ? "malachite" : "amber"}>{m("filledOf", { scanned: scannedOf(ln), expected: ln.quantity })}</Chip><b dir="ltr" className="tabular-nums">{piastresText(ln.linePrice)}</b>
+                    {!fromHolds && scannedOf(ln) < ln.quantity && <Button size="sm" variant="soft" data-first={ln.itemName} pending={seeking === ln.itemId} disabled={Boolean(seeking)} onClick={() => void firstFree(String(ln.itemId), String(ln.itemName))}>{L("أول قطعة متاحة", "First available")}</Button>}</span>
                 </ListRow>))}</div>
             </Group>}
             <Group title={<span>{m("pieces")} <span className="meta" id="pcCount">{m("pieceCount", { count: lines.length })}</span></span>}>
               {fromHolds && <div className="p-3" id="held-note" role="status"><Banner tone="info" icon={<Icons.Info aria-hidden />}
                 action={waitsForPieces ? <ButtonLink size="sm" variant="soft" href={`/${tr.locale}/sales/reservations?open=${made!.id}`}>{L("افتح الحجز", "Open the reservation")}</ButtonLink> : undefined}>
                 {waitsForPieces ? L("ضيف قطع الحجز الأول.", "Add the reservation's pieces first.") : L("قطع الفاتورة هي القطع المحجوزة على الحجز.", "The invoice sells the pieces held on the reservation.")}</Banner></div>}
+              {!fromHolds && !made && <div className="flex flex-wrap items-end gap-2 px-3 pt-3" data-k="firstItem">
+                <div className="w-64 max-w-full"><Field label={L("الصنف", "Item")} htmlFor="first-item-btn">
+                  <ItemPicker id="first-item" name="firstItem" items={(allItems ?? []) as Row[]} value={wantedItem} placeholder={sg(tr, "choose")} onChange={(v) => { setWantedItem(v); setPcErr(""); }} />
+                </Field></div>
+                <Button id="first-piece" size="sm" variant="soft" pending={Boolean(seeking)} disabled={!wantedItem || Boolean(seeking)} onClick={() => void firstFree(wantedItem, String((allItems ?? []).find((it: Row) => String(it.id) === wantedItem)?.itemName ?? ""))}>{L("أول قطعة متاحة", "First available")}</Button>
+              </div>}
               {!fromHolds && <div className="p-3" data-k="pieceCode" data-err={errs.pieceCode ? "" : undefined}>
                 <Field label={`${m("pieceCode")} *`} htmlFor="pc" hint={m("pieceCodeHint")}>
                   <div className="flex flex-wrap items-center gap-2">
