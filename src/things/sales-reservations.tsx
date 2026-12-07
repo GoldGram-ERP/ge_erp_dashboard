@@ -4,6 +4,7 @@
 // reservation invoice (backend #225).
 // The list takes only search, fromDate, toDate, deleted, page (20 a page); the reports take their filters, sort, order, page, pageSize.
 import { useMemo } from "react";
+import { differenceLine } from "@/lib/price-difference";
 import { api } from "@/lib/api";
 import { DataTable, SortedTable, Td, Tr as TRow } from "@/components/ui";
 import type { Column, CustomFormProps, MakeConfig, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
@@ -235,7 +236,9 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
             <Section title={si("totals")}>
               <Kv k={m("lineCount")}><Ltr>{intText(tot.lineCount)}</Ltr></Kv><Kv k={m("pieces")}><Ltr>{intText(tot.quantity)}</Ltr></Kv>
             </Section>
-            <Section title={si("amounts")} wide><TotalsBar tr={tr} bar={savedBar(tot)} /></Section>
+            <Section title={si("amounts")} wide><TotalsBar tr={tr} bar={savedBar(tot)} />
+              {/* confirmed with a price difference (owner, 2026-12-07): only to be read */}
+              {differenceLine(tot.absorbedPiastres, tr.L) && <p className="help" data-difference>{differenceLine(tot.absorbedPiastres, tr.L)}</p>}</Section>
           </>
         );
       },

@@ -122,7 +122,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const itemsDone = lines.length > 0 && rows.length === lines.length;
   const base = makingBase(rows);
   const d = may ? readDiscount(kind, disc, base) : { value: 0, invalid: false, tooBig: false, sent: undefined };   // base = the lines' workmanship
-  const tot = totalsOf({ lines: rows, discount: d.value, cash, banks });
+  const tot = totalsOf({ lines: rows, discount: d.value, cash, banks, settled: Number(edit?.totals?.absorbedPiastres ?? 0) });
   const need = { customer: detailsDone, items: detailsDone && customerValid, payment: detailsDone && customerValid && itemsDone };
   // Sections unlock in order and stay open once shown, but Items and Payment close again while the customer is not valid (owner, 2026-12-03):
   // a cleared National ID, or both IDs typed, hides them until it is fixed. Their values are kept.

@@ -181,7 +181,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const savedFee = Number((edit?.branchChange && !edit.lines?.length ? edit.branchChange.deliveryFee : edit?.totals?.deliveryFee) ?? 0);
   const fee = !shipping ? undefined : edit ? savedFee : (delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
   const noGovernorate = shipping && !edit && !delivery.prices.some((p) => p.governorate === governorate);
-  const tot = totalsOf({ lines, discount: d.value, made, cash, banks, delivery: fee });
+  const tot = totalsOf({ lines, discount: d.value, made, cash, banks, delivery: fee, settled: made ? 0 : Number(edit?.absorbedPiastres ?? 0) });
   const scannedOf = (ln: Row) => lines.filter((p) => fills(ln, p)).length;
   const allFilled = made ? made.lines.every((ln: Row) => scannedOf(ln) === ln.quantity) && lines.length === made.totals.quantity : true;
   const rules = checkedCustomer(tr);

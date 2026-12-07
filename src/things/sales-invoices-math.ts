@@ -42,10 +42,11 @@ export const cashPaid = (typed: unknown) => typedPiastres(String(typed ?? "").tr
 // lines: [{linePrice, goldValue}] ; discount: piastres taken off the workmanship ; made: the reservation an invoice fills (its totals rule) ;
 // cash: typed text ; banks: rows. making = gross - gold exactly, so the three always add up; makingLeft is the workmanship after the discount.
 // delivery (owner, 2026-11-26): the delivery price of a shipping sale, added to the total after the discount; left out on every other type.
-export function totalsOf({ lines, discount, made, cash, banks, delivery }: { lines: any[]; discount: number; made?: any; cash: string; banks: Bank[]; delivery?: number }) {
+/** `settled` (owner, 2026-12-07): the price difference a saved document was completed with (above 0 the shop covered it). Priced again, the total stays at what is paid. */
+export function totalsOf({ lines, discount, made, cash, banks, delivery, settled = 0 }: { lines: any[]; discount: number; made?: any; cash: string; banks: Bank[]; delivery?: number; settled?: number }) {
   const gross = made ? made.totals.grossTotal : sum(lines.map((l) => l.linePrice));
   const gold = made ? made.totals.goldTotal : sum(lines.map((l) => l.goldValue));
-  const total = gross - discount + (delivery ?? 0);
+  const total = gross - discount + (delivery ?? 0) - settled;
   const paid = (made?.totals.paid ?? 0) + cashPaid(cash) + bankPaid(banks);
   return { gold, making: gross - gold, gross, discount, makingLeft: gross - gold - discount, total, paid, left: total - paid, ...(delivery === undefined ? {} : { delivery }) };
 }
