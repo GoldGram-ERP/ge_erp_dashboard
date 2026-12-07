@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankMethodChoices, blankDeskBank, deskChoices, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type DraftChoices, type Quote, type QuoteForm, heldMatchesQuote } from "./sales-desk-quote";
+import { bankMethodChoices, blankDeskBank, deskChoices, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type DraftChoices, type Quote, type QuoteForm, heldMatchesQuote, heldNow, listOfHeld, priceMoved } from "./sales-desk-quote";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
 
 const form: QuoteForm = { operation: "sell", metal: "gold", payment: "cash", manualSell: "", manualBuy: "", wrapping: "wrapped", lines: [{ itemId: "a", count: "2" }] };
@@ -171,5 +171,33 @@ describe("the WhatsApp message with another receiver, and the held price of a re
     expect(heldMatchesQuote({ sell21: 625000 }, quote, "gold")).toBe(false);
     expect(heldMatchesQuote({ sell21: 625500, silverSell: 9000 }, { goldPriceUsed: 9000 }, "silver")).toBe(true);
     expect(heldMatchesQuote({ sell21: 625500, silverSell: null }, { goldPriceUsed: 9000 }, "silver")).toBe(false);
+  });
+});
+
+describe("the held price on screen while the timer runs (owner, 2026-12-07)", () => {
+  const price = { sell21: 751500, buy21: 590000, silverSell: 9000, silverBuy: 8000 };
+  const running = { stage: "sales", off: false, state: "running", current: { startsAt: "2026-12-07T13:48:00.000Z", price } };
+  const local = { takenAt: "2026-12-07T13:48:30.000Z", ...price };
+  it("a saved draft holds the server's running window", () => {
+    expect(heldNow({ saved: true, protection: running, local: null, buy: false })).toEqual({ at: running.current.startsAt, price });
+  });
+  it("holds nothing when the protection is off, the window stopped, or there is no stage (a finished draft)", () => {
+    expect(heldNow({ saved: true, protection: { ...running, off: true }, local, buy: false })).toBeNull();
+    expect(heldNow({ saved: true, protection: { ...running, state: "expired" }, local, buy: false })).toBeNull();
+    expect(heldNow({ saved: true, protection: { ...running, stage: null }, local, buy: false })).toBeNull();
+    expect(heldNow({ saved: true, protection: undefined, local, buy: false })).toBeNull();
+  });
+  it("a new draft holds its own countdown's price, a Buy none", () => {
+    expect(heldNow({ saved: false, local, buy: false })?.at).toBe(local.takenAt);
+    expect(heldNow({ saved: false, local, buy: true })).toBeNull();
+    expect(heldNow({ saved: false, local: null, buy: false })).toBeNull();
+  });
+  it("shows the held price as the list, and says when the live one moved", () => {
+    const held = heldNow({ saved: false, local, buy: false })!;
+    expect(listOfHeld(held)).toMatchObject({ sellPrice: 751500, buyPrice: 590000 });
+    expect(priceMoved({ sellPrice: 751500, buyPrice: 590000 }, held, "gold")).toBe(false);
+    expect(priceMoved({ sellPrice: 752000, buyPrice: 590000 }, held, "gold")).toBe(true);
+    expect(priceMoved({ sellPrice: 752000, silverSellPrice: 9000, silverBuyPrice: 8000 }, held, "silver")).toBe(false);
+    expect(priceMoved({ sellPrice: 752000 }, null, "gold")).toBe(false);
   });
 });

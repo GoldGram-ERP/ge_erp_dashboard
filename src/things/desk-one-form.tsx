@@ -39,7 +39,7 @@ import { buildDeskMessage } from "./sales-desk-whatsapp";
 import { PriceHistory, Settlement, RollingTotal, absorbedText, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
-import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, heldMatchesQuote, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
+import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, heldMatchesQuote, heldNow, listOfHeld, priceMoved, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
@@ -215,14 +215,21 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The bank lines with the account that received each Instapay or Visa line (asked at Complete, and on a reservation).
   const paidInto = () => banks.map((b, i) => (!b.bankAccountId && String(b.amount ?? "").trim() !== "" ? { ...b, bankAccountId: payTo[i] ?? "" } : b));
   const body = quoteBody(form);
-  const quoteKey = `${JSON.stringify(body)}|${tick}`;
+  // While the timer runs, everything priced on screen is at its held price (owner, 2026-12-07).
+  const held = heldNow({ saved: Boolean(draft) || Boolean(row?.id), protection: pp.data as never, local: salesWindow > 0 && local ? local.held : null, buy: operation === "buy" });
+  const quoteKey = `${JSON.stringify(body)}|${tick}|${held?.at ?? ""}`;
   useEffect(() => {
     setLineMsg({});
     if (!body) { setQuote(null); setQuoteMsg(""); return; }
     let live = true;
     const h = setTimeout(async () => {
       try {
-        const ask = (b: unknown) => api<Quote>("/sales-desk/quote", { method: "POST", body: b });
+        // a server not yet updated refuses the field: ask again at the live price rather than show no price at all
+        const post = (b: unknown) => api<Quote>("/sales-desk/quote", { method: "POST", body: b });
+        const ask = (b: object) => (held ? post({ ...b, heldAt: held.at }).catch((e) => {
+          if (e instanceof ApiFailure && ((e.error.fields ?? []) as { field: string }[]).some((f) => f.field === "heldAt")) return post(b);
+          throw e;
+        }) : post(b));
         const [q, cash] = await Promise.all([ask(body), operation === "sell" && payment === "visa" ? ask({ ...body, payment: "cash" }) : null]);
         if (live) { setQuote({ q, cash }); setQuoteMsg(""); }
       } catch (err) {
@@ -557,9 +564,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // Typing a price by hand is the sales-manual-price action (owner, 2026-12-02). Without it the row is gone; a price already typed on the draft still shows, read only.
   const mayManual = hasAction(me, "sales-manual-price");
   const manualOpen = (mayManual && typing) || manual[side] !== "";
-  const shownPrice = (s: "sell" | "buy") => (price ? piastresText(metal === "silver" ? (s === "sell" ? price.silverSellPrice : price.silverBuyPrice) : s === "sell" ? price.sellPrice : price.buyPrice) : "—");
+  const listPrice: Row | null | undefined = held ? listOfHeld(held) : price;   // the held price while the timer runs, else the live list
+  const shownPrice = (s: "sell" | "buy") => (listPrice ? piastresText(metal === "silver" ? (s === "sell" ? listPrice.silverSellPrice : listPrice.silverBuyPrice) : s === "sell" ? listPrice.sellPrice : listPrice.buyPrice) : "—");
   // Karat 24 beside karat 21 (owner, 2026-11-18): the 21 price x 24 / 21, half up, the same rule every price uses (pricePerGram).
-  const shown24 = (s: "sell" | "buy") => { const p21 = price ? (s === "sell" ? price.sellPrice : price.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
+  const shown24 = (s: "sell" | "buy") => { const p21 = listPrice ? (s === "sell" ? listPrice.sellPrice : listPrice.buyPrice) : null; const p = p21 == null ? null : pricePerGram({ sellPrice: p21, silverSellPrice: null }, "24"); return p === null ? "—" : piastresText(Number(p)); };
   const totalText = kept || quote ? piastresText(total) : "—";
   const statusText = price ? d("desk.priceOk") : price === null ? d("goldNone") : d("desk.priceReading");
   const clash = idClash(tr, cust);   // both IDs typed: said while typing (owner, 2026-12-03)
@@ -911,6 +919,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   <ListRow label={L("عيار 24 · شراء", "Karat 24 · buy")}>{value(shown24("buy"))}</ListRow>
                 </>
               )}
+              {priceMoved(price, held, metal) && <div className="meta px-3 py-2" id="price-moved" role="status">{L("السعر اتغير: هيتطبق لما التايمر يخلص.", "The price changed: it applies when the timer ends.")}</div>}
               {!rsv && !locked && (mayManual || manualOpen) && (manualOpen ? (
                 <div className="p-3" data-err={typedManual.invalid ? "" : undefined}>
                   <Field label={buy ? L("سعر شراء بإيدك", "Typed buy price") : L("سعر بيع بإيدك", "Typed sell price")} htmlFor="sd-manual" error={typedManual.invalid ? d("desk.manualInvalid") : undefined}>
