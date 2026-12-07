@@ -152,7 +152,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
       if (!qOf(l)) e[`line${i}Quantity`] = String(l.quantity).trim() === "" ? fe(tr, "required") : rm("quantityInvalid");
     });
     const root = sum(lines.map((l) => qOf(l) ?? 0)) > PIECES_MAX ? rm("tooManyPieces") : "";
-    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, banks)));
+    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, banks, "none", true)));
     const xErr = checkReceiver(tr, receiver);
     setReceiverErr(xErr);
     if (xErr.name) e.receiverName = xErr.name;

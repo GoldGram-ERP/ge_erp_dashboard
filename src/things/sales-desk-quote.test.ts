@@ -110,14 +110,12 @@ describe("the desk rebuilt from a draft", () => {
   });
 });
 
-describe("the message as shown: the held time and the desk's note after the reference text (owner, 2026-12-01)", () => {
-  it("adds each only when there is one", () => {
-    expect(shownMessage("نص", "", "")).toBe("نص");
-    expect(shownMessage("نص", "3:00 PM", "  ")).toBe("نص\nالسعر ثابت لحد 3:00 PM");
-    expect(shownMessage("نص", "", " يتصل الأول ")).toBe("نص\nملاحظة: يتصل الأول");
-    expect(shownMessage("نص", "3:00 PM", "سطر\nتاني")).toBe("نص\nالسعر ثابت لحد 3:00 PM\nملاحظة: سطر\nتاني");
+describe("the message as shown", () => {
+  it("is the text, then the note, and never a price-held line (owner, 2026-12-07)", () => {
+    expect(shownMessage("نص", "  ")).toBe("نص");
+    expect(shownMessage("نص", "سطر\nتاني")).toBe("نص\nملاحظة: سطر\nتاني");
+    expect(shownMessage("", "ملاحظة")).toBe("");
   });
-  it("shows nothing before there is a message", () => { expect(shownMessage("", "3:00 PM", "x")).toBe(""); });
 });
 
 describe("the WhatsApp text of a quote", () => {

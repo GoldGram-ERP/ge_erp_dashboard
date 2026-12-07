@@ -79,7 +79,7 @@ export const channelError = (id: string, options: [string, string][]): "required
 /** The planned payment against the draft's total (piastres): the payment block's own errors, what is planned, what is left (negative: more than the total). */
 export function plannedAgainst(total: number, cash: string, banks: (Bank & { method: string })[]) {
   const planned = cashPaid(cash) + bankPaid(banks);
-  return { errors: paymentErrors(cash, banks, "none"), planned, left: total - planned, over: planned > total };
+  return { errors: paymentErrors(cash, banks, "none", true), planned, left: total - planned, over: planned > total };
 }
 
 export type LockDraft = { status: string; locked: boolean; createdDay: string; operation?: string; sentLocked?: boolean };

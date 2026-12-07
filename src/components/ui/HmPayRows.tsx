@@ -22,10 +22,10 @@ type Props = {
   errors: Record<string, string>;
   disabled?: boolean;
   /** No cash box (owner, 2026-12-03: the call center takes no cash). */
-  noCash?: boolean;
+  noCash?: boolean; /** A sale: every way on every line, so InstaPay may be twice (owner, 2026-12-07). */ repeat?: boolean;
 };
 
-export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods, methodLabel, blank, total, paid = 0, errors, disabled, noCash }: Props) {
+export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods, methodLabel, blank, total, paid = 0, errors, disabled, noCash, repeat }: Props) {
   const { L } = tr;
   const visa = banks.some((b) => b.method === "visa");
   // Visa only where it can be alone: the one bank row, and no cash typed.
@@ -50,7 +50,7 @@ export function HmPayRows({ tr, cash, onCash, banks, onBanks, accounts, methods,
             <div className="w-44 max-w-full" data-k={`bank${i}Method`}>
               <Field label={L("طريقة الدفع", "Paid by")} htmlFor={`bmt${i}-btn`}>
                 <Select id={`bmt${i}-btn`} value={b.method} disabled={disabled}
-                  options={methodsLeftFor(i, banks, methods).filter((m) => m !== "visa" || visaFits || b.method === "visa").map((m) => ({ value: m, label: methodLabel(m) }))}
+                  options={(repeat ? [...methods] : methodsLeftFor(i, banks, methods)).filter((m) => m !== "visa" || visaFits || b.method === "visa").map((m) => ({ value: m, label: methodLabel(m) }))}
                   onChange={(v) => { if (v) set(i, lineTakesAccount(v) ? { method: v } : { method: v, bankAccountId: "" }); }} />
               </Field>
             </div>
