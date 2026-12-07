@@ -30,7 +30,8 @@ import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
 import { HmGiftFields, checkRecipient, type Recipient, type RecipientErrors } from "./sales-gift";
 import { PieceScanner } from "./piece-scanner";
 import { firstAvailablePiece } from "@/lib/pieces";
-import { useItems } from "@/lib/items";
+import { stockMapOf, useItems } from "@/lib/items";
+import { useQuery } from "@tanstack/react-query";
 import { ItemPicker } from "@/components/fields/ItemPicker";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
@@ -67,6 +68,9 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const [seeking, setSeeking] = useState("");
   const [wantedItem, setWantedItem] = useState("");   // the item picked to take its first free piece
   const { items: allItems } = useItems({ active: true });
+  // The branch's stock per item, as on the desk (owner, 2026-12-07): its tags and filter, and an item without stock cannot be picked. Not heard: nothing is blocked.
+  const stockAnswer = useQuery({ queryKey: ["sales-desk-item-stock", branchId], enabled: Boolean(branchId), staleTime: 15_000, queryFn: () => api("/sales-desk/item-stock", { query: { branchId } }) });
+  const stock = stockMapOf(stockAnswer.data);
   const [choices, setChoices] = useState<Row[]>([]);
   const [adding, setAdding] = useState(false);
   const [cash, setCash] = useState<string>(edit && edit.cash > 0 ? piastresInput(edit.cash) : "");
@@ -387,8 +391,8 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
                 action={waitsForPieces ? <ButtonLink size="sm" variant="soft" href={`/${tr.locale}/sales/reservations?open=${made!.id}`}>{L("افتح الحجز", "Open the reservation")}</ButtonLink> : undefined}>
                 {waitsForPieces ? L("ضيف قطع الحجز الأول.", "Add the reservation's pieces first.") : L("قطع الفاتورة هي القطع المحجوزة على الحجز.", "The invoice sells the pieces held on the reservation.")}</Banner></div>}
               {!fromHolds && !made && <div className="flex flex-wrap items-end gap-2 px-3 pt-3" data-k="firstItem">
-                <div className="w-64 max-w-full"><Field label={L("الصنف", "Item")} htmlFor="first-item-btn">
-                  <ItemPicker id="first-item" name="firstItem" items={(allItems ?? []) as Row[]} value={wantedItem} placeholder={sg(tr, "choose")} onChange={(v) => { setWantedItem(v); setPcErr(""); }} />
+                <div className="min-w-64 flex-1"><Field label={L("الصنف", "Item")} htmlFor="first-item-btn">{/* wide, so the names and stock tags read as on the desk */}
+                  <ItemPicker id="first-item" name="firstItem" items={(allItems ?? []) as Row[]} stock={stock} value={wantedItem} placeholder={sg(tr, "choose")} onChange={(v) => { setWantedItem(v); setPcErr(""); }} />
                 </Field></div>
                 <Button id="first-piece" size="sm" variant="soft" pending={Boolean(seeking)} disabled={!wantedItem || Boolean(seeking)} onClick={() => void firstFree(wantedItem, String((allItems ?? []).find((it: Row) => String(it.id) === wantedItem)?.itemName ?? ""))}>{L("أول قطعة متاحة", "First available")}</Button>
               </div>}
