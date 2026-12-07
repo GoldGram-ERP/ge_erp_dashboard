@@ -195,7 +195,7 @@ describe("the A5 page under the pre-printed logo", () => {
   });
 });
 
-// The reservation invoice (فاتورة حجز, backend #225): the same A5 page with its own title, an RSV number, no piece-code line and the fixed footer.
+// The reservation invoice (فاتورة حجز, backend #225): the same drawing on A4 with its own title, an RSV number, no piece-code line and the fixed footer.
 describe("the reservation invoice", () => {
   const FOOTER = "تم سداد كامل قيمة الذهب وحجز القطع الموضحة أعلاه، على أن يتم تسليمها في موعد لاحق. يُرجى تقديم أصل هذا المستند عند الاستلام.";
   const reservation = () => invoice({
@@ -222,6 +222,15 @@ describe("the reservation invoice", () => {
     expect(html).toContain("INV/2026/000142");
     expect(html).toMatch(/<small>(<[^>]*>)?GE-001/);
     expect(html).not.toContain("فاتورة حجز");
+  });
+
+  it("is on A4 with the space for the printed logo, while a sales invoice stays A5 (owner, 2026-12-07)", () => {
+    const html = renderInvoice(reservation(), tFor("ar"), true);
+    expect(html).toContain("@page{size:A4;margin:50mm 0 11mm}");
+    expect(html).toContain("<article class=\"pre rsv\"");
+    const sale = renderInvoice(invoice(), tFor("ar"), true);
+    expect(sale).toContain("@page{size:A5;margin:36mm 0 8mm}");
+    expect(sale).toContain("<article class=\"pre\"");
   });
 
   it("has its English title", () => {

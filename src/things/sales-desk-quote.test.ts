@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankMethodChoices, blankDeskBank, deskChoices, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type DraftChoices, type Quote, type QuoteForm } from "./sales-desk-quote";
+import { bankMethodChoices, blankDeskBank, deskChoices, messageInput, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type DraftChoices, type Quote, type QuoteForm, heldMatchesQuote } from "./sales-desk-quote";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
 
 const form: QuoteForm = { operation: "sell", metal: "gold", payment: "cash", manualSell: "", manualBuy: "", wrapping: "wrapped", lines: [{ itemId: "a", count: "2" }] };
@@ -152,5 +152,24 @@ describe("the WhatsApp text of a quote", () => {
     expect(amount).toContain("خصم 1,000 جنيه على المصنعية");
     expect(amount).toContain("إجمالى سعر قبل خصم: 145,472\nإجمالى سعر بعد خصم: 144,472");
     expect(buildDeskMessage(messageInput({ ...form, operation: "buy" }, quote, null, parts))).toContain("كاش باك: 75");
+  });
+});
+
+describe("the WhatsApp message with another receiver, and the held price of a reservation (owner, 2026-12-07)", () => {
+  const form = { operation: "sell" as const, metal: "gold" as const, payment: "cash" as const, manualSell: "", manualBuy: "", wrapping: "wrapped" as const, lines: [{ itemId: "a", count: "1" }] };
+  const quote = { totalPiastres: 100_00, beforeDiscountPiastres: 100_00, feeTotalPiastres: 0, units: 1, weightMg: 1000, pricePerGram21: 625500, goldPriceUsed: 625500, manualPriceUsed: false, lines: [{ itemId: "a", itemName: "سبيكة", karat: "24", weightMg: 1000, quantity: 1, feePerGram: 0, pricePiastres: 100_00 }] };
+  const base = { date: "2026-12-07", branch: "الفرع", channel: "قطاعي", seller: "البائع", customer: "عميل", nationalId: "", phone: "01012345678", rows: [] };
+  it("names the receiver and their National ID right after the customer's phone", () => {
+    const text = buildDeskMessage(messageInput(form, quote, null, { ...base, receiverName: "سارة", receiverNationalId: "29901011234567" }));
+    expect(text).toContain("رقم العميل: 01012345678\nاسم المستلم: سارة\nالرقم القومي للمستلم: 29901011234567\nتفاصيل القطع: بيع");
+  });
+  it("says nothing about a receiver when there is none", () => {
+    expect(buildDeskMessage(messageInput(form, quote, null, base))).not.toContain("المستلم");
+  });
+  it("the held price is used for a reservation only when the total was priced at it", () => {
+    expect(heldMatchesQuote({ sell21: 625500, silverSell: 9000 }, quote, "gold")).toBe(true);
+    expect(heldMatchesQuote({ sell21: 625000 }, quote, "gold")).toBe(false);
+    expect(heldMatchesQuote({ sell21: 625500, silverSell: 9000 }, { goldPriceUsed: 9000 }, "silver")).toBe(true);
+    expect(heldMatchesQuote({ sell21: 625500, silverSell: null }, { goldPriceUsed: 9000 }, "silver")).toBe(false);
   });
 });

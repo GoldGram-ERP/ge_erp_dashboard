@@ -6,8 +6,9 @@
 // The libraries load only on the first click.
 
 export type PdfPage = { width: number; height?: number; orientation?: "portrait" | "landscape" };
-/** Page sizes in millimetres. A5 is the invoice paper; an 80 mm roll has no fixed height (one tall page). */
+/** Page sizes in millimetres. A5 is the invoice paper; A4 the reservation invoice's (owner, 2026-12-07); an 80 mm roll has no fixed height (one tall page). */
 export const PDF_A5: PdfPage = { width: 148, height: 210 };
+export const PDF_A4: PdfPage = { width: 210, height: 297 };
 export const PDF_A4_LANDSCAPE: PdfPage = { width: 297, height: 210, orientation: "landscape" };
 export const PDF_ROLL_80: PdfPage = { width: 80 };
 
