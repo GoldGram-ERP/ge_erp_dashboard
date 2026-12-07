@@ -56,13 +56,13 @@ export function itemOption(it: Row, o: { stock?: StockMap; label?: (it: Row) => 
   const id = String(it.id);
   const count = o.stock?.get(id) ?? 0;
   const tone = o.stock === undefined || o.mode === "buy" ? undefined : count > 0 && !switchedOff(it) ? "good" : "bad";
-  // The stock is a quiet count at the row's end (owner 2026-11-29: no tinted rows, no coloured edges): amber when few are left,
-  // grey "none" when the item cannot be sold here.
+  // The stock is a tag at the row's end, large and coloured (owner, 2026-12-07): green in stock, amber when few are left, red "none" when the item cannot be sold
+  // here. The rows themselves stay untinted (owner, 2026-11-29).
   // The number shows only when 1 to 3 are left (owner, 2026-12-02); more is just "in stock" when the caller gives that word.
   const few = lowStockOf(count) !== null;
   const badge = tone === "good" && o.count && few ? { badge: o.count(count), badgeTone: "warn" as const }
-    : tone === "good" && o.count ? { badge: o.inStock ?? o.count(count) }
-    : tone === "bad" && o.none ? { badge: o.none, badgeTone: "mute" as const } : {};
+    : tone === "good" && o.count ? { badge: o.inStock ?? o.count(count), badgeTone: "good" as const }
+    : tone === "bad" && o.none ? { badge: o.none, badgeTone: "bad" as const } : {};
   const meta: OptionMeta = { sub: itemSubText(it), search: itemSearchText(it), group: it.brandId ?? "", ...(tone ? { tone } : {}), ...badge };
   return [it.id, o.label ? o.label(it) : `${it.itemName} · ${it.karat ?? ""}`, tone === "bad" && o.mode !== "buy", meta];
 }
@@ -72,6 +72,15 @@ export function brandsOf(items: readonly Row[]): { id: string; name: string }[] 
   const seen = new Map<string, string>();
   for (const it of items) if (it.brandId && !seen.has(it.brandId)) seen.set(String(it.brandId), String(it.brandName ?? ""));
   return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The stock filter of the Sales desk's picker (owner, 2026-12-07): all, only what is in stock, or only what is not. */
+export type StockPick = "" | "in" | "out";
+/** The options of that choice, by the tone the stock gave each (an option with no tone has no stock to judge). The picked option always stays. */
+export function inStockPick(options: Option[], pick: StockPick, keep = ""): Option[] {
+  if (!pick) return options;
+  const tone = pick === "in" ? "good" : "bad";
+  return options.filter((o) => String(o[0]) === keep || o[3]?.tone === tone);
 }
 
 /** The options of one brand (all when none is chosen). The picked option always stays, so the box can still name it. */

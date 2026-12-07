@@ -1227,8 +1227,10 @@ button.grp-title:focus-visible{outline:.125rem solid color-mix(in srgb,var(--gol
 .sel-pop .sel-item .lbl .sub{display:block;font-size:.85em;font-weight:400;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 .sel-brands{display:flex;flex-wrap:wrap;gap:4px;padding:0 2px 6px}
 /* Stock in the item picker (owner 2026-11-29): plain rows; a quiet count at the end, amber when few, an unsellable item dimmed. */
-.sel-pop .sel-item .sel-badge{flex:none;margin-inline-start:12px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
-.sel-pop .sel-item .sel-badge[data-tone=warn]{color:var(--gold);font-weight:600}
+.sel-pop .sel-item .sel-badge{flex:none;margin-inline-start:12px;padding:.2em .85em;border-radius:99em;font-size:var(--fs-base);font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.sel-pop .sel-item .sel-badge[data-tone=good]{color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}
+.sel-pop .sel-item .sel-badge[data-tone=bad]{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.sel-pop .sel-item .sel-badge[data-tone=warn]{color:var(--gold);background:var(--gold-tint)}
 .sel-pop .sel-item[data-tone=bad] .lbl{color:var(--mute)}
 .sel-pop .sel-item[data-tone=bad][data-disabled]{opacity:1;cursor:not-allowed}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandsOf, inBrand, itemOption, itemSearchText, itemSubText, stockMapOf, stockTone } from "./items";
+import { brandsOf, inBrand, itemOption, itemSearchText, itemSubText, stockMapOf, stockTone, inStockPick } from "./items";
 
 const ring = { id: "i1", itemCode: 5, itemName: "Ring", nickname: "Khatem", karat: "21", categoryName: "Rings", brandId: "b1", brandName: "Gold Era" };
 const chain = { id: "i2", itemCode: 7, itemName: "Chain", nickname: null, karat: "18", categoryName: "Chains", brandId: "b2", brandName: "Aya" };
@@ -79,11 +79,11 @@ describe("the desk picker on a buy, the few left, and the hand switch (owner, 20
     expect(itemOption(ring, o)[3]).toMatchObject({ badge: "2 in stock", badgeTone: "warn" });
     expect(itemOption(chain, o)[3]).toMatchObject({ badge: "3 in stock", badgeTone: "warn" });
     expect(itemOption(old, o)[3]?.badge).toBe("4 in stock");
-    expect(itemOption(old, o)[3]?.badgeTone).toBeUndefined();
+    expect(itemOption(old, o)[3]?.badgeTone).toBe("good");
     // More than 3 shows only "in stock", no number (owner, 2026-12-02)
     expect(itemOption(old, { ...o, inStock: "In stock" })[3]).toMatchObject({ badge: "In stock" });
     expect(itemOption(ring, { ...o, inStock: "In stock" })[3]).toMatchObject({ badge: "2 in stock", badgeTone: "warn" });
-    expect(itemOption({ ...ring, id: "none" }, o)[3]).toMatchObject({ badge: "None", badgeTone: "mute" });
+    expect(itemOption({ ...ring, id: "none" }, o)[3]).toMatchObject({ badge: "None", badgeTone: "bad" });
     expect(itemOption(ring)[3]?.badge).toBeUndefined(); // no stock map: nothing
     expect(itemOption(ring, { ...o, mode: "buy" })[3]?.badge).toBeUndefined(); // a buy shows no stock
   });
@@ -95,5 +95,18 @@ describe("the desk picker on a buy, the few left, and the hand switch (owner, 20
     expect(itemOption(off, { stock, mode: "buy" })[2]).toBe(false);
     expect(itemOption(off, { stock, none: "None" })[3]?.badge).toBe("None");
     expect(itemOption({ ...ring, stockAvailable: true }, { stock })[3]?.tone).toBe("good");
+  });
+});
+
+describe("the stock filter of the picker (owner, 2026-12-07)", () => {
+  const options = [["a", "A", false, { tone: "good" as const }], ["b", "B", true, { tone: "bad" as const }], ["c", "C", false, {}]] as Parameters<typeof inStockPick>[0];
+  const ids = (o: ReturnType<typeof inStockPick>) => o.map((x) => x[0]);
+  it("all, only in stock, or only out of stock", () => {
+    expect(ids(inStockPick(options, ""))).toEqual(["a", "b", "c"]);
+    expect(ids(inStockPick(options, "in"))).toEqual(["a"]);
+    expect(ids(inStockPick(options, "out"))).toEqual(["b"]);
+  });
+  it("keeps the picked option, so the box can still name it", () => {
+    expect(ids(inStockPick(options, "in", "b"))).toEqual(["a", "b"]);
   });
 });

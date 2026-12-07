@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { noCounterSale } from "@/lib/actions";
-import { madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
+import { madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
 const tr: any = { t: (_ns: string, key: string, v?: Record<string, unknown>) => (v ? `${key}|${JSON.stringify(v)}` : key) };
@@ -159,22 +159,16 @@ describe("one channel per payment line (owner, 2026-11-09)", () => {
     expect(methodsLeftFor(1, rows, ALL)).not.toContain("instapay");
     expect(methodsLeftFor(0, rows.slice(1), ALL)).toContain("bank_transfer");
   });
-  it("only a Bank transfer line takes a bank account", () => {
-    expect(lineTakesAccount("bank_transfer")).toBe(true);
-    expect(lineTakesAccount("instapay")).toBe(false);
-    expect(lineTakesAccount("visa")).toBe(false);
+  it("every bank line takes a bank account (owner, 2026-12-07); cash does not", () => {
+    for (const method of ["bank_transfer", "instapay", "visa"]) expect(lineTakesAccount(method), method).toBe(true);
+    expect(lineTakesAccount("cash")).toBe(false);
   });
-  it("the payment math does not ask an Instapay or Visa line for an account, but still asks a Bank transfer line", () => {
-    expect(plannedAgainst(1_000_00, "", [{ bankAccountId: "", amount: "100", method: "instapay" }]).errors).toEqual({});
-    expect(plannedAgainst(1_000_00, "", [{ bankAccountId: "", amount: "100", method: "visa" }]).errors).toEqual({});
-    expect(plannedAgainst(1_000_00, "", [{ bankAccountId: "", amount: "100", method: "bank_transfer" }]).errors).toEqual({ bank0Account: "required" });
+  it("the payment math asks every bank line with an amount for its account", () => {
+    for (const method of ["instapay", "visa", "bank_transfer"]) expect(plannedAgainst(1_000_00, "", [{ bankAccountId: "", amount: "100", method }]).errors, method).toEqual({ bank0Account: "required" });
+    expect(plannedAgainst(1_000_00, "", [{ bankAccountId: "b", amount: "100", method: "instapay" }]).errors).toEqual({});
   });
-  it("an Instapay line counts toward what is planned, so the remainder is right", () => {
+  it("a line counts toward what is planned, so the remainder is right", () => {
     expect(plannedAgainst(100_00, "", [{ bankAccountId: "", amount: "40", method: "instapay" }])).toMatchObject({ planned: 4_000, left: 6_000, over: false });
-  });
-  it("forMath gives an accountless Instapay line its own stand-in account and leaves every other line alone", () => {
-    const rows = [{ bankAccountId: "", amount: "1", method: "instapay" }, { bankAccountId: "x", amount: "2", method: "bank_transfer" }, { bankAccountId: "", amount: "3", method: "bank_transfer" }];
-    expect(forMath(rows).map((b) => b.bankAccountId)).toEqual(["none-0", "x", ""]);
   });
 });
 

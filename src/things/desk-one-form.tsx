@@ -24,7 +24,7 @@ import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
 import { PieceScanner } from "./piece-scanner";
-import { LINES_MAX, readCarried, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, forMath, lineTakesAccount, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
+import { LINES_MAX, readCarried, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
@@ -213,7 +213,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const rsv = !buy && type === "reservation";
   const form = { operation, metal, payment, discount: !buy ? dsc.sent : undefined, manualSell: rsv ? "" : manual.sell, manualBuy: manual.buy, wrapping: rsv ? "wrapped" as const : wrapping, lines };
   // The bank lines with the account that received each Instapay or Visa line (asked at Complete, and on a reservation).
-  const paidInto = () => banks.map((b, i) => (!b.bankAccountId && !lineTakesAccount(b.method) && String(b.amount ?? "").trim() !== "" ? { ...b, bankAccountId: payTo[i] ?? "" } : b));
+  const paidInto = () => banks.map((b, i) => (!b.bankAccountId && String(b.amount ?? "").trim() !== "" ? { ...b, bankAccountId: payTo[i] ?? "" } : b));
   const body = quoteBody(form);
   const quoteKey = `${JSON.stringify(body)}|${tick}`;
   useEffect(() => {
@@ -296,7 +296,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (ce) e.salesChannelId = fieldErr(ce);
     if (shipping && (!governorate || (delivery.loaded && listFee === undefined))) e.deliveryGovernorate = fieldErr(governorate ? "invalid" : "required");
     const money = paidInto();
-    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, rsv ? money : forMath(banks))));
+    Object.assign(e, payErrorTexts(tr, paymentErrors(cash, rsv ? money : banks)));
     if (dsc.invalid && !buy) e.cashDiscount = sg(tr, "cashDiscountInvalid");
     const xr = checkReceiver(tr, receiver);
     if (xr.name) e.receiverName = xr.name;
@@ -501,9 +501,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
   const typeLabels: Record<string, string> = { sale: d("typeSale"), delivery: L("تسليم", "Delivery"), handover: L("تسليم", "Hand over"), shipping: L("توصيل", "Shipping"), reservation: L("حجز", "Reservation") };
-  // The account that received each Instapay or Visa line: asked where the money is really taken (Complete, and a reservation).
+  // The account is picked on the payment line (owner, 2026-12-07). Only a read-only form (a draft sent to the accountant, or locked) asks it here, for a line saved
+  // without one before: its rows cannot be edited, and it may still be completed.
   const shownAmount = (b: { method: string; amount?: unknown }) => typedPiastres(String(b.amount).trim()) ?? 0;
-  const receivedInto = banks.map((b, i) => (!lineTakesAccount(b.method) && !b.bankAccountId && String(b.amount ?? "").trim() !== "")
+  const receivedInto = banks.map((b, i) => (readonly && !b.bankAccountId && String(b.amount ?? "").trim() !== "")
     ? <div className="w-64 max-w-full" key={`pt${i}`} data-k={`bank${i}Account`} data-err={errs[`bank${i}Account`] ? "" : undefined}>
         <Field htmlFor={`pt${i}-btn`} error={errs[`bank${i}Account`]} label={L(`الحساب اللي استلم ${d(`desk.pay.${b.method}`)} (${piastresText(shownAmount(b))})`, `Account that received ${d(`desk.pay.${b.method}`)} (${piastresText(shownAmount(b))})`)}>
           <Select id={`pt${i}-btn`} options={accountOptions(accounts).map(([v, t]) => ({ value: String(v), label: t }))} value={payTo[i] ?? ""} placeholder={sg(tr, "choose")} onChange={(v: string) => { setPayTo({ ...payTo, [i]: v }); setErrs(withoutPayErrors); }} />
