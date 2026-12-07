@@ -79,7 +79,7 @@ export const channelError = (id: string, options: [string, string][]): "required
 /** The planned payment against the draft's total (piastres): the payment block's own errors, what is planned, what is left (negative: more than the total). */
 export function plannedAgainst(total: number, cash: string, banks: (Bank & { method: string })[]) {
   const planned = cashPaid(cash) + bankPaid(banks);
-  return { errors: paymentErrors(cash, forMath(banks), "none"), planned, left: total - planned, over: planned > total };
+  return { errors: paymentErrors(cash, banks, "none"), planned, left: total - planned, over: planned > total };
 }
 
 export type LockDraft = { status: string; locked: boolean; createdDay: string; operation?: string; sentLocked?: boolean };
@@ -122,14 +122,9 @@ export function methodsLeftFor(i: number, rows: readonly { method: string }[], a
   const own = rows[i]?.method;
   return all.filter((m) => m === "cash" || m === own || !taken.has(m));
 }
-/** Only a Bank transfer line picks a bank account (owner, 2026-11-09). An Instapay or Visa line is its method and its amount; the account that received
- *  the money is asked at Complete, where the money is posted. */
-export const lineTakesAccount = (method: string): boolean => method === "bank_transfer";
-/** The rows as the shared payment math reads them: a line without an account that does not take one gets a stand-in account of its own, so the math
- *  (half a row, an account once) does not ask for what the line never shows. Never sent anywhere. */
-export function forMath<T extends { method: string; bankAccountId: string }>(banks: readonly T[]): T[] {
-  return banks.map((b, i) => (!b.bankAccountId && !lineTakesAccount(b.method) ? { ...b, bankAccountId: `none-${i}` } : b));
-}
+/** Every bank line (Bank transfer, Instapay, Visa) picks its bank account on the line, and needs it (owner, 2026-12-07; before, only a Bank transfer did and the
+ *  others were asked at Complete). Cash is its own box. */
+export const lineTakesAccount = (method: string): boolean => method !== "cash";
 
 /** A plain user opening a draft that someone else made. */
 export const isForeignDraft = (me: { id?: string; userType?: string } | null | undefined, draft: { employeeId?: string } | null | undefined): boolean =>

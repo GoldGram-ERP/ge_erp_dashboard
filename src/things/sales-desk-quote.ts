@@ -27,8 +27,8 @@ export const visaChosen = (op: Operation, banks: readonly DeskBank[]) => op === 
 /** The payment as the quote prices it: Visa or not. */
 export const quotePayment = (op: Operation, banks: readonly DeskBank[]): Payment => (visaChosen(op, banks) ? "visa" : "cash");
 export type PayRow = { method: Payment; amountPiastres: number };
-/** The lines with an amount typed: a Bank transfer needs its account too, an Instapay or Visa line is its method and amount (the account is asked at Complete). */
-const paidLines = <T extends DeskBank>(banks: readonly T[]): T[] => banks.filter((b) => String(b.amount ?? "").trim() !== "" && (b.method !== "bank_transfer" || Boolean(b.bankAccountId)));
+/** The lines that are a payment: an amount typed and the bank account picked, whatever the method (owner, 2026-12-07). */
+const paidLines = <T extends DeskBank>(banks: readonly T[]): T[] => banks.filter((b) => String(b.amount ?? "").trim() !== "" && Boolean(b.bankAccountId));
 /** The payment as one list of rows: the cash row first (when there is cash), then each filled bank row, in order. */
 export function payRows(cash: string, banks: readonly DeskBank[]): PayRow[] {
   const c = cashPaid(cash);
