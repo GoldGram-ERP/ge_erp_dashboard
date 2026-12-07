@@ -5,6 +5,7 @@
 // Decisions kept from the HTML: cash discount sent as cashDiscount {kind,value}; line limit 100; a saved invoice is edited only through the Edit button (issue #175: a user on the day it was made, an Admin any time);
 // the list pages at 20 and refuses unknown params (the history strips pageSize/order before asking; sort and dir pass through, see serverSort).
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
+import { differenceLine } from "@/lib/price-difference";
 import { hasAction } from "@/lib/actions";
 import { SortedTable, Status, Td, Tr } from "@/components/ui";
 import type { Column, MakeConfig, Row, ThingConfig } from "@/lib/engine-types";
@@ -213,7 +214,9 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
           <Section title={m("totals")}>
             <Kv k={m("lineCount")}><Ltr>{tot.lineCount}</Ltr></Kv><Kv k={m("totalWeight")}><Ltr>{milligramsText(tot.weight)}</Ltr></Kv>
           </Section>
-          <Section title={m("amounts")} wide><TotalsBar tr={tr} bar={{ ...savedBar(tot), ...(r.invoiceType === "shipping" ? { delivery: tot.deliveryFee } : {}) }} /></Section>
+          <Section title={m("amounts")} wide><TotalsBar tr={tr} bar={{ ...savedBar(tot), ...(r.invoiceType === "shipping" ? { delivery: tot.deliveryFee } : {}) }} />
+            {/* Completed with a price difference (owner, 2026-12-07): the amounts are what was paid; this only says who carried the difference */}
+            {differenceLine(r.absorbedPiastres, L) && <p className="help" data-difference>{differenceLine(r.absorbedPiastres, L)}</p>}</Section>
           {!r.deletedAt && (r.lines?.length ?? 0) > 1 && <CustomPrintBox key={`custom-${r.id}`} row={r} tr={tr} />}
           {!r.deletedAt && (r.lines?.length ?? 0) > 0 && <GiftPrintBox key={r.id} row={r} tr={tr} />}
         </>;

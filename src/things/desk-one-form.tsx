@@ -36,7 +36,7 @@ import { canOpen } from "@/nav/tree";
 import { pricePerGram } from "./item-math";
 import { code6 } from "@/lib/code6";
 import { buildDeskMessage } from "./sales-desk-whatsapp";
-import { PriceHistory, Settlement, RollingTotal, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
+import { PriceHistory, Settlement, RollingTotal, absorbedText, completeBlock, completeRefusal, readHeld, sentShort, sentShortText, useProtection, type HeldFromBoard, type Protection } from "@/components/ui/HmPriceProtection";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
 import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, heldMatchesQuote, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
@@ -446,6 +446,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     } catch (err) { setPcErr(err instanceof ApiFailure ? tr.errorText(err.error) : d("codeNotFound")); }
     finally { setSeeking(""); }
   }
+  // A price difference inside the allowed amount is nobody's to pay (owner, 2026-12-07): say so and ask, before anything is made. Read fresh: the held price moves.
+  async function sayDifference(): Promise<boolean> {
+    if (!ppOn) return true;
+    const fresh = (await pp.refetch()).data ?? pp.data;
+    const text = absorbedText(fresh?.settlement, L, buy);
+    return !text || confirm({ title: L("في فرق في السعر", "The price differs"), text, ok: L("كمّل", "Complete"), cancel: L("رجوع", "Back") });
+  }
+
   async function complete() {
     if (!draft || completing) return;
     const money = paidInto();
@@ -454,6 +462,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     // The invoice is paid with the payment on the draft (owner, 2026-12-03): on a protected draft the accountant corrects it to what
     // actually arrived and saves; the backend settles against the same money (inside the tolerance the shop absorbs the difference).
     const pay = { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
+    if (!(await sayDifference())) return;
     setCompleting(true); setCompleteMsg(""); setMismatch([]); setCodeErr({}); setPayRefusal(null);
     try {
       const done = await api(`/sales-drafts/${draft.id}/complete`, { method: "POST", saveKey: completeKey.current,
@@ -970,9 +979,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
           const money = paidInto();
           const p = paymentErrors(cash, money);
           if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
-          void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) });
+          void sayDifference().then((go) => { if (go) void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) }); });
         }}>{L("تأكيد الحجز", "Confirm the reservation")}</Button>}
-        {canCompleteBuy && <Button variant={!dirty ? "primary" : "soft"} id="sd-complete-buy" pending={buyDone.completing} icon={<Icons.Check aria-hidden />} onClick={() => void buyDone.run()}>
+        {canCompleteBuy && <Button variant={!dirty ? "primary" : "soft"} id="sd-complete-buy" pending={buyDone.completing} icon={<Icons.Check aria-hidden />} onClick={() => void sayDifference().then((go) => { if (go) void buyDone.run(); })}>
           {buyDone.completing ? L("بنكمّل…", "Completing…") : L("كمّل الشراء", "Complete the purchase")}</Button>}
         {!locked && buttons.save && <Button variant={completeReady ? "soft" : "primary"} id="sd-save" pending={saving} onClick={() => void save()}>{saveText}</Button>}
       </ActionBar>

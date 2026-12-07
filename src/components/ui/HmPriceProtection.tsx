@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { Banner, Button, Chip, Group, Icons, Row, Skeleton } from "@/components/hallmark";
+import { absorbedText } from "@/lib/price-difference";
+export { absorbedText };
 import { api } from "@/lib/api";
 import { piastresText, timeText } from "@/lib/format";
 
@@ -142,6 +144,7 @@ export function Settlement({ pp, L, buy }: { pp: Protection; L: L; buy?: boolean
       <Row label={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("المدفوع", "Paid")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
       <Row label={L("الفرق", "Difference")}><span dir="ltr" className="block text-end tabular-nums">{s.differencePiastres > 0 ? "+" : s.differencePiastres < 0 ? "−" : ""}{egp(Math.abs(s.differencePiastres))}</span></Row>
       <Row label={L("المسموح", "Tolerance")}><span dir="ltr" className="block text-end text-secondary tabular-nums">{egp(s.tolerancePiastres)}</span></Row>
+      {absorbedText(s, L, buy) && <div className="p-3" id="pp-absorbed"><Banner tone="warn">{absorbedText(s, L, buy)}</Banner></div>}
     </Group>
   );
 }

@@ -44,7 +44,7 @@ export function SwitchPieces({ row, close, reload, tr }: CustomFormProps) {
     queryFn: () => api<Row>("/sales-invoices/price", { method: "POST", body: { pieceCodes: codes, salesInvoiceId: invoice.id, ...(visa ? { payByVisa: true } : {}), ...(invoice.cashDiscount > 0 ? { cashDiscount: { kind: "amount", value: invoice.cashDiscount } } : {}) } }),
   });
   const oldTotal = Number(invoice.cashTotal);
-  const newTotal = changed ? (quote.data ? Number(quote.data.total) + Number(invoice.totals?.deliveryFee ?? 0) : undefined) : oldTotal;
+  const newTotal = changed ? (quote.data ? Number(quote.data.total) + Number(invoice.totals?.deliveryFee ?? 0) - Number(invoice.absorbedPiastres ?? 0) : undefined) : oldTotal;
   const difference = newTotal === undefined ? 0 : differenceOf(oldTotal, newTotal);
   const left = newTotal === undefined ? 0 : newTotal - cashPaid(cash) - bankPaid(banks);
   const ready = switches.length > 0 && (!changed || (newTotal !== undefined && left === 0));
