@@ -103,7 +103,7 @@ export function quoteBody(f: QuoteForm, payment: Payment = f.payment): QuoteBody
     ...(typed.value ? { [sell ? "manualSellPrice" : "manualBuyPrice"]: typed.value } : {}), lines };
 }
 
-export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; receiverName?: string; receiverNationalId?: string; rows: PayRow[]; delivery?: { name: string; amount: number } };
+export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; receiverName?: string; receiverNationalId?: string; type?: string; rows: PayRow[]; delivery?: { name: string; amount: number } };
 /** The WhatsApp builder's input from the form and the quote (`cash`: the same quote paid in cash, the "before Visa" total). */
 /** The message as shown and copied: the reference text, then the desk's note (owner, 2026-12-01). The «السعر ثابت لحد ...» line is gone (owner, 2026-12-07). */
 export function shownMessage(text: string, note: string): string {
@@ -114,7 +114,7 @@ export function shownMessage(text: string, note: string): string {
 export function messageInput(f: QuoteForm, q: Quote, cash: Quote | null, p: MessageParts): DeskMessageInput {
   const sell = f.operation === "sell", visa = sell && f.payment === "visa";
   return {
-    date: p.date, branch: p.branch, channel: p.channel, seller: p.seller, customer: p.customer, nationalId: p.nationalId, passport: p.passport, phone: p.phone, receiverName: p.receiverName, receiverNationalId: p.receiverNationalId, operation: f.operation, metal: f.metal,
+    date: p.date, branch: p.branch, channel: p.channel, seller: p.seller, customer: p.customer, nationalId: p.nationalId, passport: p.passport, phone: p.phone, receiverName: p.receiverName, receiverNationalId: p.receiverNationalId, type: p.type, operation: f.operation, metal: f.metal,
     payment1: PAYMENT_NAMES[p.rows[0]?.method ?? f.payment], ...(p.rows.length > 1 ? { payments: p.rows.map((r) => ({ name: PAYMENT_NAMES[r.method], amount: r.amountPiastres })) } : {}),
     discount: sell && f.discount?.kind === "percent" ? f.discount.value : 0, ...(sell && f.discount?.kind === "amount" ? { discountAmount: f.discount.value } : {}), visa, visaPercent: VISA_PERCENT, basePrice21: q.goldPriceUsed / 100, finalPrice21: q.pricePerGram21 / 100, manual: q.manualPriceUsed,
     lines: q.lines.map((l) => ({ productName: l.itemName, quantity: l.quantity, feePerGram: l.feePerGram / 100, wrapping: f.metal === "silver" ? f.wrapping : undefined })),
@@ -135,14 +135,14 @@ export function deskChoices(f: QuoteForm, rows: PayRow[], lines: { itemId: strin
   };
 }
 
-export type DraftChoices = { operation?: Operation; metal?: Metal; discountPercent?: number; manualSellPrice?: string | null; manualBuyPrice?: string | null; payByVisa?: boolean;
+export type DraftChoices = { operation?: Operation; metal?: Metal; discountPercent?: number; cashDiscountPercent?: number; manualSellPrice?: string | null; manualBuyPrice?: string | null; payByVisa?: boolean;
   cash?: number; bankPayments?: { bankAccountId: string; amount: number }[]; paymentMethods?: Chosen[] | null;
   totals?: { discount?: number }; lines?: { wrapping?: Wrapping | null }[] };
 /** The desk state a saved draft is rebuilt from; an older draft (no desk fields) is a gold sell paid in cash.
  *  The ways of the bank rows come from the draft's methods when they name its rows (cash first, then each bank row); an older draft's methods were a plan
  *  beside the money, so its bank rows are bank transfers (Visa when it was priced by Visa). A Visa draft with no money rows keeps a Visa row, so the total stays. */
 export function restoreChoices(x: DraftChoices) {
-  const pct = x.discountPercent ?? 0, discount = x.totals?.discount ?? 0, methods = x.paymentMethods ?? [], money = x.bankPayments ?? [];
+  const pct = x.discountPercent || x.cashDiscountPercent || 0, discount = x.totals?.discount ?? 0, methods = x.paymentMethods ?? [], money = x.bankPayments ?? [];
   const cashRow = Number(x.cash ?? 0) > 0 ? 1 : 0, tags = methods.slice(cashRow);
   // The methods are the rows only when each one is the row's own way and amount (the cash row first); anything else is an older plan.
   const aligned = methods.length === cashRow + money.length && (cashRow === 0 || (methods[0].method === "cash" && methods[0].amountPiastres === Number(x.cash))) &&

@@ -504,7 +504,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The seller (اسم البائع) and the creator (اسم المستخدم), kept apart since backend #223. A saved draft: its own (an older one's seller is its creator).
   const sellerName = (draft ? draft.sellerName || draft.employeeName : sellers.find((x) => x.id === sellerId)?.name as string | undefined) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
-  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), ...(receiver.on ? { receiverName: receiver.name.trim(), receiverNationalId: latinNumber(receiver.nationalId.trim()) } : {}), phone: latinNumber(cust.customerPhone.trim()), rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
+  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), ...(receiver.on ? { receiverName: receiver.name.trim(), receiverNationalId: latinNumber(receiver.nationalId.trim()) } : {}), phone: latinNumber(cust.customerPhone.trim()), type, rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
   // the local window of a new draft (before its first save): it ends one sales window after its snapshot
   const localOn = isNew && !row?.id && !buy && salesWindow > 0 && local;   // a reservation too (owner, 2026-12-07)
   const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
@@ -675,7 +675,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                     onChange={(v) => pick(() => { setMetal(v); setLines([]); })} />
                   {!buy && (isNew && carried.type
                     ? <Chip>{typeLabels[type] ?? type}</Chip>   // from an accepted request: fixed
-                    : <Segmented label={L("النوع", "Type")} value={type} options={typeItems.map((o) => ({ value: o.id, label: o.label }))} onChange={(v) => pick(() => setType(v))} />)}
+                    : <Segmented label={L("النوع", "Type")} value={type} options={typeItems.map((o) => ({ value: o.id, label: o.label }))} onChange={(v) => { if (v !== type) pick(() => { setType(v); setLines([]); setErrs({}); }); }} />)}
                   {metal === "silver" && !rsv && <Segmented label={L("التغليف", "Wrapping")} value={wrapping} onChange={(v) => pick(() => setWrapping(v))}
                     options={[{ value: "wrapped" as Wrapping, label: L("متغلفة", "Wrapped") }, { value: "unwrapped" as Wrapping, label: L("من غير تغليف", "Unwrapped") }]} />}
                 </div>

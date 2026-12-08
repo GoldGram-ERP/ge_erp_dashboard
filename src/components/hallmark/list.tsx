@@ -63,9 +63,9 @@ export function TapRow({ children, onClick, className, ...rest }: { children: Re
 }
 
 /** Table style: header row in tertiary, hairlines between rows, rows highlight on hover. */
-export function Table({ head, children, className }: { head: React.ReactNode[]; children: React.ReactNode; className?: string }) {
+export function Table({ head, children, className, id }: { head: React.ReactNode[]; children: React.ReactNode; className?: string; id?: string }) {
   return (
-    <div className={cn('hm-grp relative overflow-x-auto', className)}>
+    <div id={id} className={cn('hm-grp relative overflow-x-auto', className)}>
       <table className="w-full border-collapse text-start">
         <thead>
           <tr>
@@ -82,8 +82,8 @@ export function Table({ head, children, className }: { head: React.ReactNode[]; 
   );
 }
 /** A table row of the Hallmark Table (screens never write a raw <tr>). */
-export function Tr({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <tr className={className}>{children}</tr>;
+export function Tr({ children, ...rest }: React.HTMLAttributes<HTMLTableRowElement>) {
+  return <tr {...rest}>{children}</tr>;
 }
 export function Td({ children, className, colSpan }: { children?: React.ReactNode; className?: string; colSpan?: number }) {
   return (

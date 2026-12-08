@@ -152,6 +152,7 @@ export const DESK_PAY_METHODS: readonly DeskPayMethod[] = ["cash", "instapay", "
 type DraftMoney = {
   operation?: string | null;
   discountPercent?: number | null;
+  cashDiscountPercent?: number | null;
   totals?: { discount?: number | null } | null;
   paymentMethods?: { method: string; amountPiastres?: number }[] | null;
   cash?: number | null;
@@ -159,12 +160,12 @@ type DraftMoney = {
   payByVisa?: boolean | null;
 };
 
-/** The discount column: null ("-") when the draft has none; a percent (5 or 10, of the workmanship) with its amount; or a typed cash discount.
+/** The discount columns: null ("-") when the draft has none; a percent of the workmanship (typed, or an older 5 or 10) with its amount; or a typed cash discount.
  *  A Buy draft never has one. The amount is whole piastres (totals.discount). */
 export function discountCell(d: DraftMoney): { kind: "percent"; percent: number; amount: number } | { kind: "cash"; amount: number } | null {
   if (d.operation === "buy") return null;
   const amount = Number(d.totals?.discount ?? 0);
-  const percent = Number(d.discountPercent ?? 0);
+  const percent = Number(d.discountPercent || d.cashDiscountPercent || 0);
   if (percent > 0) return { kind: "percent", percent, amount };
   return amount > 0 ? { kind: "cash", amount } : null;
 }

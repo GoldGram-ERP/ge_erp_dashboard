@@ -96,6 +96,7 @@ describe("the desk rebuilt from a draft", () => {
   });
   it("a percent discount is the percent; a typed discount stays typed as an amount", () => {
     expect(restoreChoices({ ...draft, discountPercent: 10, totals: { discount: 5000 } })).toMatchObject({ kind: "percent", disc: "10" });
+    expect(restoreChoices({ ...draft, discountPercent: 0, cashDiscountPercent: 7, totals: { discount: 5000 } })).toMatchObject({ kind: "percent", disc: "7" });
     expect(restoreChoices({ ...draft, discountPercent: 0, totals: { discount: 5000 } })).toMatchObject({ kind: "amount", disc: "50.00" });
     expect(restoreChoices({ ...draft, totals: { discount: 0 } })).toMatchObject({ kind: "amount", disc: "" });
   });
@@ -160,6 +161,12 @@ describe("the WhatsApp message with another receiver, and the held price of a re
   it("names the receiver and their National ID right after the customer's phone", () => {
     const text = buildDeskMessage(messageInput(form, quote, null, { ...base, receiverName: "سارة", receiverNationalId: "29901011234567" }));
     expect(text).toContain("رقم العميل: 01012345678\nاسم المستلم: سارة\nالرقم القومي للمستلم: 29901011234567\nتفاصيل القطع: بيع");
+  });
+  it("names the draft's type in the pieces line (owner, 2026-12-08)", () => {
+    for (const [type, name] of [["sale", "بيع"], ["handover", "تسليم"], ["delivery", "تسليم"], ["shipping", "توصيل"], ["reservation", "حجز"]]) {
+      expect(buildDeskMessage(messageInput(form, quote, null, { ...base, type }))).toContain(`تفاصيل القطع: ${name}`);
+    }
+    expect(buildDeskMessage(messageInput({ ...form, operation: "buy" }, quote, null, { ...base, type: "sale" }))).toContain("تفاصيل القطع: شراء");
   });
   it("says nothing about a receiver when there is none", () => {
     expect(buildDeskMessage(messageInput(form, quote, null, base))).not.toContain("المستلم");
