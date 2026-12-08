@@ -103,7 +103,34 @@ export function quoteBody(f: QuoteForm, payment: Payment = f.payment): QuoteBody
     ...(typed.value ? { [sell ? "manualSellPrice" : "manualBuyPrice"]: typed.value } : {}), lines };
 }
 
-export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; receiverName?: string; receiverNationalId?: string; type?: string; rows: PayRow[]; delivery?: { name: string; amount: number } };
+/** Which price a new draft's money pays exactly (owner, 2026-12-08): the latest, else the first (the page-open one), else neither. */
+export function paidPrice(paid: number, first: number | undefined, latest: number | undefined): "latest" | "first" | null {
+  if (latest !== undefined && paid === latest) return "latest";
+  return first !== undefined && paid === first ? "first" : null;
+}
+
+/** The money of a saved draft as the save takes it (owner, 2026-12-08): while it is fixed, an edit of the customer or the note sends back exactly
+ *  what was saved, never what the screen rebuilt. */
+export function savedMoney(x: {
+  invoiceType?: string; deliveryGovernorate?: string | null; operation?: string; metal?: string; payByVisa?: boolean; cash?: number | null;
+  bankPayments?: { bankAccountId: string; amount: number }[] | null; paymentMethods?: PayRow[] | null; manualSellPrice?: string | null; manualBuyPrice?: string | null;
+  cashDiscountPercent?: number | null; totals?: { discount?: number | null } | null; lines?: { itemId: string; quantity: number; wrapping?: Wrapping | null }[];
+}) {
+  const percent = Number(x.cashDiscountPercent ?? 0), amount = Number(x.totals?.discount ?? 0);
+  return {
+    invoiceType: x.invoiceType, operation: x.operation, metal: x.metal,
+    ...(x.deliveryGovernorate ? { deliveryGovernorate: x.deliveryGovernorate } : {}),
+    lines: (x.lines ?? []).map((l) => ({ itemId: l.itemId, quantity: l.quantity, ...(l.wrapping ? { wrapping: l.wrapping } : {}) })),
+    ...(x.payByVisa ? { payByVisa: true } : {}),
+    ...(Number(x.cash ?? 0) > 0 ? { cash: Number(x.cash) } : {}),
+    bankPayments: (x.bankPayments ?? []).map((b) => ({ bankAccountId: b.bankAccountId, amount: b.amount })),
+    ...(x.paymentMethods?.length ? { paymentMethods: x.paymentMethods.map((m) => ({ method: m.method, amountPiastres: m.amountPiastres })) } : {}),
+    ...(x.manualSellPrice ? { manualSellPrice: x.manualSellPrice } : {}), ...(x.manualBuyPrice ? { manualBuyPrice: x.manualBuyPrice } : {}),
+    ...(percent > 0 ? { cashDiscount: { kind: "percent", value: percent } } : amount > 0 ? { cashDiscount: { kind: "amount", value: amount } } : {}),
+  };
+}
+
+export type MessageParts = { date: string; branch: string; channel: string; seller: string; customer: string; nationalId: string; passport?: string; phone: string; receiverName?: string; receiverNationalId?: string; type?: string; refund?: number; rows: PayRow[]; delivery?: { name: string; amount: number } };
 /** The WhatsApp builder's input from the form and the quote (`cash`: the same quote paid in cash, the "before Visa" total). */
 /** The message as shown and copied: the reference text, then the desk's note (owner, 2026-12-01). The «السعر ثابت لحد ...» line is gone (owner, 2026-12-07). */
 export function shownMessage(text: string, note: string): string {
@@ -114,7 +141,7 @@ export function shownMessage(text: string, note: string): string {
 export function messageInput(f: QuoteForm, q: Quote, cash: Quote | null, p: MessageParts): DeskMessageInput {
   const sell = f.operation === "sell", visa = sell && f.payment === "visa";
   return {
-    date: p.date, branch: p.branch, channel: p.channel, seller: p.seller, customer: p.customer, nationalId: p.nationalId, passport: p.passport, phone: p.phone, receiverName: p.receiverName, receiverNationalId: p.receiverNationalId, type: p.type, operation: f.operation, metal: f.metal,
+    date: p.date, branch: p.branch, channel: p.channel, seller: p.seller, customer: p.customer, nationalId: p.nationalId, passport: p.passport, phone: p.phone, receiverName: p.receiverName, receiverNationalId: p.receiverNationalId, type: p.type, ...(p.refund ? { refund: p.refund } : {}), operation: f.operation, metal: f.metal,
     payment1: PAYMENT_NAMES[p.rows[0]?.method ?? f.payment], ...(p.rows.length > 1 ? { payments: p.rows.map((r) => ({ name: PAYMENT_NAMES[r.method], amount: r.amountPiastres })) } : {}),
     discount: sell && f.discount?.kind === "percent" ? f.discount.value : 0, ...(sell && f.discount?.kind === "amount" ? { discountAmount: f.discount.value } : {}), visa, visaPercent: VISA_PERCENT, basePrice21: q.goldPriceUsed / 100, finalPrice21: q.pricePerGram21 / 100, manual: q.manualPriceUsed,
     lines: q.lines.map((l) => ({ productName: l.itemName, quantity: l.quantity, feePerGram: l.feePerGram / 100, wrapping: f.metal === "silver" ? f.wrapping : undefined })),

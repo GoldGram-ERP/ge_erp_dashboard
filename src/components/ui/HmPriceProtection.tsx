@@ -2,6 +2,7 @@
 // Price protection on the Hallmark kit (docs/price-protection/price-protection.md): the held price and its countdown, the price history,
 // the money that actually arrived (accountant) and the settlement. Every number comes from the server; this file only shows it.
 // The countdown runs on the server's clock: offset = serverNow − the screen clock at the read, so a skewed screen never shows a wrong time.
+import type { ConfirmGate } from "@/lib/confirm-payment";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
@@ -20,6 +21,8 @@ export type Protection = {
   customerSentAt: string | null; received: { method: string; amountPiastres: number }[] | null; settlement: PpSettlement | null;
   /** In the sales stage of a sale: what «تأكيد الدفع» compares. Missing from an older backend: nothing is blocked. */
   sentGate?: SentGate | null;
+  /** A draft paid in full at its save, before «تأكيد الدفع» (owner, 2026-12-08): the window's numbers. */
+  confirmGate?: ConfirmGate | null;
   /** The running loop's protection is off (a 0-minute window, owner 2026-12-02): the draft follows the live price, no countdown. */
   off?: boolean;
 };
@@ -133,7 +136,7 @@ const outcomeChip = (s: PpSettlement, L: L, buy?: boolean) => s.outcome === "abs
 
 /** The settlement of a protected draft with the accountant (worked out by the server against the payment on the draft). The separate
  *  "money that arrived" list is gone (owner, 2026-12-03): the accountant corrects «الدفع المتوقع» to what actually arrived and saves. */
-export function Settlement({ pp, L, buy }: { pp: Protection; L: L; buy?: boolean }) {
+export function Settlement({ pp, L, buy, refund = 0 }: { pp: Protection; L: L; buy?: boolean; /** Money to give back to the customer (the "paid" row is already less it). */ refund?: number }) {
   const s = pp.settlement;
   if (!s) return null;
   return (
@@ -142,6 +145,7 @@ export function Settlement({ pp, L, buy }: { pp: Protection; L: L; buy?: boolean
         : L("لو الفلوس اللي وصلت غير المكتوب، صحّحها في «الدفع المتوقع» واحفظ.", "If the money that arrived differs, correct it in “Planned payment” and save.")}</p>
       <Row label={L("الإجمالي بالسعر المثبّت", "Total at the held price")}><span dir="ltr" className="block text-end font-semibold tabular-nums">{egp(s.totalPiastres)}</span></Row>
       <Row label={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("المدفوع", "Paid")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
+      {refund > 0 && <Row label={L("يترجع للعميل كاش", "Cash back to the customer")}><span dir="ltr" id="pp-refund" className="block text-end font-semibold tabular-nums">{egp(refund)}</span></Row>}
       <Row label={L("الفرق", "Difference")}><span dir="ltr" className="block text-end tabular-nums">{s.differencePiastres > 0 ? "+" : s.differencePiastres < 0 ? "−" : ""}{egp(Math.abs(s.differencePiastres))}</span></Row>
       <Row label={L("المسموح", "Tolerance")}><span dir="ltr" className="block text-end text-secondary tabular-nums">{egp(s.tolerancePiastres)}</span></Row>
       {absorbedText(s, L, buy) && <div className="p-3" id="pp-absorbed"><Banner tone="warn">{absorbedText(s, L, buy)}</Banner></div>}
@@ -168,6 +172,7 @@ export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): 
 /** The 409 of Complete, Confirm reservation or Complete buy on a protected draft, in masri; null for any other refusal. */
 export function completeRefusal(message: string, values: Record<string, unknown> | undefined, L: L, buy?: boolean): string | null {
   const due = piastresText(Number(values?.amountDue ?? 0));
+  if (message === "notEnoughCash") return L("مفيش كاش كفاية في خزنة الفرع عشان نرجّع للعميل فلوسه.", "The branch safe does not hold enough cash to give the customer back their money.");
   if (message === "priceExpired") return priceExpiredText(L);
   if (message === "customerNotSent") return L("لسه الدفع ماتأكدش.", "The payment is not confirmed yet.");
   if (message === "nothingReceived") return L("احفظ الدفع المتوقع الأول.", "Save the planned payment first.");   // an older server

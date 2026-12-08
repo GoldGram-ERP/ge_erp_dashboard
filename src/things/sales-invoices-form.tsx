@@ -191,7 +191,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const savedFee = Number((edit?.branchChange && !edit.lines?.length ? edit.branchChange.deliveryFee : edit?.totals?.deliveryFee) ?? 0);
   const fee = !shipping ? undefined : edit ? savedFee : (delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
   const noGovernorate = shipping && !edit && !delivery.prices.some((p) => p.governorate === governorate);
-  const tot = totalsOf({ lines, discount: d.value, made, cash, banks, delivery: fee, settled: made ? 0 : Number(edit?.absorbedPiastres ?? 0) });
+  const tot = totalsOf({ lines, discount: d.value, made, cash, banks, delivery: fee, settled: made ? 0 : Number(edit?.absorbedPiastres ?? 0), refund: made ? 0 : Number(edit?.cashRefund ?? 0) });
   const scannedOf = (ln: Row) => lines.filter((p) => fills(ln, p)).length;
   const allFilled = made ? made.lines.every((ln: Row) => scannedOf(ln) === ln.quantity) && lines.length === made.totals.quantity : true;
   const rules = checkedCustomer(tr);
@@ -465,7 +465,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
             <Group title={<span>{m("payments")} <span className="meta">{made ? (nothingToPay ? m("nothingToPay") : m("restToPay")) : m("cashOnly")}</span></span>}>
               <div className="grid gap-4 p-3">
                 {nothingToPay ? paidBefore
-                  : <HmPaymentBlock tr={tr} total={tot.total - (made?.totals.paid ?? 0)} cash={cash} onCash={(v) => { setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { edited(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} before={paidBefore} />}
+                  : <HmPaymentBlock tr={tr} total={tot.total - (made?.totals.paid ?? 0) + (made ? 0 : Number(edit?.cashRefund ?? 0))} cash={cash} onCash={(v) => { setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { edited(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} before={paidBefore} />}
                 <div data-k="cashDiscount">
                   <Field label={m("cashDiscount")} htmlFor="cashDiscount">
                     <HmDiscountBox tr={tr} may={mayDiscount(me!)} kind={kind} disc={disc} lockedValue={made ? (made.totals.discount ?? 0) : undefined} onKind={setKind} onDisc={setDisc}

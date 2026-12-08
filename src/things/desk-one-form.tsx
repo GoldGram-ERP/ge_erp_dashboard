@@ -20,6 +20,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { bankPaid, cashPaid, paymentErrors, paymentKeyOf, readDiscount, sentBanks } from "./sales-invoices-math";
 import { TextBox, allPages, idClash, latestPrice, nationalIdHelp, passportHelp, mayDiscount, readPieceCode, sg, type DiscountKind } from "./sales-form-parts";
+import { HmConfirmPayment, type ConfirmBody } from "@/components/ui/HmConfirmPayment";
 import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
@@ -40,7 +41,7 @@ import { PriceHistory, Settlement, RollingTotal, absorbedText, completeBlock, co
 import { firstAvailablePiece } from "@/lib/pieces";
 import { HmHoldTimer } from "@/components/ui/HmHoldTimer";
 import { hasAction, noCashPay, noCounterSale } from "@/lib/actions";
-import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, heldMatchesQuote, heldNow, listOfHeld, priceMoved, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
+import { VISA_PERCENT, bankMethodChoices, blankDeskBank, deskChoices, karatFits, manualPrice, messageInput, paidPrice, savedMoney, heldNow, listOfHeld, priceMoved, shownMessage, payRows, quoteBody, quotePayment, restoreChoices, visaChosen, type DeskBank, type Metal, type Operation, type Quote, type Wrapping } from "./sales-desk-quote";
 
 const trimZeros = (t: string) => t.replace(/\.0+$|(\.\d*?)0+$/, "$1");
 const INVOICES_KEY = "gold-sales/sales-invoices";
@@ -55,13 +56,13 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [confirm, dialog] = useConfirm();
   const router = useRouter();
   const qc = useQueryClient();
-  // A new draft holds a price from the second it opens (owner, 2026-11-26): the Price board's snapshot (?held=), else the live price read at
-  // the open. Its sales window runs here until the first save; when it ends unsaved, the next snapshot starts the next window. The first save
-  // sends the current snapshot (heldFromBoard) so the server's window goes on exactly; after the save the server's windows drive it.
+  // The first price (owner, 2026-12-08): a new draft keeps the price of the moment the page was opened (the Price board's ?held=, else the live
+  // one) for as long as it stays open, a day at most. A selling draft is paid exactly at it or at the latest price; the save sends it
+  // (heldFromBoard), and after the save the server's windows drive the price.
   // Read from the router's query, not window.location (owner, 2026-12-03 bug): opened from the Price board, the address bar still shows the
   // board while the desk first draws, so the picked items came only after a refresh.
   const search = useSearchParams().toString();
-  const [local, setLocal] = useState<{ held: HeldFromBoard; n: number } | null>(() => { const h = readHeld(search); return h ? { held: h, n: 1 } : null; });
+  const [local, setLocal] = useState<HeldFromBoard | null>(() => readHeld(search));
   // The Price board's picked items and counts (?items=id:n,id:n), its branch (?branch=) and its sell or buy (?op=), carried into the new draft.
   const [carried] = useState(() => readCarried(search));
 
@@ -84,6 +85,11 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [sellerId, setSellerId] = useState("");
   const [ownBranch, setOwnBranch] = useState("");
   const [quote, setQuote] = useState<{ q: Quote; cash: Quote | null } | null>(null);
+  // A second quote: the first price of a new draft, or the price a saved draft was paid at once it moved on.
+  const [alt, setAlt] = useState<{ q: Quote; cash: Quote | null } | null>(null);
+  const [confirming, setConfirming] = useState(false);   // the «تأكيد الدفع» window
+  const [confirmNotice, setConfirmNotice] = useState("");
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [quoteMsg, setQuoteMsg] = useState("");
   const [lineMsg, setLineMsg] = useState<Record<string, string>>({});
   const [readAt, setReadAt] = useState("");
@@ -110,30 +116,21 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [dirty, setDirty] = useState(false);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState("");
-  const [payRefusal, setPayRefusal] = useState<{ total: number; paid: number } | null>(null);
+  const [payRefusal, setPayRefusal] = useState<{ total: number; paid: number; firstTotal?: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const saveKey = useRef(newSaveKey());
   // Price protection: the held price, its windows and the settle (server); re-read when a window ends.
   const pp = useProtection(draft?.id);
   const ppSettings = useQuery<{ salesWindowSeconds: number; tolerancePiastres?: number; toleranceLessPiastres?: number }>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, queryFn: () => api("/price-protection/settings") });
-  const salesWindow = (ppSettings.data?.salesWindowSeconds ?? 150) * 1000;
-  const [clock, setClock] = useState(() => Date.now());
   const snapping = useRef(false);
   useEffect(() => {
-    if (row?.id || draft) return;
-    const id = setInterval(() => setClock(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [row?.id, draft]);
-  useEffect(() => {
-    if (row?.id || draft || snapping.current || !ppSettings.isFetched) return;
-    // protection off (0 minutes): no held window, the board price is simply read again every 30 s
-    if (local && clock < Date.parse(local.held.takenAt) + (salesWindow || 30_000)) return;
+    if (row?.id || draft || snapping.current) return;
+    if (local && Date.now() - Date.parse(local.takenAt) < 24 * 60 * 60 * 1000) return;
     snapping.current = true;
-    const n = (local?.n ?? 0) + 1;
     latestPrice(today()).then((p) => {
-      if (p) setLocal({ n, held: { takenAt: new Date().toISOString(), sell21: Number(p.sellPrice), buy21: p.buyPrice == null ? null : Number(p.buyPrice), silverSell: p.silverSellPrice == null ? null : Number(p.silverSellPrice), silverBuy: p.silverBuyPrice == null ? null : Number(p.silverBuyPrice) } });
+      if (p) setLocal({ takenAt: new Date().toISOString(), sell21: Number(p.sellPrice), buy21: p.buyPrice == null ? null : Number(p.buyPrice), silverSell: p.silverSellPrice == null ? null : Number(p.silverSellPrice), silverBuy: p.silverBuyPrice == null ? null : Number(p.silverBuyPrice) });
     }).catch(() => {}).finally(() => { snapping.current = false; });
-  }, [clock, local, draft, row?.id, salesWindow, ppSettings.isFetched]);
+  }, [tick, local, draft, row?.id]);
   const [sending, setSending] = useState<number | null>(null);
   const [sendBusy, setSendBusy] = useState(false);
   const sendKey = useRef(newSaveKey());
@@ -216,9 +213,15 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The bank lines with the account that received each Instapay or Visa line (asked at Complete, and on a reservation).
   const paidInto = () => banks.map((b, i) => (!b.bankAccountId && String(b.amount ?? "").trim() !== "" ? { ...b, bankAccountId: payTo[i] ?? "" } : b));
   const body = quoteBody(form);
-  // While the timer runs, everything priced on screen is at its held price (owner, 2026-12-07).
-  const held = heldNow({ saved: Boolean(draft) || Boolean(row?.id), protection: pp.data as never, local: salesWindow > 0 && local ? local.held : null, buy: operation === "buy" });
-  const quoteKey = `${JSON.stringify(body)}|${tick}|${held?.at ?? ""}`;
+  // While the timer runs, everything priced on screen is at its held price (owner, 2026-12-07). A new draft shows the live (latest) price.
+  const held = heldNow({ saved: Boolean(draft) || Boolean(row?.id), protection: pp.data as never, local: null, buy: operation === "buy" });
+  // Saved with its payment and not yet confirmed (owner, 2026-12-08): the money is fixed, and the screen stays at the price it was paid at.
+  const moneyLocked = Boolean(draft?.paymentLocked);
+  const agreedAt: string | undefined = draft?.agreedAt ?? undefined;
+  const newSelling = !draft && !row?.id && !buy;
+  const quoteAt = moneyLocked ? agreedAt : held?.at;
+  const altAt = newSelling ? local?.takenAt : !moneyLocked ? agreedAt : undefined;
+  const quoteKey = `${JSON.stringify(body)}|${tick}|${quoteAt ?? ""}|${altAt ?? ""}`;
   useEffect(() => {
     setLineMsg({});
     if (!body) { setQuote(null); setQuoteMsg(""); return; }
@@ -227,12 +230,13 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       try {
         // a server not yet updated refuses the field: ask again at the live price rather than show no price at all
         const post = (b: unknown) => api<Quote>("/sales-desk/quote", { method: "POST", body: b });
-        const ask = (b: object) => (held ? post({ ...b, heldAt: held.at }).catch((e) => {
+        const ask = (b: object, at?: string) => (at ? post({ ...b, heldAt: at }).catch((e) => {
           if (e instanceof ApiFailure && ((e.error.fields ?? []) as { field: string }[]).some((f) => f.field === "heldAt")) return post(b);
           throw e;
         }) : post(b));
-        const [q, cash] = await Promise.all([ask(body), operation === "sell" && payment === "visa" ? ask({ ...body, payment: "cash" }) : null]);
-        if (live) { setQuote({ q, cash }); setQuoteMsg(""); }
+        const both = (at?: string) => Promise.all([ask(body, at), operation === "sell" && payment === "visa" ? ask({ ...body, payment: "cash" }, at) : null]);
+        const [[q, cash], other] = await Promise.all([both(quoteAt), altAt ? both(altAt).catch(() => null) : null]);
+        if (live) { setQuote({ q, cash }); setAlt(other && { q: other[0], cash: other[1] }); setQuoteMsg(""); }
       } catch (err) {
         if (!live) return;
         setQuote(null);
@@ -281,12 +285,19 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // Complete charges); a new or changed one shows the list's, which the save takes.
   const shipping = !buy && type === "shipping";
   const delivery = useDeliveryPrices(shipping);
-  const keptFee = Boolean(draft && !dirty && draft.deliveryGovernorate && draft.deliveryGovernorate === governorate);
+  const keptFee = Boolean(draft && (!dirty || moneyLocked) && draft.deliveryGovernorate && draft.deliveryGovernorate === governorate);
   const listFee = delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres;
   const fee = !shipping ? 0 : keptFee ? Number(draft!.totals?.deliveryFee ?? 0) : (listFee ?? 0);
   const noGovernorate = shipping && !keptFee && listFee === undefined;
-  const total = (kept ? draft?.totals?.total : quote ? quote.q.totalPiastres + fee : undefined) ?? draft?.totals?.total ?? 0;
+  const total: number = (moneyLocked ? Number(draft!.agreedTotalPiastres) : kept ? draft?.totals?.total : quote ? quote.q.totalPiastres + fee : undefined) ?? draft?.totals?.total ?? 0;
   const against = plannedAgainst(total, cash, banks);
+  // A new selling draft (owner, 2026-12-08): paid exactly the total at the first price or at the latest one.
+  const firstTotal = newSelling && alt ? alt.q.totalPiastres + fee : undefined;
+  const latestTotal = newSelling && quote ? quote.q.totalPiastres + fee : undefined;
+  const paidAt = newSelling ? paidPrice(against.planned, firstTotal, latestTotal) : null;
+  const priceDiffers = firstTotal !== undefined && latestTotal !== undefined && firstTotal !== latestTotal;
+  const payTotal = paidAt === "first" ? firstTotal! : total;
+  const refund = Number(draft?.refundPiastres ?? 0);
 
   async function save() {
     if (saving || readonly) return;
@@ -314,18 +325,21 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (Object.keys(e).length || !c.payload || !l.payload) { setGeneral(t("common", "couldNotSave", { count: Object.keys(e).length })); revealFirstError(); return; }
     // the draft keeps the desk's choices and the methods' amounts of the quote: no quote (a typed price that is not valid, a refused price) means nothing to save
     if (!quote || (!rsv && (manualPrice(manual.sell).invalid || manualPrice(manual.buy).invalid))) { setGeneral(quoteMsg || d("desk.manualInvalid")); revealFirstError(); return; }
-    if (rsv) {
+    if (newSelling) {
+      const latest = quote.q.totalPiastres + fee, paid = against.planned;
+      if (paidPrice(paid, firstTotal, latest) === null || (rsv && cashPaid(cash) + bankPaid(banks) !== paid)) { setPayRefusal({ total: latest, paid, firstTotal }); revealFirstError(); return; }
+    } else if (rsv && !moneyLocked) {
       // paid in full, as the reservations page: never a silent click, the note says both amounts
       const paid = cashPaid(cash) + bankPaid(banks);
       if (paid !== quote.q.totalPiastres) { setPayRefusal({ total: quote.q.totalPiastres, paid }); revealFirstError(); return; }
     }
     setSaving(true);
-    const body = {
+    const written = { ...(waNote.trim() || draft?.note ? { note: waNote.trim() } : {}), ...receiverBody(receiver, Boolean(draft?.receiverName)) };
+    const body = moneyLocked ? { salesChannelId: channelId, ...c.payload, ...savedMoney(draft as never), ...written } : {
       ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, ...(shipping ? { deliveryGovernorate: governorate } : {}), salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
-      ...(isNew && local && !buy && (!rsv || heldMatchesQuote(local.held, quote.q, metal)) ? { heldFromBoard: local.held } : {}),
-      ...(waNote.trim() || draft?.note ? { note: waNote.trim() } : {}),
-      ...receiverBody(receiver, Boolean(draft?.receiverName)),
+      ...(isNew && local && !buy ? { heldFromBoard: local } : {}),
+      ...written,
     };
     try {
       const saved = await api(isNew ? "/sales-drafts" : `/sales-drafts/${draft!.id}`, { method: isNew ? "POST" : "PUT", body, saveKey: saveKey.current });
@@ -348,7 +362,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
       const payKey = paymentKeyOf(f.field, banks);
       if (f.field === "cashDiscount" && f.message === "notAllowed" && (dsc.sent?.value ?? 0) > 0) gen = d("refused.discountNotAllowed");
       else if (f.field === "payments" && v.total === undefined) gen = d("refused.visaAlone");   // Visa with planned cash or bank rows: no amounts come with this refusal
-      else if (f.field === "payments") setPayRefusal({ total: Number(v.total ?? 0), paid: Number(v.paid ?? 0) });
+      else if (f.field === "payments") setPayRefusal({ total: Number(v.total ?? 0), paid: Number(v.paid ?? 0), ...(v.firstTotal !== undefined ? { firstTotal: Number(v.firstTotal) } : {}) });
       else if (["discountPercent", "paymentMethods", "payByVisa"].includes(f.field)) gen = d(`refused.${f.field}`);
       else if (f.field === "manualSellPrice" || f.field === "manualBuyPrice") gen = d("desk.manualInvalid");
       else if (payKey) e[payKey] = texts[f.field];
@@ -360,7 +374,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     if (!Object.keys(e).length && !gen && err.error.message !== "invalidFields") gen = tr.errorText(err.error);
     if (err.error.message === "notAllowed" && !gen && !Object.keys(e).length) gen = tr.errorText(err.error);
     setErrs(e); setGeneral(gen);
-    if (draft && ["draftLocked", "draftWithAccountant", "draftLinesLocked", "draftCompleted", "draftReserved"].includes(err.error.message)) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
+    if (draft && ["draftLocked", "draftWithAccountant", "draftLinesLocked", "draftPaymentLocked", "draftCompleted", "draftReserved"].includes(err.error.message)) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(tr.errorText(err.error))).catch(() => {});
   }
 
   // ── Confirm of a reservation draft, and Complete of a Buy draft (owner, 2026-11-26) ──
@@ -368,7 +382,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     done: (saved) => { fill(saved); reload(); },
     failed: (text, code) => {
       // a price-protection refusal sits with the payment it is about, as the sale's Complete does
-      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue", "priceExpired"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
+      if (["customerNotSent", "nothingReceived", "balanceDue", "refundDue", "priceExpired", "notEnoughCash"].includes(code ?? "")) setCompleteMsg(text); else setGeneral(text);
       revealFirstError();
       if (draft && ["draftLocked", "draftReserved"].includes(code ?? "")) api(`/sales-drafts/${draft.id}`).then(fill).then(() => setGeneral(text)).catch(() => {});
     },
@@ -389,7 +403,34 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
   // Not while the typed money is short of the price (owner, 2026-12-01); the comparison is of the saved draft, so changes are saved first.
   const gate = pp.data?.stage === "sales" ? pp.data.sentGate : null;
-  const sentWhy = !gate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
+  const confirmGate = pp.data?.stage === "sales" ? pp.data.confirmGate : null;
+  const sentWhy = !gate && !confirmGate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : gate && sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
+
+  // A draft paid in full at its save (owner, 2026-12-08): «تأكيد الدفع» opens a window with the price now against the money paid.
+  async function openConfirm() {
+    setConfirmNotice(""); setConfirmBusy(true);
+    try { await pp.refetch(); setConfirming(true); } finally { setConfirmBusy(false); }
+  }
+  async function sendConfirm(sent: ConfirmBody) {
+    if (!draft || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      const out = await api<Protection>(`/sales-drafts/${draft.id}/customer-sent`, { method: "POST", body: sent, saveKey: sendKey.current });
+      sendKey.current = newSaveKey();
+      qc.setQueryData(["price-protection", draft.id], out);
+      setConfirming(false);
+      fill(await api(`/sales-drafts/${draft.id}`));
+      toast(L("اتأكد الدفع واتبعتت للمحاسب", "Payment confirmed and sent to the accountant"));
+    } catch (err) {
+      if (!(err instanceof ApiFailure)) { setConfirmNotice(L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); return; }
+      if (!(err.status === 0 || err.status >= 500)) sendKey.current = newSaveKey();
+      const v = err.error.values ?? {};
+      setConfirmNotice(v.paid !== undefined && v.total !== undefined && err.error.message === "invalidFields"
+        ? L(`المدفوع ${piastresText(Number(v.paid))} ولازم يبقى ${piastresText(Number(v.total))} بالظبط.`, `Paid ${piastresText(Number(v.paid))}; it must be exactly ${piastresText(Number(v.total))}.`)
+        : tr.errorText(err.error));
+      await pp.refetch();
+    } finally { setConfirmBusy(false); }
+  }
 
   // «تأكيد الدفع» (was «العميل بعت الفلوس», owner 2026-12-03): 5 s to undo (the pill turns into «تراجع»), then the sales loop stops on the server.
   function customerSent() {
@@ -504,10 +545,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The seller (اسم البائع) and the creator (اسم المستخدم), kept apart since backend #223. A saved draft: its own (an older one's seller is its creator).
   const sellerName = (draft ? draft.sellerName || draft.employeeName : sellers.find((x) => x.id === sellerId)?.name as string | undefined) ?? "";
   const creatorName = (draft ? draft.employeeName : me?.name) ?? "";
-  const waText = quote ? buildDeskMessage(messageInput(form, quote.q, quote.cash, { date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), ...(receiver.on ? { receiverName: receiver.name.trim(), receiverNationalId: latinNumber(receiver.nationalId.trim()) } : {}), phone: latinNumber(cust.customerPhone.trim()), type, rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
-  // the local window of a new draft (before its first save): it ends one sales window after its snapshot
-  const localOn = isNew && !row?.id && !buy && salesWindow > 0 && local;   // a reservation too (owner, 2026-12-07)
-  const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
+  // The message shows the price the customer paid (owner, 2026-12-08): the first or the latest on a new draft, the agreed one on a saved draft.
+  const msg = newSelling ? (paidAt === "first" ? alt : quote) : agreedAt && !moneyLocked ? alt : quote;
+  const waText = msg ? buildDeskMessage(messageInput(form, msg.q, msg.cash, { refund, date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), ...(receiver.on ? { receiverName: receiver.name.trim(), receiverNationalId: latinNumber(receiver.nationalId.trim()) } : {}), phone: latinNumber(cust.customerPhone.trim()), type, rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
+
   const waShown = shownMessage(waText, waNote);
   const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
@@ -577,7 +618,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // other that always holds the price, the total, the WhatsApp text and Save; on a phone the total, Copy and Save ride in a bar pinned to the bottom.
   const locked = readonly;
   // Once the payment is confirmed the pieces are fixed for everyone, the accountant and admins too (owner, 2026-12-07); the rest of the form is as before.
-  const linesLocked = linesLockedOf(locked, pp.data?.stage);
+  const linesLocked = linesLockedOf(locked, pp.data?.stage) || moneyLocked;
   const setupLocked = !isNew || locked;
   const opItems = [{ id: "sell" as Operation, label: L("بيع", "Sell") }, { id: "buy" as Operation, label: L("شراء", "Buy") }];
   const metalItems = [{ id: "gold" as Metal, label: L("دهب", "Gold") }, { id: "silver" as Metal, label: L("فضة", "Silver") }];
@@ -623,6 +664,10 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     <div className={`hallmark one-desk${locked ? " is-locked" : ""}`} data-op={operation} data-metal={metal}>
       {dialog}
       {confirmation.dialog}
+      {confirming && confirmGate && draft && (
+        <HmConfirmPayment key={`${confirmGate.totalPiastres}-${confirmGate.case}`} tr={tr} gate={confirmGate} notice={confirmNotice} busy={confirmBusy} onClose={() => setConfirming(false)} onConfirm={(sent) => void sendConfirm(sent)}
+          cash={cash} banks={banks} accounts={accountOptions(accounts)} methodLabel={(m) => d(`desk.pay.${m}`)} noCash={noCashPay(me)} payByVisa={Boolean(draft.payByVisa)} />
+      )}
       <header id="sd-head" data-draft-number={draft?.draftNumber} className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {rsv && <Chip tone="gold">{draft ? L("حجز", "Reservation") : title}</Chip>}
@@ -651,6 +696,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
             </Banner>
           </div>
         )}
+        {refund > 0 && <div id="sd-refund"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`العميل له ${piastresText(refund)} جنيه تترجعله كاش من خزنة الفرع.`, `The customer gets ${piastresText(refund)} back in cash from the branch safe.`)}</Banner></div>}
         {foreign && !accountantEdits && <Banner tone="info" icon={<Icons.Eye aria-hidden />} live>{L("دي مسودة زميل: تقدر تشوفها بس.", "Another person's draft: view only.")}</Banner>}
         {buy && draft?.status === "open" && <div id="sd-buynote"><Banner tone="info" icon={<Icons.Info aria-hidden />} live>{L("الشراء بيتحفظ كمسودة، ولما يتم بيتدفع للعميل وتدخل القطع المخزون.", "A Buy is saved as a draft; on Complete the customer is paid and the pieces go into stock.")}</Banner></div>}
         {rsv && isNew && <Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("الحجز بيتحفظ كمسودة مدفوعة بالكامل، وتقدر تختار أي قطعة حتى لو مش في المخزون. بيبقى حجز لما المحاسب أو المدير يأكّده.", "A reservation is saved as a draft paid in full, any piece in stock or not. It becomes a reservation once the accountant or a manager confirms it.")}</Banner>}
@@ -798,7 +844,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                         hint={delivery.failed ? L("مقدرناش نقرا أسعار التوصيل.", "Could not read the delivery prices.")
                           : delivery.loaded && !govOptions.length ? L("مفيش محافظة ليها سعر. ضيفها من صفحة أسعار التوصيل.", "No governorate has a price yet. Add it on the Delivery charges page.")
                           : L("سعر التوصيل بيتضاف على الإجمالي.", "The delivery price is added to the total.")}>
-                        <Select id="deliveryGovernorate-btn" options={govOptions} value={governorate} invalid={!!errs.deliveryGovernorate} disabled={locked || saving} placeholder={sg(tr, "choose")}
+                        <Select id="deliveryGovernorate-btn" options={govOptions} value={governorate} invalid={!!errs.deliveryGovernorate} disabled={locked || saving || moneyLocked} placeholder={sg(tr, "choose")}
                           onChange={(v) => { touch(); setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); }} />
                       </Field>
                     </div>
@@ -808,21 +854,26 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
               <Group title={rsv ? L("الدفع", "Payment") : L("الدفع المتوقع", "Planned payment")}>
                 <div className="grid gap-3 p-3">
+                  {moneyLocked && <div id="sd-money-locked"><Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("القطع والدفع والخصم اتقفلوا بعد الحفظ. دوس «تأكيد الدفع» عشان تكمّل.", "The pieces, payment and discount are fixed after the save. Press “Payment confirmation” to continue.")}</Banner></div>}
+                  {priceDiffers && <div id="sd-two-prices"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{L(`السعر اتغير من ساعة ما فتحت الصفحة: العميل يدفع يا ${piastresText(firstTotal!)} (السعر الأول) يا ${piastresText(latestTotal!)} (السعر الحالي) بالظبط.`, `The price changed since the page was opened: the customer pays exactly ${piastresText(firstTotal!)} (first price) or ${piastresText(latestTotal!)} (current price).`)}</Banner></div>}
+                  {newSelling && !priceDiffers && latestTotal !== undefined && <p className="meta" id="sd-pay-exact">{L(`المدفوع لازم يساوي ${piastresText(latestTotal)} بالظبط.`, `The payment must be exactly ${piastresText(latestTotal)}.`)}</p>}
                   <HmPayRows tr={tr} cash={cash} onCash={(v) => { if (takesPayment) setGeneral(""); else touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(r) => { if (takesPayment) setGeneral(""); else touch(); setBanks(r as DeskBank[]); setErrs(withoutPayErrors); }}
                     accounts={accountOptions(accounts)} methods={bankMethodChoices(operation)} methodLabel={(m) => d(`desk.pay.${m}`)} blank={() => blankDeskBank(operation)}
-                    total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked}
+                    total={quote || kept ? payTotal : undefined} paid={against.planned} errors={errs} disabled={locked || moneyLocked}
                     noCash={noCashPay(me) && cash.trim() === ""} repeat={!buy} />{/* the call center takes no cash (owner, 2026-12-03); a cash amount already saved stays shown, to be cleared */}
                   {rsv && receivedInto}
                   {rsv && errLine(completeMsg)}
-                  {against.over && (overBy <= overAllowed
+                  {!newSelling && !moneyLocked && against.over && (overBy <= overAllowed
                     ? <p className="meta" id="over-ok">{L(`المدفوع أكتر من الإجمالي بـ ${piastresText(overBy)}: جوه المسموح لو العميل دفع أكتر (${piastresText(overAllowed)})، فالمحل بياخده.`, `Paid ${piastresText(overBy)} above the total: within the "customer paid more" allowance (${piastresText(overAllowed)}), so the shop keeps it.`)}</p>
                     : errLine(overAllowed > 0 ? L(`المدفوع أكتر من الإجمالي بـ ${piastresText(overBy)}، والمسموح لو العميل دفع أكتر ${piastresText(overAllowed)} بس.`, `Paid ${piastresText(overBy)} above the total; the "customer paid more" allowance is only ${piastresText(overAllowed)}.`) : d("plannedOver")))}
-                  {payRefusal && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`المدفوع ${piastresText(payRefusal.paid)} والإجمالي ${piastresText(payRefusal.total)}: لازم يبقوا قد بعض.`, `Paid ${piastresText(payRefusal.paid)} against a total of ${piastresText(payRefusal.total)}: they must match.`)}</Banner>}
+                  {payRefusal && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{payRefusal.firstTotal !== undefined && payRefusal.firstTotal !== payRefusal.total
+                    ? L(`المدفوع ${piastresText(payRefusal.paid)}: لازم يبقى ${piastresText(payRefusal.firstTotal)} (السعر الأول) أو ${piastresText(payRefusal.total)} (السعر الحالي) بالظبط.`, `Paid ${piastresText(payRefusal.paid)}: it must be exactly ${piastresText(payRefusal.firstTotal)} (first price) or ${piastresText(payRefusal.total)} (current price).`)
+                    : L(`المدفوع ${piastresText(payRefusal.paid)} والإجمالي ${piastresText(payRefusal.total)}: لازم يبقوا قد بعض.`, `Paid ${piastresText(payRefusal.paid)} against a total of ${piastresText(payRefusal.total)}: they must match.`)}</Banner>}
                 </div>
                 {!buy && (
                   <div className="grid gap-1.5 p-3" data-k="cashDiscount" data-err={errs.cashDiscount ? "" : undefined}>
                     <label htmlFor="cashDiscount" className="text-body font-semibold text-label">{L("خصم كاش", "Cash discount")}</label>
-                    {locked && draft ? (
+                    {(locked || moneyLocked) && draft ? (
                       <Input id="cashDiscount" disabled readOnly dir="ltr" className="!w-36 text-end tabular-nums" value={piastresText(Number(draft.totals?.discount ?? 0))} />
                     ) : !discOn ? (
                       <><Input id="cashDiscount" disabled readOnly dir="ltr" className="!w-36 text-end tabular-nums" value={piastresText(0)} /><p className="meta">{sg(tr, "cashDiscountNotAllowed")}</p></>
@@ -842,7 +893,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
               </Group>
 
               {bar && <HmTotals tr={tr} bar={bar} />}
-              {draft && ppOn && pp.data?.stage === "accountant" && <Settlement pp={pp.data} L={L} buy={buy} />}
+              {draft && ppOn && pp.data?.stage === "accountant" && <Settlement pp={pp.data} L={L} buy={buy} refund={refund} />}
 
               {canComplete && draft && (
                 <Group title={<span id="one-done-h">{L("كمّل الفاتورة", "Complete the invoice")}</span>}>
@@ -897,8 +948,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 silver={metal === "silver"} held={metal === "silver" ? pp.data.current.price.silverSell : pp.data.current.price.sell21}
                 note={pp.isError ? <Chip tone="amber">{L("مش قادر أحدّث", "Can't update")}</Chip> : pp.isFetching ? <Chip>{L("بيتحدّث…", "Updating…")}</Chip> : undefined} />
             : ppOn && pp.isError && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => void pp.refetch()}>{L("حاول تاني", "Try again")}</Button>}>{L("مش قادر أقرا السعر المثبّت", "Could not read the held price")}</Banner>
-            : localOn && <HmHoldTimer stage="sales" windowNumber={local.n} startsAt={local.held.takenAt} endsAt={localEnds} left={Date.parse(localEnds) - clock} locale={tr.locale} L={L}
-                silver={metal === "silver"} held={metal === "silver" ? local.held.silverSell : local.held.sell21} />}
+            : newSelling && local && <div id="sd-first-price"><Banner tone="info" icon={<Icons.Info aria-hidden />}>{L(`السعر الأول ثابت طول ما الصفحة مفتوحة (من ${timeText(Date.parse(local.takenAt), tr.locale, true)}): `, `The first price stays while the page is open (since ${timeText(Date.parse(local.takenAt), tr.locale, true)}): `)}<span dir="ltr" className="tabular-nums">{piastresText(Number((metal === "silver" ? local.silverSell : local.sell21) ?? 0))}</span></Banner></div>}
           <div id="sec-prices" aria-live="polite">
             <Group
               title={<span className="flex flex-wrap items-center gap-1.5"><Chip tone={priceState === "live" ? "malachite" : priceState === "none" ? "amber" : "neutral"}>{statusText}</Chip>{readAt && <Chip><span dir="ltr">{readAt}</span></Chip>}</span>}
@@ -917,7 +967,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 </>
               )}
               {priceMoved(price, held, metal) && <div className="meta px-3 py-2" id="price-moved" role="status">{L("السعر اتغير: هيتطبق لما التايمر يخلص.", "The price changed: it applies when the timer ends.")}</div>}
-              {!rsv && !locked && (mayManual || manualOpen) && (manualOpen ? (
+              {!rsv && !locked && !moneyLocked && (mayManual || manualOpen) && (manualOpen ? (
                 <div className="p-3" data-err={typedManual.invalid ? "" : undefined}>
                   <Field label={buy ? L("سعر شراء بإيدك", "Typed buy price") : L("سعر بيع بإيدك", "Typed sell price")} htmlFor="sd-manual" error={typedManual.invalid ? d("desk.manualInvalid") : undefined}>
                     <Input id="sd-manual" dir="ltr" inputMode="decimal" value={manual[side]} aria-invalid={typedManual.invalid} autoFocus={typing && manual[side] === ""} readOnly={!mayManual} className="!w-40 text-end tabular-nums"
@@ -941,6 +991,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 <b className="one-total text-[1.75rem] font-bold leading-tight tracking-[-0.02em] tabular-nums" dir="ltr"><RollingTotal pp={ppOn ? pp.data : undefined}>{totalText}</RollingTotal><small className="ms-1 text-meta font-medium text-tertiary">EGP</small></b>
               ) : <span className="text-secondary">{L("ضيف قطعة عشان يظهر الإجمالي", "Add a piece to see the total")}</span>}
               {q && <span className="meta">{L(`${q.units} قطعة`, `${q.units} units`)}</span>}
+              {priceDiffers && <span className="meta" id="sd-first-total">{L(`بالسعر الأول: ${piastresText(firstTotal!)}`, `At the first price: ${piastresText(firstTotal!)}`)}</span>}
+              {moneyLocked && confirmGate && confirmGate.totalPiastres !== total && <span className="meta" id="sd-now-total">{L(`الإجمالي بالسعر الحالي: ${piastresText(confirmGate.totalPiastres)}`, `At the current price: ${piastresText(confirmGate.totalPiastres)}`)}</span>}
             </div>
             {(quoteMsg || general) && <div className="grid gap-2 p-3" id="sd-msgs">
               {quoteMsg && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={readPrice}>{L("حاول تاني", "Try again")}</Button>}>{quoteMsg}</Banner>}
@@ -976,7 +1028,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         {draft && note?.state === "editable" && mayDeleteDraft(me, draft) && <Button variant="danger" icon={<Icons.Trash2 aria-hidden />} onClick={() => void remove()}>{L("امسح المسودة", "Delete")}</Button>}
         {draft && !locked && ppOn && pp.data?.stage === "sales" && (sending !== null
           ? <Button variant="soft" id="pp-undo" icon={<Icons.Undo2 aria-hidden />} onClick={undoSent}>{L("تراجع", "Undo")}</Button>
-          : <Button variant="soft" id="pp-sent" pending={sendBusy} icon={<Icons.Send aria-hidden />} onClick={customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("تأكيد الدفع", "Payment confirmation")}</Button>)}
+          : <Button variant="soft" id="pp-sent" pending={sendBusy || confirmBusy} icon={<Icons.Send aria-hidden />} onClick={draft.agreedAt ? () => void openConfirm() : customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("تأكيد الدفع", "Payment confirmation")}</Button>)}
         {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void complete()}>
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
         {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
