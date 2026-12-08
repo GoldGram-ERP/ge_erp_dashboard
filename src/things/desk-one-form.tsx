@@ -421,7 +421,17 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const confirmGate = pp.data?.stage === "sales" ? pp.data.confirmGate : null;
   const sentWhy = !gate && !confirmGate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : gate && sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
 
-  // A draft paid in full at its save (owner, 2026-12-08): «تأكيد الدفع» opens a window with the price now against the money paid.
+  // The timer ended while the window was open: it takes the new numbers by itself, and says so.
+  const shownTotal = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!confirming) { shownTotal.current = undefined; return; }
+    const now = confirmGate?.totalPiastres;
+    if (now === undefined) return;
+    if (shownTotal.current !== undefined && shownTotal.current !== now) setConfirmNotice(L("التايمر خلص والسعر اتغير: دي الأرقام الجديدة. راجع واختار.", "The timer ended and the price changed: these are the new numbers. Check and choose."));
+    shownTotal.current = now;
+  }, [confirming, confirmGate?.totalPiastres]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A draft paid in full at its save (owner, 2026-12-08): «تأكيد الدفع» opens a window with the timer's price against the money paid.
   async function openConfirm() {
     setConfirmNotice(""); setConfirmBusy(true);
     try { await pp.refetch(); setConfirming(true); } finally { setConfirmBusy(false); }
