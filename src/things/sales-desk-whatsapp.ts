@@ -22,6 +22,8 @@ export type DeskMessageInput = {
   // Another receiver (owner, 2026-12-07): who collects the gold instead of the customer; printed only when given.
   receiverName?: string; receiverNationalId?: string;
   operation: "sell" | "buy"; metal: "gold" | "silver";
+  /** The draft's type on a sell: «تفاصيل القطع» names it (owner, 2026-12-08); left out = a plain sale. */
+  type?: string;
   /** The names of the payment methods, as the reference writes them (Arabic). */
   payment1: string; payment2?: string;
   /** Piastres of the first method when there are two methods. */
@@ -47,6 +49,8 @@ export type DeskMessageInput = {
    *  two more lines give the delivery and the total with it. */
   delivery?: { name: string; amount: number };
 };
+
+const SELL_TYPES: Record<string, string> = { delivery: "تسليم", handover: "تسليم", shipping: "توصيل", reservation: "حجز" };
 
 /** The reference calculator's WhatsApp text, in Arabic whatever the screen language. Pure formatting: no arithmetic on prices. */
 export function buildDeskMessage(d: DeskMessageInput): string {
@@ -74,5 +78,5 @@ export function buildDeskMessage(d: DeskMessageInput): string {
     : d.payment2
     ? `${d.payment1}: ${cents(split)} جنيه\n${d.payment2}: ${cents(Number(t.final) - split)} جنيه`
     : `طريقة الدفع: ${d.payment1}`;
-  return `التاريخ: ${d.date}\nالفرع: ${d.branch}\nقناة البيع: ${d.channel}${silver ? " قطعة فضه" : ""}\nاسم البائع: ${d.seller}\nاسم العميل: ${d.customer}${d.nationalId || !d.passport ? `\nرقم البطاقة: ${d.nationalId}` : ""}${d.passport ? `\nجواز السفر/الإقامة: ${d.passport}` : ""}\nرقم العميل: ${d.phone}${d.receiverName ? `\nاسم المستلم: ${d.receiverName}\nالرقم القومي للمستلم: ${d.receiverNationalId ?? ""}` : ""}\nتفاصيل القطع: ${sell ? "بيع" : "شراء"}\n${price}${manual ? `\nسعر جرام 21 المعتمد: ${money(d.finalPrice21)}` : ""}\n${d.finalPrice24 != null ? `سعر عيار 24 المعتمد: ${money(d.finalPrice24)}\n` : ""}${sell ? "مصنعية" : "كاش باك"}: ${lines.map((l) => l.feePerGram).join(" + ")}\n${d.discount ? `خصم ${d.discount}% على المصنعية\n` : Number(d.discountAmount ?? 0) > 0 ? `خصم ${cents(Number(d.discountAmount))} جنيه على المصنعية\n` : ""}الأوزان:\n${lines.map((l) => `${l.quantity} ${l.productName}${silver ? ` ${l.wrapping === "unwrapped" ? "غير مغلف" : "مغلف"}` : ""}`).join("\n")}\n${totals}${d.delivery ? `\nالتوصيل (${d.delivery.name}): ${cents(d.delivery.amount)}\nالإجمالي شامل التوصيل: ${cents(Number(t.final) + d.delivery.amount)}` : ""}\n${payment}`;
+  return `التاريخ: ${d.date}\nالفرع: ${d.branch}\nقناة البيع: ${d.channel}${silver ? " قطعة فضه" : ""}\nاسم البائع: ${d.seller}\nاسم العميل: ${d.customer}${d.nationalId || !d.passport ? `\nرقم البطاقة: ${d.nationalId}` : ""}${d.passport ? `\nجواز السفر/الإقامة: ${d.passport}` : ""}\nرقم العميل: ${d.phone}${d.receiverName ? `\nاسم المستلم: ${d.receiverName}\nالرقم القومي للمستلم: ${d.receiverNationalId ?? ""}` : ""}\nتفاصيل القطع: ${sell ? SELL_TYPES[d.type ?? ""] ?? "بيع" : "شراء"}\n${price}${manual ? `\nسعر جرام 21 المعتمد: ${money(d.finalPrice21)}` : ""}\n${d.finalPrice24 != null ? `سعر عيار 24 المعتمد: ${money(d.finalPrice24)}\n` : ""}${sell ? "مصنعية" : "كاش باك"}: ${lines.map((l) => l.feePerGram).join(" + ")}\n${d.discount ? `خصم ${d.discount}% على المصنعية\n` : Number(d.discountAmount ?? 0) > 0 ? `خصم ${cents(Number(d.discountAmount))} جنيه على المصنعية\n` : ""}الأوزان:\n${lines.map((l) => `${l.quantity} ${l.productName}${silver ? ` ${l.wrapping === "unwrapped" ? "غير مغلف" : "مغلف"}` : ""}`).join("\n")}\n${totals}${d.delivery ? `\nالتوصيل (${d.delivery.name}): ${cents(d.delivery.amount)}\nالإجمالي شامل التوصيل: ${cents(Number(t.final) + d.delivery.amount)}` : ""}\n${payment}`;
 }

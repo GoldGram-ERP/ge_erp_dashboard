@@ -335,6 +335,7 @@ describe("the drafts list columns (dashboard #97)", () => {
     expect(discountCell({ discountPercent: 10, totals: { discount: 30_000 } })).toEqual({ kind: "percent", percent: 10, amount: 30_000 });
     expect(discountCell({ discountPercent: 0, totals: { discount: 50_000 } })).toEqual({ kind: "cash", amount: 50_000 });
     expect(discountCell({ operation: "buy", discountPercent: 5, totals: { discount: 12_500 } })).toBeNull();
+    expect(discountCell({ discountPercent: 0, cashDiscountPercent: 7, totals: { discount: 8_400 } })).toEqual({ kind: "percent", percent: 7, amount: 8_400 });
   });
 
   it("payment: every planned method once, in the desk's order", () => {

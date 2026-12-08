@@ -1,6 +1,6 @@
 "use client";
 // The redesigned Sales desk's drafts list on the Hallmark kit: the engine's `list` slot. The data, the address (?q, ?chip, ?branchId, ?sort) and the row opener are
-// the engine's (useViewRows, the same query the old table read); this file only draws it: actions, one filter row, one inset group of rows, paging, every state.
+// the engine's (useViewRows, the same query the old table read); this file only draws it: actions, one filter row, one table of rows, paging, every state.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -11,7 +11,7 @@ import { kindOfType, sortRows } from "@/lib/sort";
 import { useT } from "@/lib/t";
 import { Ltr, useViewRows } from "@/components/engine";
 import { useLookup } from "@/components/fields/useLookup";
-import { Banner, Button, Chip, EmptyState, Icons, Picker, SearchPill, Segmented, TapRow } from "@/components/hallmark";
+import { Banner, Button, Chip, EmptyState, Icons, Picker, SearchPill, Segmented, Table, Td, Tr as TableRow } from "@/components/hallmark";
 import { toast } from "@/components/engine";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { code6 } from "@/lib/code6";
@@ -22,7 +22,7 @@ import { canConfirmReservation, discountCell, draftTag, paymentMethodsOf, type D
 // every draft row shows its type (owner, 2026-11-26); the tones the list already used for buy, reservation and shipping
 const TAG_TONE = { buy: "amber", sale: "neutral", handover: "neutral", shipping: "lapis", reservation: "gold" } as const satisfies Record<DraftTag, string>;
 
-// «تأكيد الحجز» beside a reservation draft's row (owner, 2026-11-26): outside the row's button, so its click never opens the draft.
+// «تأكيد الحجز» on a reservation draft's row (owner, 2026-11-26), in its own cell.
 function RowConfirm({ row, tr, cfgId }: { row: Row; tr: Tr; cfgId: string }) {
   const qc = useQueryClient();
   const reload = () => void qc.invalidateQueries({ queryKey: ["thing", cfgId] });
@@ -93,6 +93,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
   const rows = whole && sort ? sortRows(got, sort.get, kindOfType(sort.type), sort.dir, tr.locale) : got;
   const count = Number.isFinite(total) ? total : rows.length;
   const hasCreate = (id: string) => creates.some((c) => c.form === id);
+  const anyConfirm = rows.some((r) => canConfirmReservation(me, r));   // the button's column only when a row has one
 
   // One clock for every chip on the page, ticking only while a row holds a price.
   const timed = rows.some(holding);
@@ -111,7 +112,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
   const newDraft = hasCreate("draft") && <Button variant="primary" id="new-draft" icon={<Icons.Plus aria-hidden />} onClick={() => onCreate("draft")}>{L("مسودة جديدة", "New draft")}</Button>;
 
   return (
-    <div className="hallmark mx-auto flex w-full max-w-[60rem] flex-col gap-3 pb-6 pt-1">
+    <div className="hallmark mx-auto flex w-full max-w-[72rem] flex-col gap-3 pb-6 pt-1">
       {!online && <Banner tone="warn" icon={<Icons.WifiOff aria-hidden />} live>{L("مفيش إنترنت · بنعرض آخر حاجة اتحمّلت", "You're offline · showing what loaded last")}</Banner>}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -161,41 +162,49 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
           <EmptyState icon={<Icons.FileText aria-hidden />} title={L("لسه مفيش مسودات", "No drafts yet")} body={L("اعمل أول واحدة: اختار القطع واكتب العميل، وهتتحفظ برقم.", "Make the first one: pick the pieces, add the customer, and it saves with a number.")} action={newDraft} />
         )
       ) : (
-        <div className="hm-grp @container" role="list" id="drafts">
-          {rows.map((r) => (
-            <div role="listitem" key={String(r.id)} className={`flex items-center${r.deletedAt ? " opacity-60" : ""}`}>
-              <TapRow onClick={() => onRow(r)} data-k={String(r.id)} aria-label={`${L("مسودة", "Draft")} ${r.draftNumber} · ${r.customerName ?? ""}`}
-                className={branchFilter
-                  ? "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 [grid-template-areas:'n_c_t'_'n_m_s'] @min-[44rem]:grid-cols-[5.5rem_minmax(0,1fr)_7.5rem_6.5rem_7.5rem_5.5rem_5.5rem] @min-[44rem]:[grid-template-areas:'n_c_p_b_t_s_d']"
-                  : "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 [grid-template-areas:'n_c_t'_'n_m_s'] @min-[44rem]:grid-cols-[5.5rem_minmax(0,1fr)_7.5rem_7.5rem_5.5rem_5.5rem] @min-[44rem]:[grid-template-areas:'n_c_p_t_s_d']"}>
-                <span className="flex flex-col items-start gap-1 self-center [grid-area:n]">
-                  <Chip><Ltr>{r.draftNumber}</Ltr></Chip>
-                  {(() => { const tag = draftTag(r); return <Chip tone={TAG_TONE[tag]} data-tag={tag}>{tagText(tag)}</Chip>; })()}
-                </span>
-                <span className="flex min-w-0 flex-col gap-1 [grid-area:c]">
-                  <span className="truncate font-semibold" title={r.customerName ?? ""}>{r.customerName || "—"}</span>
-                  {(() => {
-                    // الخصم and طريقة الدفع (dashboard #97): nothing shown when there is none.
-                    const cell = discountCell(r), methods = paymentMethodsOf(r);
-                    if (!cell && !methods.length) return null;
-                    return <span className="flex flex-wrap items-center gap-1" data-money>
-                      {cell && <Chip tone="lapis" title={L("الخصم", "Discount")}><Ltr>− {piastresText(cell.amount)}</Ltr>{cell.kind === "percent" ? <Ltr>{cell.percent}%</Ltr> : L("كاش", "cash")}</Chip>}
+        <Table id="drafts" head={[
+          L("الرقم", "Number"), L("العميل", "Customer"), L("التليفون", "Phone"), ...(branchFilter ? [L("الفرع", "Branch")] : []),
+          L("نوع الخصم", "Discount type"), L("قيمة الخصم", "Discount value"), L("الإجمالي", "Total"), L("الحالة", "Status"), L("اليوم", "Day"),
+          ...(anyConfirm ? [<span key="confirm" className="sr-only">{L("تأكيد الحجز", "Confirm")}</span>] : []),
+        ]}>
+          {rows.map((r) => {
+            const tag = draftTag(r), discount = discountCell(r), methods = paymentMethodsOf(r);
+            return (
+              // The whole row opens the draft, by click or by Enter / Space on the focused row.
+              <TableRow key={String(r.id)} data-k={String(r.id)} tabIndex={0} aria-label={`${L("مسودة", "Draft")} ${r.draftNumber} · ${r.customerName ?? ""}`} onClick={() => onRow(r)}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onRow(r); } }}
+                className={`cursor-pointer outline-none transition-colors duration-100 hover:bg-fill focus-visible:bg-fill focus-visible:shadow-[inset_0_0_0_1.5px_var(--tint)] active:bg-fill-strong${r.deletedAt ? " opacity-60" : ""}`}>
+                <Td>
+                  <span className="flex flex-col items-start gap-1">
+                    <Chip><Ltr>{r.draftNumber}</Ltr></Chip>
+                    <Chip tone={TAG_TONE[tag]} data-tag={tag}>{tagText(tag)}</Chip>
+                  </span>
+                </Td>
+                <Td>
+                  <span className="flex min-w-[8rem] max-w-[14rem] flex-col items-start gap-1">
+                    <span className="max-w-full truncate font-semibold" title={r.customerName ?? ""}>{r.customerName || "—"}</span>
+                    {methods.length > 0 && <span className="flex flex-wrap items-center gap-1" data-money>
                       {methods.map((m) => <Chip key={m}>{{ cash: L("كاش", "Cash"), instapay: L("إنستا باي", "Instapay"), bank_transfer: L("تحويل بنكي", "Bank transfer"), visa: L("فيزا", "Visa") }[m]}</Chip>)}
-                    </span>;
-                  })()}
-                </span>
-                <span className="meta flex min-w-0 items-center gap-1.5 [grid-area:m] @min-[44rem]:contents">
-                  <span className="shrink-0 whitespace-nowrap @min-[44rem]:[grid-area:p]"><Ltr>{r.customerPhone || "—"}</Ltr></span>
-                  {branchFilter && <span className="min-w-0 truncate before:me-1.5 before:content-['·'] @min-[44rem]:[grid-area:b] @min-[44rem]:before:content-none" title={r.branchName ?? ""}>{r.branchName || "—"}</span>}
-                  <span className="hidden whitespace-nowrap @min-[44rem]:inline @min-[44rem]:[grid-area:d] @min-[44rem]:text-end"><Ltr>{dateText(r.createdDay)}</Ltr></span>
-                </span>
-                <span className="whitespace-nowrap text-end font-semibold tabular-nums [grid-area:t]"><Ltr>{piastresText(r.totals?.total ?? 0)}</Ltr> <span className="meta">{L("ج.م", "EGP")}</span></span>
-                <span className="flex flex-wrap items-center justify-end gap-1 justify-self-end @min-[44rem]:justify-start @min-[44rem]:justify-self-start [grid-area:s]">{status(r)}{holding(r) && <HoldChip row={r} now={now} lengths={ppLengths} L={L} />}</span>
-              </TapRow>
-              {canConfirmReservation(me, r) && <span className="shrink-0 pe-3"><RowConfirm row={r} tr={tr} cfgId={cfgId} /></span>}
-            </div>
-          ))}
-        </div>
+                    </span>}
+                  </span>
+                </Td>
+                <Td className="meta whitespace-nowrap"><Ltr>{r.customerPhone || "—"}</Ltr></Td>
+                {branchFilter && <Td className="meta whitespace-nowrap">{r.branchName || "—"}</Td>}
+                <Td className="whitespace-nowrap">{!discount ? "-" : discount.kind === "percent" ? L("نسبة", "Percent") : L("مبلغ", "Amount")}</Td>
+                <Td className="whitespace-nowrap tabular-nums">
+                  {!discount ? "-" : discount.kind === "percent" ? <Ltr>{discount.percent}%</Ltr> : <><Ltr>{piastresText(discount.amount)}</Ltr> <span className="meta">{L("ج.م", "EGP")}</span></>}
+                </Td>
+                <Td className="whitespace-nowrap font-semibold tabular-nums"><Ltr>{piastresText(r.totals?.total ?? 0)}</Ltr> <span className="meta">{L("ج.م", "EGP")}</span></Td>
+                <Td><span className="flex flex-col items-start gap-1 whitespace-nowrap">{status(r)}{holding(r) && <HoldChip row={r} now={now} lengths={ppLengths} L={L} />}</span></Td>
+                <Td className="meta whitespace-nowrap"><Ltr>{dateText(r.createdDay)}</Ltr></Td>
+                {anyConfirm && <Td className="whitespace-nowrap">
+                  {/* A click on «تأكيد الحجز» or in its dialog never opens the draft. */}
+                  {canConfirmReservation(me, r) && <div onClick={(e) => e.stopPropagation()}><RowConfirm row={r} tr={tr} cfgId={cfgId} /></div>}
+                </Td>}
+              </TableRow>
+            );
+          })}
+        </Table>
       )}
 
       {answer && rows.length > 0 && (pages > 1 || vs.page > 1) && (
