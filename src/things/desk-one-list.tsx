@@ -173,7 +173,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
               // The whole row opens the draft, by click or by Enter / Space on the focused row.
               <TableRow key={String(r.id)} data-k={String(r.id)} tabIndex={0} aria-label={`${L("مسودة", "Draft")} ${r.draftNumber} · ${r.customerName ?? ""}`} onClick={() => onRow(r)}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onRow(r); } }}
-                className={`cursor-pointer outline-none transition-colors duration-100 hover:bg-fill focus-visible:bg-fill focus-visible:shadow-[inset_0_0_0_1.5px_var(--tint)] active:bg-fill-strong${r.deletedAt ? " opacity-60" : ""}`}>
+                className={`[&>td]:py-2.5! cursor-pointer outline-none transition-colors duration-100 hover:bg-fill focus-visible:bg-fill focus-visible:shadow-[inset_0_0_0_1.5px_var(--tint)] active:bg-fill-strong${r.deletedAt ? " opacity-60" : ""}`}>
                 <Td>
                   <span className="flex flex-col items-start gap-1">
                     <Chip><Ltr>{r.draftNumber}</Ltr></Chip>
