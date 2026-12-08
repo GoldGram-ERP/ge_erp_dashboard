@@ -232,6 +232,7 @@ export const makeConfig = (tr: Tr, undoer = false): ThingConfig => {
             <Section title={m("payment")}>
               <Kv k={si("cash")}><Ltr>{piastresText(r.cash)}</Ltr></Kv>
               <BankKvs tr={tr} rows={r.bankPayments} names={r.bankNames} />
+              {Number(r.cashRefund ?? 0) > 0 && <Kv k={tr.L("اترجع للعميل كاش", "Cash given back")}><Ltr>{piastresText(r.cashRefund)}</Ltr></Kv>}
             </Section>
             <Section title={si("totals")}>
               <Kv k={m("lineCount")}><Ltr>{intText(tot.lineCount)}</Ltr></Kv><Kv k={m("pieces")}><Ltr>{intText(tot.quantity)}</Ltr></Kv>

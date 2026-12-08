@@ -122,7 +122,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const itemsDone = lines.length > 0 && rows.length === lines.length;
   const base = makingBase(rows);
   const d = may ? readDiscount(kind, disc, base) : { value: 0, invalid: false, tooBig: false, sent: undefined };   // base = the lines' workmanship
-  const tot = totalsOf({ lines: rows, discount: d.value, cash, banks, settled: Number(edit?.totals?.absorbedPiastres ?? 0) });
+  const tot = totalsOf({ lines: rows, discount: d.value, cash, banks, settled: Number(edit?.totals?.absorbedPiastres ?? 0), refund: Number(edit?.cashRefund ?? 0) });
   const need = { customer: detailsDone, items: detailsDone && customerValid, payment: detailsDone && customerValid && itemsDone };
   // Sections unlock in order and stay open once shown, but Items and Payment close again while the customer is not valid (owner, 2026-12-03):
   // a cleared National ID, or both IDs typed, hides them until it is fixed. Their values are kept.
@@ -287,7 +287,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
         {shown.payment && customerValid && <div id="sec-payment" className="grid gap-4">
           <Group title={<span>{rm("payment")} <span className="meta">{rm("paymentNote")}</span></span>}>
             <div className="grid gap-4 p-3">
-              <HmPaymentBlock tr={tr} total={tot.total} cash={cash} onCash={(v) => { touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { touch(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
+              <HmPaymentBlock tr={tr} total={tot.total + Number(edit?.cashRefund ?? 0)} cash={cash} onCash={(v) => { touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(b) => { touch(); setBanks(b); setErrs(withoutPayErrors); }} accounts={accountOptions(accounts)} errors={errs} />
               <div data-k="cashDiscount">
                 <Field label={sg(tr, "cashDiscount")} htmlFor="cashDiscount">
                   <HmDiscountBox tr={tr} may={may} kind={kind} disc={disc} onKind={(k) => { touch(); setKind(k); }} onDisc={(v) => { touch(); setDisc(v); }}

@@ -210,6 +210,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
             {r.reservation && <><Kv k={m("reservation")}><Ltr>{code6(r.reservation.reservationNumber)}</Ltr></Kv><Kv k={m("paidAhead")}><Ltr>{piastresText(r.reservation.paid)}</Ltr></Kv></>}
             <Kv k={m("cash")}><Ltr>{piastresText(r.cash)}</Ltr></Kv>
             <BankKvs tr={tr} rows={r.bankPayments} names={r.bankNames} />
+            {Number(r.cashRefund ?? 0) > 0 && <Kv k={L("اترجع للعميل كاش", "Cash given back")}><Ltr>{piastresText(r.cashRefund)}</Ltr></Kv>}
           </Section>
           <Section title={m("totals")}>
             <Kv k={m("lineCount")}><Ltr>{tot.lineCount}</Ltr></Kv><Kv k={m("totalWeight")}><Ltr>{milligramsText(tot.weight)}</Ltr></Kv>

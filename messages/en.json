@@ -986,6 +986,10 @@
   "treasuryNameTaken": "Another treasury of this branch already has this name.",
   "draftWithAccountant": "Not done: this draft was sent to the accountant. Only the accountant or an Admin can edit or delete it.",
   "noStockForWeight": "Not sent: a weight confirmation holds only items with stock in the branch. Remove the item with no stock, or send a reservation confirmation.",
+  "draftPaymentLocked": "The draft was saved with its payment, so the pieces, payment and discount are fixed until the payment is confirmed. To change them, delete the draft and make a new one.",
+  "priceChangedWhileConfirming": "The price changed while you were confirming. Check the new numbers and choose again.",
+  "confirmChoiceInvalid": "That choice does not fit the price now. Open “Payment confirmation” again.",
+  "invoiceHasRefund": "Money was given back from this branch's safe on this invoice, so it cannot move to another branch.",
   "draftLinesLocked": "The payment is confirmed, so the pieces cannot be changed. To change them, delete the draft and make a new one."
  },
  "expenses": {
