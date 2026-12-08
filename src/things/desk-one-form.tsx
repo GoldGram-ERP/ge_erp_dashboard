@@ -56,13 +56,15 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const [confirm, dialog] = useConfirm();
   const router = useRouter();
   const qc = useQueryClient();
-  // The first price (owner, 2026-12-08): a new draft keeps the price of the moment the page was opened (the Price board's ?held=, else the live
-  // one) for as long as it stays open, a day at most. A selling draft is paid exactly at it or at the latest price; the save sends it
-  // (heldFromBoard), and after the save the server's windows drive the price.
+  // A new draft holds a price from the second it opens (owner, 2026-11-26): the Price board's snapshot (?held=), else the live price read at
+  // the open. Its sales window runs here until the first save; when it ends unsaved, the next snapshot starts the next window. The first
+  // snapshot is kept too (owner, 2026-12-08): a selling draft is paid exactly at it or at the one on screen now, and the save sends both
+  // (firstPrice, heldFromBoard). After the save the server's windows drive the price.
   // Read from the router's query, not window.location (owner, 2026-12-03 bug): opened from the Price board, the address bar still shows the
   // board while the desk first draws, so the picked items came only after a refresh.
   const search = useSearchParams().toString();
-  const [local, setLocal] = useState<HeldFromBoard | null>(() => readHeld(search));
+  const [local, setLocal] = useState<{ held: HeldFromBoard; n: number } | null>(() => { const h = readHeld(search); return h ? { held: h, n: 1 } : null; });
+  const [first, setFirst] = useState<HeldFromBoard | null>(() => readHeld(search));
   // The Price board's picked items and counts (?items=id:n,id:n), its branch (?branch=) and its sell or buy (?op=), carried into the new draft.
   const [carried] = useState(() => readCarried(search));
 
@@ -122,15 +124,28 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // Price protection: the held price, its windows and the settle (server); re-read when a window ends.
   const pp = useProtection(draft?.id);
   const ppSettings = useQuery<{ salesWindowSeconds: number; tolerancePiastres?: number; toleranceLessPiastres?: number }>({ queryKey: ["price-protection-settings-read"], staleTime: 60_000, queryFn: () => api("/price-protection/settings") });
+  const salesWindow = (ppSettings.data?.salesWindowSeconds ?? 150) * 1000;
+  const [clock, setClock] = useState(() => Date.now());
   const snapping = useRef(false);
   useEffect(() => {
-    if (row?.id || draft || snapping.current) return;
-    if (local && Date.now() - Date.parse(local.takenAt) < 24 * 60 * 60 * 1000) return;
+    if (row?.id || draft) return;
+    const id = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [row?.id, draft]);
+  useEffect(() => {
+    if (row?.id || draft || snapping.current || !ppSettings.isFetched) return;
+    // protection off (0 minutes): no held window, the board price is simply read again every 30 s
+    if (local && clock < Date.parse(local.held.takenAt) + (salesWindow || 30_000)) return;
     snapping.current = true;
+    const n = (local?.n ?? 0) + 1;
     latestPrice(today()).then((p) => {
-      if (p) setLocal({ takenAt: new Date().toISOString(), sell21: Number(p.sellPrice), buy21: p.buyPrice == null ? null : Number(p.buyPrice), silverSell: p.silverSellPrice == null ? null : Number(p.silverSellPrice), silverBuy: p.silverBuyPrice == null ? null : Number(p.silverBuyPrice) });
+      if (!p) return;
+      const taken = { takenAt: new Date().toISOString(), sell21: Number(p.sellPrice), buy21: p.buyPrice == null ? null : Number(p.buyPrice), silverSell: p.silverSellPrice == null ? null : Number(p.silverSellPrice), silverBuy: p.silverBuyPrice == null ? null : Number(p.silverBuyPrice) };
+      setLocal({ n, held: taken });
+      // the page-open price stays for as long as the page does, a day at most
+      setFirst((f) => (f && Date.now() - Date.parse(f.takenAt) < 24 * 60 * 60 * 1000 ? f : taken));
     }).catch(() => {}).finally(() => { snapping.current = false; });
-  }, [tick, local, draft, row?.id]);
+  }, [clock, local, draft, row?.id, salesWindow, ppSettings.isFetched]);
   const [sending, setSending] = useState<number | null>(null);
   const [sendBusy, setSendBusy] = useState(false);
   const sendKey = useRef(newSaveKey());
@@ -213,14 +228,14 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // The bank lines with the account that received each Instapay or Visa line (asked at Complete, and on a reservation).
   const paidInto = () => banks.map((b, i) => (!b.bankAccountId && String(b.amount ?? "").trim() !== "" ? { ...b, bankAccountId: payTo[i] ?? "" } : b));
   const body = quoteBody(form);
-  // While the timer runs, everything priced on screen is at its held price (owner, 2026-12-07). A new draft shows the live (latest) price.
-  const held = heldNow({ saved: Boolean(draft) || Boolean(row?.id), protection: pp.data as never, local: null, buy: operation === "buy" });
+  // While the timer runs, everything priced on screen is at its held price (owner, 2026-12-07).
+  const held = heldNow({ saved: Boolean(draft) || Boolean(row?.id), protection: pp.data as never, local: salesWindow > 0 && local ? local.held : null, buy: operation === "buy" });
   // Saved with its payment and not yet confirmed (owner, 2026-12-08): the money is fixed, and the screen stays at the price it was paid at.
   const moneyLocked = Boolean(draft?.paymentLocked);
   const agreedAt: string | undefined = draft?.agreedAt ?? undefined;
   const newSelling = !draft && !row?.id && !buy;
   const quoteAt = moneyLocked ? agreedAt : held?.at;
-  const altAt = newSelling ? local?.takenAt : !moneyLocked ? agreedAt : undefined;
+  const altAt = newSelling ? first?.takenAt : !moneyLocked ? agreedAt : undefined;
   const quoteKey = `${JSON.stringify(body)}|${tick}|${quoteAt ?? ""}|${altAt ?? ""}`;
   useEffect(() => {
     setLineMsg({});
@@ -338,7 +353,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     const body = moneyLocked ? { salesChannelId: channelId, ...c.payload, ...savedMoney(draft as never), ...written } : {
       ...(isNew && !isUser && branchId ? { branchId } : {}), ...(isNew ? { sellerId } : {}), invoiceType: type, ...(shipping ? { deliveryGovernorate: governorate } : {}), salesChannelId: channelId, ...c.payload, ...deskChoices(form, payRows(cash, banks), l.payload), ...(payment === "visa" ? { payByVisa: true } : {}),
       ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(rsv ? money : banks), ...(dsc.sent && !buy ? { cashDiscount: dsc.sent } : {}),
-      ...(isNew && local && !buy ? { heldFromBoard: local } : {}),
+      ...(isNew && local && !buy ? { heldFromBoard: local.held, firstPrice: first ?? local.held } : {}),
       ...written,
     };
     try {
@@ -549,6 +564,9 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const msg = newSelling ? (paidAt === "first" ? alt : quote) : agreedAt && !moneyLocked ? alt : quote;
   const waText = msg ? buildDeskMessage(messageInput(form, msg.q, msg.cash, { refund, date: today(), branch: branchLabel, channel: channelName, seller: sellerName, customer: cust.customerName.trim(), nationalId: latinNumber(cust.nationalId.trim()), passport: passportText(cust.passportNumber), ...(receiver.on ? { receiverName: receiver.name.trim(), receiverNationalId: latinNumber(receiver.nationalId.trim()) } : {}), phone: latinNumber(cust.customerPhone.trim()), type, rows: payRows(cash, banks), delivery: shipping && governorate && !noGovernorate ? { name: governorateName(governorate, true), amount: fee } : undefined })) : "";
 
+  // the local window of a new draft (before its first save): it ends one sales window after its snapshot
+  const localOn = isNew && !row?.id && !buy && salesWindow > 0 && local;   // a reservation too (owner, 2026-12-07)
+  const localEnds = local ? new Date(Date.parse(local.held.takenAt) + salesWindow).toISOString() : "";
   const waShown = shownMessage(waText, waNote);
   const ppBlock = completeBlock(pp.data, L, buy);
   const typedManual = manualPrice(rsv ? "" : operation === "sell" ? manual.sell : manual.buy);
@@ -948,7 +966,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 silver={metal === "silver"} held={metal === "silver" ? pp.data.current.price.silverSell : pp.data.current.price.sell21}
                 note={pp.isError ? <Chip tone="amber">{L("مش قادر أحدّث", "Can't update")}</Chip> : pp.isFetching ? <Chip>{L("بيتحدّث…", "Updating…")}</Chip> : undefined} />
             : ppOn && pp.isError && <Banner tone="error" icon={<Icons.TriangleAlert aria-hidden />} live action={<Button size="sm" variant="soft" onClick={() => void pp.refetch()}>{L("حاول تاني", "Try again")}</Button>}>{L("مش قادر أقرا السعر المثبّت", "Could not read the held price")}</Banner>
-            : newSelling && local && <div id="sd-first-price"><Banner tone="info" icon={<Icons.Info aria-hidden />}>{L(`السعر الأول ثابت طول ما الصفحة مفتوحة (من \u2066${timeText(Date.parse(local.takenAt), tr.locale, true)}\u2069): `, `The first price stays while the page is open (since ${timeText(Date.parse(local.takenAt), tr.locale, true)}): `)}<span dir="ltr" className="tabular-nums">{piastresText(Number((metal === "silver" ? local.silverSell : local.sell21) ?? 0))}</span></Banner></div>}
+            : localOn && <HmHoldTimer stage="sales" windowNumber={local.n} startsAt={local.held.takenAt} endsAt={localEnds} left={Date.parse(localEnds) - clock} locale={tr.locale} L={L}
+                silver={metal === "silver"} held={metal === "silver" ? local.held.silverSell : local.held.sell21} />}
           <div id="sec-prices" aria-live="polite">
             <Group
               title={<span className="flex flex-wrap items-center gap-1.5"><Chip tone={priceState === "live" ? "malachite" : priceState === "none" ? "amber" : "neutral"}>{statusText}</Chip>{readAt && <Chip><span dir="ltr">{readAt}</span></Chip>}</span>}
