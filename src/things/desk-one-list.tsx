@@ -195,7 +195,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
                   {!discount ? "-" : discount.kind === "percent" ? <Ltr>{discount.percent}%</Ltr> : <><Ltr>{piastresText(discount.amount)}</Ltr> <span className="meta">{L("ج.م", "EGP")}</span></>}
                 </Td>
                 <Td className="whitespace-nowrap font-semibold tabular-nums"><Ltr>{piastresText(r.totals?.total ?? 0)}</Ltr> <span className="meta">{L("ج.م", "EGP")}</span></Td>
-                <Td><span className="flex flex-col items-start gap-1 whitespace-nowrap">{status(r)}{holding(r) && <HoldChip row={r} now={now} lengths={ppLengths} L={L} />}</span></Td>
+                <Td><span className="flex flex-col items-start gap-1 whitespace-nowrap">{status(r)}{holding(r) && !(r.priceStage === "accountant" && r.sentLocked) && <HoldChip row={r} now={now} lengths={ppLengths} L={L} />}</span></Td>
                 <Td className="meta whitespace-nowrap"><Ltr>{dateText(r.createdDay)}</Ltr></Td>
                 {anyConfirm && <Td className="whitespace-nowrap">
                   {/* A click on «تأكيد الحجز» or in its dialog never opens the draft. */}

@@ -247,7 +247,7 @@ export default function Page() {
               return (
                 <Group key={br.id} title={br.name} action={<Chip><span dir="ltr">{items.length}/{br.items.length}</span></Chip>}>
                   {items.length === 0 ? <Row><span className="text-tertiary">{L("مفيش أصناف بالفلتر ده", "No items match these filters")}</span></Row> : items.map((it) => (
-                    <Row key={it.id} className={selected.includes(it.id) ? "bg-selected" : undefined}>
+                    <Row key={it.id} className={`${selected.includes(it.id) ? "bg-selected even:bg-selected/60" : "even:bg-fill"} last:rounded-b-xl`}>
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                         <Checkbox checked={selected.includes(it.id)} onChange={() => toggle(it.id)} label={it.itemName}
                           hint={<span className="font-bold text-secondary"><span dir="ltr">{milligramsShort(it.weightMg)} g</span> · {L("عيار", "Karat")} <span dir="ltr">{it.karat}</span>{it.nickname ? ` · ${it.nickname}` : ""}</span>} />

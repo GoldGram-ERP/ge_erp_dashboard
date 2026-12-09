@@ -8,10 +8,14 @@ import { CopyButton } from "@/components/shell/copy-button";
 import { Group, Row } from "@/components/hallmark";
 import { sg } from "@/things/sales-form-parts";
 import type { Bar } from "@/things/payment-block";
+import type { RemainingTone } from "@/lib/remaining-tone";
 
-export function HmTotals({ tr, bar }: { tr: Tr; bar: Bar }) {
+// A tone gives the remaining row a background (owner, 2026-12-09): yellow inside the allowance, red when the customer owes more, green when they have money.
+const TONE_BG: Record<RemainingTone, string> = { yellow: "bg-amber-b", red: "bg-carnelian-b", green: "bg-malachite-b" };
+
+export function HmTotals({ tr, bar, leftTone }: { tr: Tr; bar: Bar; leftTone?: RemainingTone }) {
   const cell = (k: string, label: ReactNode, v: number, extra?: ReactNode, bad?: boolean) => (
-    <Row key={k} label={label}>
+    <Row key={k} label={label} className={k === "left" && leftTone ? `${TONE_BG[leftTone]} rounded-b-[12px]` : undefined}>
       <span className="flex items-center justify-end gap-2" data-cell={k}>
         <b dir="ltr" data-summary className={`font-semibold tabular-nums ${bad ? "text-amber" : "text-label"}`}>{piastresText(v)}</b>{extra}
       </span>
