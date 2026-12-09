@@ -4,7 +4,7 @@ import { paidPrice, savedMoney, shownMessage } from "@/things/sales-desk-quote";
 import { buildDeskMessage, type DeskMessageInput } from "@/things/sales-desk-whatsapp";
 
 const ar = (a: string) => a;
-const gate = (over: Partial<ConfirmGate>): ConfirmGate => ({ totalPiastres: 600_000, paidPiastres: 600_000, toleranceMorePiastres: 1500, toleranceLessPiastres: 8000, case: "same", ...over });
+const gate = (over: Partial<ConfirmGate>): ConfirmGate => ({ totalPiastres: 600_000, paidPiastres: 600_000, cashPiastres: 0, toleranceMorePiastres: 1500, toleranceLessPiastres: 8000, case: "same", ...over });
 
 describe("«تأكيد الدفع» (owner, 2026-12-08)", () => {
   it("says what each case means, with the amounts", () => {
