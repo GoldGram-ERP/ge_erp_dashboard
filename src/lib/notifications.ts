@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { code6 } from "@/lib/code6";
+import { piastresText } from "@/lib/format";
 import { outcomeText, requestKindText } from "@/things/price-requests-rules";
 
 export type NotificationRow = { id: string; kind: string; values: Record<string, unknown>; link: string | null; createdAt: string; readAt: string | null };
@@ -40,6 +41,15 @@ export function notificationText(L: L, n: Pick<NotificationRow, "kind" | "values
       : L(`تم رفض الطلب رقم ${num} من ${who}${by ? ` (بواسطة ${by})` : ""}`, `Request ${num} from ${who} was rejected${by ? ` by ${by}` : ""}`);
   }
   if (n.kind === "price-request.updated") return updatedText(L, num, v);
+  if (n.kind === "sales-draft.sent") {
+    // A seller confirmed the payment of a draft and it went to the accountant (owner, 2026-12-09).
+    const who = String(v.senderName ?? ""), branch = String(v.branchName ?? ""), type = String(v.type ?? "sale");
+    const ar = type === "reservation" ? "حجز" : type === "shipping" ? "توصيل" : type === "handover" || type === "delivery" ? "تسليم" : type === "buy" ? "شراء" : "بيع";
+    const en = type === "reservation" ? "Reservation" : type === "shipping" ? "Shipping" : type === "handover" || type === "delivery" ? "Hand over" : type === "buy" ? "Buy" : "Sale";
+    const total = v.total === undefined || v.total === null ? "" : piastresText(Number(v.total));
+    return L(`تم تأكيد الدفع للمسودة رقم ${num} (${ar}) من ${who}${branch ? ` (${branch})` : ""} وبعتتها للمحاسب${total ? ` · الإجمالي ${total}` : ""}`,
+      `Payment confirmed on draft ${num} (${en}) by ${who}${branch ? ` (${branch})` : ""}: sent to the accountant${total ? ` · total ${total}` : ""}`);
+  }
   return L("إشعار جديد", "New notification");
 }
 
