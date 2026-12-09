@@ -43,6 +43,14 @@ describe("notificationText", () => {
     const actions = ["preliminary", "accepted", "rejected", "outcome", "sub-request", "sub-accepted", "sub-preliminary", "sub-rejected", "cancelled", "expired", "order-cancelled", "order-edited", "note"];
     expect(new Set(actions.map((a) => notificationText(en, of(a)))).size).toBe(actions.length);
   });
+  it("a draft sent to the accountant says its number, type, who confirmed, the branch and the total", () => {
+    const n = { kind: "sales-draft.sent", values: { number: 70, type: "reservation", senderName: "rawan.nasser", branchName: "New Cairo", total: 235_600 } };
+    expect(notificationText(ar, n)).toBe("تم تأكيد الدفع للمسودة رقم 000070 (حجز) من rawan.nasser (New Cairo) وبعتتها للمحاسب · الإجمالي 2,356");
+    expect(notificationText(en, n)).toBe("Payment confirmed on draft 000070 (Reservation) by rawan.nasser (New Cairo): sent to the accountant · total 2,356");
+    expect(notificationText(ar, { ...n, values: { ...n.values, type: "sale" } })).toContain("(بيع)");
+    expect(notificationText(ar, { ...n, values: { ...n.values, type: "shipping" } })).toContain("(توصيل)");
+    expect(notificationText(ar, { ...n, values: { number: 70, senderName: "A" } })).toBe("تم تأكيد الدفع للمسودة رقم 000070 (بيع) من A وبعتتها للمحاسب");
+  });
   it("a kind this screen does not know still says something", () => {
     expect(notificationText(en, { kind: "something.new", values: {} })).toBe("New notification");
   });
