@@ -20,12 +20,12 @@ describe("«تأكيد الدفع» (owner, 2026-12-08)", () => {
     expect(confirmMessage(priced, ar, ["999"])).toContain("(فضة: 90)");
     expect(confirmMessage(gate({ case: "customerOwes", totalPiastres: 610_000 }), ar, ["21"])).not.toContain("عيار");
   });
-  it("is red when the price went up, yellow when it went down", () => {
+  it("is red when the price went up, green when it went down", () => {
     expect(confirmTone(gate({}))).toBe("ok");
     expect(confirmTone(gate({ case: "within", totalPiastres: 601_000 }))).toBe("error");
     expect(confirmTone(gate({ case: "customerOwes", totalPiastres: 610_000 }))).toBe("error");
-    expect(confirmTone(gate({ case: "within", totalPiastres: 599_000 }))).toBe("warn");
-    expect(confirmTone(gate({ case: "shopOwes", totalPiastres: 585_000 }))).toBe("warn");
+    expect(confirmTone(gate({ case: "within", totalPiastres: 599_000 }))).toBe("ok");
+    expect(confirmTone(gate({ case: "shopOwes", totalPiastres: 585_000 }))).toBe("ok");
   });
   it("a locked draft is saved with exactly the money it holds", () => {
     expect(savedMoney({ invoiceType: "sale", operation: "sell", metal: "gold", cash: 5000, bankPayments: [], paymentMethods: [{ method: "cash", amountPiastres: 5000 }], cashDiscountPercent: 7, totals: { discount: 300 }, lines: [{ itemId: "a", quantity: 1, wrapping: null }] }))
