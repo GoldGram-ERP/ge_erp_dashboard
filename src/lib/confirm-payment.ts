@@ -13,9 +13,9 @@ export type ConfirmGate = {
 };
 type L = (ar: string, en: string) => string;
 
-/** Red when the price went up, yellow when it went down (owner, 2026-12-10). */
-export const confirmTone = (gate: ConfirmGate): "ok" | "error" | "warn" =>
-  gate.case === "same" || gate.totalPiastres === gate.paidPiastres ? "ok" : gate.totalPiastres > gate.paidPiastres ? "error" : "warn";
+/** Red when the price went up, green when it went down or stayed (owner, 2026-12-10). */
+export const confirmTone = (gate: ConfirmGate): "ok" | "error" =>
+  gate.case !== "same" && gate.totalPiastres > gate.paidPiastres ? "error" : "ok";
 
 // " (عيار 21: 6,440)", one part for each karat of the draft; nothing when there is no price to say.
 function grams(price: GramPrice | undefined, karats: string[], L: L): string {
