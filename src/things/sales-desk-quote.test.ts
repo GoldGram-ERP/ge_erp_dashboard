@@ -182,23 +182,20 @@ describe("the WhatsApp message with another receiver, and the held price of a re
 describe("the held price on screen while the timer runs (owner, 2026-12-07)", () => {
   const price = { sell21: 751500, buy21: 590000, silverSell: 9000, silverBuy: 8000 };
   const running = { stage: "sales", off: false, state: "running", current: { startsAt: "2026-12-07T13:48:00.000Z", price } };
-  const local = { takenAt: "2026-12-07T13:48:30.000Z", ...price };
   it("a saved draft holds the server's running window", () => {
-    expect(heldNow({ saved: true, protection: running, local: null, buy: false })).toEqual({ at: running.current.startsAt, price });
+    expect(heldNow({ saved: true, protection: running })).toEqual({ at: running.current.startsAt, price });
   });
   it("holds nothing when the protection is off, the window stopped, or there is no stage (a finished draft)", () => {
-    expect(heldNow({ saved: true, protection: { ...running, off: true }, local, buy: false })).toBeNull();
-    expect(heldNow({ saved: true, protection: { ...running, state: "expired" }, local, buy: false })).toBeNull();
-    expect(heldNow({ saved: true, protection: { ...running, stage: null }, local, buy: false })).toBeNull();
-    expect(heldNow({ saved: true, protection: undefined, local, buy: false })).toBeNull();
+    expect(heldNow({ saved: true, protection: { ...running, off: true } })).toBeNull();
+    expect(heldNow({ saved: true, protection: { ...running, state: "expired" } })).toBeNull();
+    expect(heldNow({ saved: true, protection: { ...running, stage: null } })).toBeNull();
+    expect(heldNow({ saved: true, protection: undefined })).toBeNull();
   });
-  it("a new draft holds its own countdown's price, a Buy none", () => {
-    expect(heldNow({ saved: false, local, buy: false })?.at).toBe(local.takenAt);
-    expect(heldNow({ saved: false, local, buy: true })).toBeNull();
-    expect(heldNow({ saved: false, local: null, buy: false })).toBeNull();
+  it("a new draft holds no price: it follows the live one", () => {
+    expect(heldNow({ saved: false, protection: running })).toBeNull();
   });
   it("shows the held price as the list, and says when the live one moved", () => {
-    const held = heldNow({ saved: false, local, buy: false })!;
+    const held = heldNow({ saved: true, protection: running })!;
     expect(listOfHeld(held)).toMatchObject({ sellPrice: 751500, buyPrice: 590000 });
     expect(priceMoved({ sellPrice: 751500, buyPrice: 590000 }, held, "gold")).toBe(false);
     expect(priceMoved({ sellPrice: 752000, buyPrice: 590000 }, held, "gold")).toBe(true);
