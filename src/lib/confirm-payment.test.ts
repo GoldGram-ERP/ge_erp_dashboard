@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { confirmMessage, type ConfirmGate } from "./confirm-payment";
-import { paidPrice, savedMoney, shownMessage } from "@/things/sales-desk-quote";
+import { confirmMessage, confirmTone, type ConfirmGate } from "./confirm-payment";
+import { savedMoney, shownMessage } from "@/things/sales-desk-quote";
 import { buildDeskMessage, type DeskMessageInput } from "@/things/sales-desk-whatsapp";
 
 const ar = (a: string) => a;
@@ -13,11 +13,19 @@ describe("«تأكيد الدفع» (owner, 2026-12-08)", () => {
     expect(confirmMessage(gate({ case: "customerOwes", totalPiastres: 610_000 }), ar)).toContain("لازم يدفع 100 جنيه كمان");
     expect(confirmMessage(gate({ case: "shopOwes", totalPiastres: 585_000 }), ar)).toContain("العميل له 150 جنيه");
   });
-  it("a new draft is paid exactly at the latest price or the first one", () => {
-    expect(paidPrice(601_500, 600_000, 601_500)).toBe("latest");
-    expect(paidPrice(600_000, 600_000, 601_500)).toBe("first");
-    expect(paidPrice(600_500, 600_000, 601_500)).toBeNull();
-    expect(paidPrice(0, undefined, 601_500)).toBeNull();
+  it("says the gram price of each of the draft's karats beside what was paid and the total now (owner, 2026-12-10)", () => {
+    const priced = gate({ case: "customerOwes", totalPiastres: 610_000, paidPrice: { sell21: 644_000, silverSell: 9_000 }, nowPrice: { sell21: 651_000, silverSell: 9_500 } });
+    expect(confirmMessage(priced, ar, ["21"])).toContain("العميل دفع 6,000 جنيه (عيار 21: 6,440) والإجمالي دلوقتي 6,100 جنيه (عيار 21: 6,510)");
+    expect(confirmMessage(priced, ar, ["21", "24"])).toContain("(عيار 21: 6,440 · عيار 24: 7,360)");
+    expect(confirmMessage(priced, ar, ["999"])).toContain("(فضة: 90)");
+    expect(confirmMessage(gate({ case: "customerOwes", totalPiastres: 610_000 }), ar, ["21"])).not.toContain("عيار");
+  });
+  it("is red when the price went up, yellow when it went down", () => {
+    expect(confirmTone(gate({}))).toBe("ok");
+    expect(confirmTone(gate({ case: "within", totalPiastres: 601_000 }))).toBe("error");
+    expect(confirmTone(gate({ case: "customerOwes", totalPiastres: 610_000 }))).toBe("error");
+    expect(confirmTone(gate({ case: "within", totalPiastres: 599_000 }))).toBe("warn");
+    expect(confirmTone(gate({ case: "shopOwes", totalPiastres: 585_000 }))).toBe("warn");
   });
   it("a locked draft is saved with exactly the money it holds", () => {
     expect(savedMoney({ invoiceType: "sale", operation: "sell", metal: "gold", cash: 5000, bankPayments: [], paymentMethods: [{ method: "cash", amountPiastres: 5000 }], cashDiscountPercent: 7, totals: { discount: 300 }, lines: [{ itemId: "a", quantity: 1, wrapping: null }] }))

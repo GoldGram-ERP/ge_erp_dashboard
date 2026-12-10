@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Banner, Button, Icons, Sheet } from "@/components/hallmark";
 import type { Tr } from "@/lib/t";
 import { piastresInput, piastresText } from "@/lib/format";
-import { confirmMessage, type ConfirmChoice, type ConfirmGate } from "@/lib/confirm-payment";
+import { confirmMessage, confirmTone, type ConfirmChoice, type ConfirmGate } from "@/lib/confirm-payment";
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { bankMethodChoices, blankDeskBank, payRows, type DeskBank } from "@/things/sales-desk-quote";
 import { cashPaid, paymentErrors, sentBanks } from "@/things/sales-invoices-math";
@@ -17,13 +17,13 @@ import { plannedAgainst } from "@/things/sales-desk-rules";
 export type ConfirmBody = { choice: ConfirmChoice; expectedTotalPiastres: number; cash?: number; bankPayments?: unknown[]; paymentMethods?: unknown[] };
 
 type Props = {
-  tr: Tr; gate: ConfirmGate; onClose: () => void; onConfirm: (body: ConfirmBody) => void; busy: boolean;
+  tr: Tr; gate: ConfirmGate; karats: string[]; onClose: () => void; onConfirm: (body: ConfirmBody) => void; busy: boolean;
   /** Said above the numbers: the price moved while the window was open, or why the server refused. */
   notice: string;
   cash: string; banks: DeskBank[]; accounts: [string, string][]; methodLabel: (method: string) => string; noCash: boolean; payByVisa: boolean;
 };
 
-export function HmConfirmPayment({ tr, gate, onClose, onConfirm, busy, notice, cash: savedCash, banks: savedBanks, accounts, methodLabel, noCash, payByVisa }: Props) {
+export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, notice, cash: savedCash, banks: savedBanks, accounts, methodLabel, noCash, payByVisa }: Props) {
   const { L } = tr;
   const total = gate.totalPiastres, difference = Math.abs(total - gate.paidPiastres);
   // Down beyond the limits with cash in the payment: the cash box is edited down ("edit") or goes to zero ("zero").
@@ -71,7 +71,7 @@ export function HmConfirmPayment({ tr, gate, onClose, onConfirm, busy, notice, c
       </>}>
       <div className="grid gap-3" id="cp-body">
         {notice && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{notice}</Banner>}
-        <Banner tone={gate.case === "same" ? "ok" : gate.case === "within" ? "info" : "warn"} icon={gate.case === "same" ? <Icons.Check aria-hidden /> : <Icons.Info aria-hidden />}>{confirmMessage(gate, L)}</Banner>
+        <Banner tone={confirmTone(gate)} icon={gate.case === "same" ? <Icons.Check aria-hidden /> : <Icons.Info aria-hidden />}>{confirmMessage(gate, L, karats)}</Banner>
         {editing && <>
           <p className="meta">{L(`عدّل الدفع لحد ما يبقى ${piastresText(total)} بالظبط.`, `Type the payment until it is exactly ${piastresText(total)}.`)}</p>
           <HmPayRows idPrefix="cp-" tr={tr} cash={cash} onCash={(v) => { setCash(v); setErrors({}); setWrong(""); }} banks={banks} onBanks={(r) => { setBanks(r as DeskBank[]); setErrors({}); setWrong(""); }}

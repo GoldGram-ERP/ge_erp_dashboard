@@ -57,19 +57,14 @@ export const heldMatchesQuote = (held: { sell21: number; silverSell?: number | n
 export type HeldPrices = { sell21: number; buy21?: number | null; silverSell?: number | null; silverBuy?: number | null };
 export type Held = { at: string; price: HeldPrices };
 
-/** The price the desk's timer holds now, or null (no timer: the live price). A saved draft: the server's running window. A new one: the board snapshot of its
- *  own countdown (not on a Buy, which has none). Protection switched off, or a window that stopped at day end, holds nothing. */
+/** The price the desk's timer holds now, or null (no timer: the live price). A saved draft: the server's running window. A new one holds none
+ *  (owner, 2026-12-10). Protection switched off, or a window that stopped at day end, holds nothing. */
 export function heldNow(x: {
   saved: boolean;
   protection?: { stage?: string | null; off?: boolean; state?: string | null; current?: { startsAt: string; price: HeldPrices } | null } | null;
-  local: ({ takenAt: string } & HeldPrices) | null;
-  buy: boolean;
 }): Held | null {
-  if (x.saved) {
-    const p = x.protection;
-    return p?.stage && !p.off && (p.state ?? "running") === "running" && p.current ? { at: p.current.startsAt, price: p.current.price } : null;
-  }
-  return !x.buy && x.local ? { at: x.local.takenAt, price: x.local } : null;
+  const p = x.saved ? x.protection : null;
+  return p?.stage && !p.off && (p.state ?? "running") === "running" && p.current ? { at: p.current.startsAt, price: p.current.price } : null;
 }
 
 /** The held price in the shape of a list price, for the price card. */
@@ -101,12 +96,6 @@ export function quoteBody(f: QuoteForm, payment: Payment = f.payment): QuoteBody
   }
   return { operation: f.operation, metal: f.metal, payment, ...(sell && f.discount && f.discount.value > 0 ? { cashDiscount: f.discount } : {}),
     ...(typed.value ? { [sell ? "manualSellPrice" : "manualBuyPrice"]: typed.value } : {}), lines };
-}
-
-/** Which price a new draft's money pays exactly (owner, 2026-12-08): the latest, else the first (the page-open one), else neither. */
-export function paidPrice(paid: number, first: number | undefined, latest: number | undefined): "latest" | "first" | null {
-  if (latest !== undefined && paid === latest) return "latest";
-  return first !== undefined && paid === first ? "first" : null;
 }
 
 /** The money of a saved draft as the save takes it (owner, 2026-12-08): while it is fixed, an edit of the customer or the note sends back exactly

@@ -27,7 +27,6 @@ export type Protection = {
   off?: boolean;
 };
 export type SentGate = { totalPiastres: number; paidPiastres: number; tolerancePiastres: number };
-export type HeldFromBoard = { takenAt: string; sell21: number; buy21: number | null; silverSell: number | null; silverBuy: number | null };
 type L = (ar: string, en: string) => string;
 
 export const METHODS = ["cash", "instapay", "bank_transfer", "visa"] as const;
@@ -179,14 +178,4 @@ export function completeRefusal(message: string, values: Record<string, unknown>
   if (message === "balanceDue") return L(`باقي على العميل ${due} جنيه.`, `The customer still owes ${due}.`);
   if (message === "refundDue") return buy ? L(`لسه هندفع للعميل ${due} جنيه.`, `The shop still pays the customer ${due}.`) : L(`نرجّع للعميل ${due} جنيه.`, `Refund ${due} to the customer first.`);
   return null;
-}
-
-/** The Price board's snapshot carried in the address (?held=), for a new draft's first save. `search`: the page's query as the router
- *  has it (useSearchParams), which is the new page's at once; window.location still shows the board's while the desk first draws. */
-export function readHeld(search?: string): HeldFromBoard | null {
-  if (search === undefined && typeof window === "undefined") return null;
-  try {
-    const h = JSON.parse(new URLSearchParams(search ?? window.location.search).get("held") ?? "null");
-    return h && typeof h.takenAt === "string" && Number.isFinite(h.sell21) ? h : null;
-  } catch { return null; }
 }
