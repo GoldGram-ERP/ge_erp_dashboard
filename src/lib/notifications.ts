@@ -87,6 +87,10 @@ export function refreshKeysOf(topic: string): QueryKey[] {
   return [];
 }
 
+/** Fired on the window when a new gold price was saved (the live `gold-price` topic), and each time the stream connects, since one may have been missed. */
+export const GOLD_PRICE_EVENT = "ge:gold-price";
+const goldPriceChanged = () => window.dispatchEvent(new Event(GOLD_PRICE_EVENT));
+
 export const UNREAD_KEY: QueryKey = ["notifications", "unread"];
 // "pages": the list is read page after page; a different key from the one page of before, whose saved answer has another shape.
 export const LIST_KEY: QueryKey = ["notifications", "list", "pages"];
@@ -130,7 +134,7 @@ export function useNotificationStream(userId: string | undefined, onNotification
     const open = () => {
       if (stopped) return;
       source = new EventSource("/api/notifications/stream", { withCredentials: true });
-      source.addEventListener("open", () => { wait = 2_000; });
+      source.addEventListener("open", () => { wait = 2_000; goldPriceChanged(); });
       source.addEventListener("notification", (e) => {
         void qc.invalidateQueries({ queryKey: ["notifications"] });
         try { latest.current(JSON.parse((e as MessageEvent).data) as NotificationRow); } catch { /* a frame we cannot read: the bell still reloads */ }
@@ -138,6 +142,7 @@ export function useNotificationStream(userId: string | undefined, onNotification
       source.addEventListener("refresh", (e) => {
         try {
           const { topic } = JSON.parse((e as MessageEvent).data) as { topic: string };
+          if (topic === "gold-price") goldPriceChanged();
           for (const queryKey of refreshKeysOf(topic)) void qc.invalidateQueries({ queryKey });
         } catch { /* ignore a frame we cannot read */ }
       });

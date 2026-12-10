@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ItemPicker } from "@/components/fields/ItemPicker";
 import { stockMapOf, switchedOff } from "@/lib/items";
 import { api, ApiFailure, newSaveKey } from "@/lib/api";
+import { GOLD_PRICE_EVENT } from "@/lib/notifications";
 import type { CustomFormProps, Option, Row } from "@/lib/engine-types";
 import { backendFieldErrors } from "@/lib/fields";
 import { dateTimeText, latinNumber, milligramsText, piastresText, timeText, today, typedPiastres } from "@/lib/format";
@@ -176,8 +177,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     readPrice();
   }, [me?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The list price: read now, then every 3 s while the tab is visible, so a new price shows right away (owner, 2026-12-10). It re-quotes when
-  // the price changed, and every 15 s anyway.
+  // The list price: read now, and again the moment the server says a new one was saved (owner, 2026-12-10, over the live stream), when the tab
+  // comes back, and every 30 s in case the stream is down. It re-quotes when the price changed, and every 15 s at most anyway.
   const quoted = useRef({ price: "", at: 0 });
   function readPrice() {
     latestPrice(today()).then((p) => {
@@ -189,8 +190,11 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     }).catch(() => setPrice(undefined));
   }
   useEffect(() => {
-    const id = setInterval(() => { if (!document.hidden) readPrice(); }, 3000);
-    return () => clearInterval(id);
+    const read = () => { if (!document.hidden) readPrice(); };
+    const id = setInterval(read, 30_000);
+    window.addEventListener(GOLD_PRICE_EVENT, read);
+    document.addEventListener("visibilitychange", read);
+    return () => { clearInterval(id); window.removeEventListener(GOLD_PRICE_EVENT, read); document.removeEventListener("visibilitychange", read); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // The price of everything on the screen is the backend's quote (debounced); nothing is worked out here.
