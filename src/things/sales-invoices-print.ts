@@ -17,6 +17,8 @@ export const A5_MARGIN = "36mm 0 8mm";
 export const A4_MARGIN = "50mm 0 11mm";
 // A delivery invoice (فاتورة توصيل, owner, 2026-12-13) is the reservation invoice with the delivery price: the same A4 page, title and number apart.
 const isReservation = (d: any): boolean => d?.documentKind === "reservation" || d?.documentKind === "delivery";
+// Only a reservation invoice is on A4; a delivery invoice is on A5 like every other invoice (owner, 2026-12-13).
+const isA4 = (d: any): boolean => d?.documentKind === "reservation";
 const kindWord = (d: any): "delivery" | "reservation" => (d?.documentKind === "delivery" ? "delivery" : "reservation");
 // shortcut: module-level translator set by openPrint (the print window is plain HTML, outside React)
 let p: (k: string, v?: any) => string = (k) => k;
@@ -167,7 +169,7 @@ function a4(d: any) {
   const saved = String(d.footer ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   const foot = saved.length ? saved : inArabic ? DEFAULT_FOOTER.ar : DEFAULT_FOOTER.en;
   const footDir = saved.length ? "auto" : inArabic ? "rtl" : "ltr";
-  return `<article class="pre${isReservation(d) ? " rsv" : ""}" data-layout="${esc(d.layout)}"><div class="top">${forPdf ? `<img src="${esc(logoOrigin)}/goldgram-logo.png" alt="GoldGram">` : ""}</div>
+  return `<article class="pre${isA4(d) ? " rsv" : ""}" data-layout="${esc(d.layout)}"><div class="top">${forPdf ? `<img src="${esc(logoOrigin)}/goldgram-logo.png" alt="GoldGram">` : ""}</div>
     <div class="phead"><div class="doc"><b>${esc(p(delivering ? "deliveryTitle" : reservation ? "reservationTitle" : "title"))}</b><span>${esc(p(delivering ? "deliveryTitleSub" : reservation ? "reservationTitleSub" : "titleSub"))}</span></div>
       <dl class="meta"><dt>${esc(p("invoiceNumber"))}</dt><dd>${ltr(`${delivering ? "DLV" : reservation ? "RSV" : "INV"}/${year}/${String(d.invoiceNumber).padStart(6, "0")}`)}</dd><dt>${esc(p("date"))}</dt><dd>${ltr(`${dmy(d.invoiceDate)}${d.invoiceTime ? " · " + d.invoiceTime : ""}`)}</dd></dl></div>
     <div class="cust">${customer}</div>
@@ -222,8 +224,8 @@ export async function openPrint(id: string, layout: string, pageTr: Tr, choices:
       catch { if (err) err.textContent = L("مقدرناش نعمل ملف PDF. حاول تاني.", "Could not make the PDF. Try again."); }
       finally { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = label; }
     };
-    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(isReservation(d) ? (d.documentKind === "delivery" ? L("طباعة فاتورة توصيل", "Print the delivery invoice") : L("طباعة فاتورة حجز", "Print the reservation")) : p(`layouts.${layout}`))}</b><span>${esc(isReservation(d) ? "A4" : isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><span class="pdferr" id="pdfErr" role="status"></span><button onclick="window.__downloadPdf(this)">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
-    page(`${p(d.documentKind === "delivery" ? "deliveryTitle" : d.documentKind === "reservation" ? "reservationTitle" : "title")} ${d.invoiceNumber}`, `${bar}<main>${isNarrow ? narrow(d) : a4(d)}</main>`, isNarrow ? "80mm auto" : isReservation(d) ? "A4" : "A5", isReservation(d) ? A4_MARGIN : undefined);
+    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(isReservation(d) ? (d.documentKind === "delivery" ? L("طباعة فاتورة توصيل", "Print the delivery invoice") : L("طباعة فاتورة حجز", "Print the reservation")) : p(`layouts.${layout}`))}</b><span>${esc(isA4(d) ? "A4" : isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><span class="pdferr" id="pdfErr" role="status"></span><button onclick="window.__downloadPdf(this)">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
+    page(`${p(d.documentKind === "delivery" ? "deliveryTitle" : d.documentKind === "reservation" ? "reservationTitle" : "title")} ${d.invoiceNumber}`, `${bar}<main>${isNarrow ? narrow(d) : a4(d)}</main>`, isNarrow ? "80mm auto" : isA4(d) ? "A4" : "A5", isA4(d) ? A4_MARGIN : undefined);
   } catch (e: any) {
     // A refusal of the backend (not found, not paid) is the answer, said in its own words.
     page(p("title"), `<main><div class="err">${esc(e instanceof ApiFailure ? tr.errorText(e.error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again."))}</div></main>`, "A4");
@@ -238,7 +240,7 @@ export function renderInvoice(d: any, t: Tr["t"], arabic: boolean, origin = "", 
   forPdf = Boolean(options.pdf);
   logoOrigin = origin;
   const isNarrow = d.layout === "thermal" || d.layout === "receipt";
-  return `<!doctype html><html lang="${arabic ? "ar" : "en"}" dir="${arabic ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${printFontCss(origin)}${CSS}${forPdf ? PDF_CSS : ""}@page{size:${isNarrow ? "80mm auto" : isReservation(d) ? "A4" : "A5"};margin:${isNarrow ? "0" : isReservation(d) ? A4_MARGIN : A5_MARGIN}}</style></head><body><main>${isNarrow ? narrow(d) : a4(d)}</main></body></html>`;
+  return `<!doctype html><html lang="${arabic ? "ar" : "en"}" dir="${arabic ? "rtl" : "ltr"}"><head><meta charset="utf-8"><style>${printFontCss(origin)}${CSS}${forPdf ? PDF_CSS : ""}@page{size:${isNarrow ? "80mm auto" : isA4(d) ? "A4" : "A5"};margin:${isNarrow ? "0" : isA4(d) ? A4_MARGIN : A5_MARGIN}}</style></head><body><main>${isNarrow ? narrow(d) : a4(d)}</main></body></html>`;
 }
 
 // Download as PDF (owner, 2026-12-02), in Arabic as the print is: the same data and drawing as the print window, made into a file in the
@@ -246,7 +248,7 @@ export function renderInvoice(d: any, t: Tr["t"], arabic: boolean, origin = "", 
 async function savePdf(d: any, tr: Tr, layout: string): Promise<void> {
   const isNarrow = layout === "thermal" || layout === "receipt";
   const html = renderInvoice(d, tr.t, tr.isAr, window.location.origin, { pdf: true });
-  await downloadPdf(html, pdfFileName(`${isReservation(d) ? kindWord(d) : "invoice"}-${d.invoiceNumber}`), isNarrow ? PDF_ROLL_80 : isReservation(d) ? PDF_A4 : PDF_A5);
+  await downloadPdf(html, pdfFileName(`${isReservation(d) ? kindWord(d) : "invoice"}-${d.invoiceNumber}`), isNarrow ? PDF_ROLL_80 : isA4(d) ? PDF_A4 : PDF_A5);
 }
 
 export async function downloadInvoicePdf(id: string, layout: string, pageTr: Tr, source: "invoice" | "reservation" = "invoice"): Promise<void> {

@@ -216,9 +216,13 @@ export function HmBoughtPieces({ tr, draft, me }: { tr: Tr; draft: Row; me: Para
   const back = (draft.returnedPieces ?? []) as Row[];
   const returnNumber = draft.salesReturnNumber;
   const router = useRouter();
+  // One invoice (owner, 2026-12-13): a Buy draft that took back pieces we sold AND bought outside pieces made two documents under ONE number; it is shown once,
+  // and each part says where its pieces came from.
+  const oneInvoice = Boolean(draft.salesReturnId && draft.customerPiecePurchaseId && returnNumber && returnNumber === number);
   return (
     <>
-      {draft.salesReturnId && <Group title={<span id="sd-returned">{returnNumber ? <>{L("مرتجع بيع", "Sales return")} <Chip tone="malachite"><span dir="ltr">{code6(returnNumber)}</span></Chip></> : L("مرتجع البيع اللي اتعمل من المسودة دي اتمسح.", "The sales return made from this draft was deleted.")}</span>}>
+      {oneInvoice && <p className="m-0 flex items-center gap-2 px-1 text-body font-bold" id="sd-return-invoice">{L("فاتورة مرتجع", "Return invoice")} <Chip tone="malachite"><span dir="ltr">{code6(number)}</span></Chip></p>}
+      {draft.salesReturnId && <Group title={<span id="sd-returned">{returnNumber ? <>{oneInvoice ? L("من مبيعاتنا", "From our sales") : L("مرتجع بيع", "Sales return")} {!oneInvoice && <Chip tone="malachite"><span dir="ltr">{code6(returnNumber)}</span></Chip>}</> : L("مرتجع البيع اللي اتعمل من المسودة دي اتمسح.", "The sales return made from this draft was deleted.")}</span>}>
         {back.map((p) => (
           <ListRow key={String(p.code)} label={<span data-returned-code={p.code}><b dir="ltr">{p.code}</b> · {p.itemName} · <span dir="ltr">{p.karat}K</span></span>}>
             <b dir="ltr" className="block text-end tabular-nums">{piastresText(p.amount)}</b>
@@ -227,7 +231,7 @@ export function HmBoughtPieces({ tr, draft, me }: { tr: Tr; draft: Row; me: Para
         {back.length > 0 && returnNumber && canOpen(me, ["gold-sales/returns", "gold-sales/returns-list"]) && <div className="flex px-3 py-2">
           <Button variant="soft" size="sm" id="sd-open-return" onClick={() => router.push(`/sales/returns?open=${draft.salesReturnId}`)}>{L("افتح المرتجع", "Open the return")}</Button></div>}
       </Group>}
-      {(draft.customerPiecePurchaseId || !draft.salesReturnId) && <Group title={<span id="sd-bought">{number ? <>{L("فاتورة شراء", "Purchase")} <Chip tone="malachite"><span dir="ltr">{code6(number)}</span></Chip></> : L("فاتورة الشراء اللي اتعملت من المسودة دي اتمسحت.", "The purchase made from this draft was deleted.")}</span>}>
+      {(draft.customerPiecePurchaseId || !draft.salesReturnId) && <Group title={<span id="sd-bought">{number ? <>{oneInvoice ? L("من خارج", "From outside") : L("فاتورة شراء", "Purchase")} {!oneInvoice && <Chip tone="malachite"><span dir="ltr">{code6(number)}</span></Chip>}</> : L("فاتورة الشراء اللي اتعملت من المسودة دي اتمسحت.", "The purchase made from this draft was deleted.")}</span>}>
         {pieces.map((p) => (
           <ListRow key={String(p.code)} label={<span data-piece-code={p.code}><b dir="ltr">{p.code}</b> · {p.itemName} · <span dir="ltr">{p.karat}K · {milligramsText(p.weight)} g</span></span>}>
             <span className="flex justify-end"><Button size="sm" variant="soft" icon={<Icons.Printer aria-hidden />} data-print={p.code} onClick={() => { openLabelPrint(tr, p.label).catch(() => {}); }}>{L("اطبع الملصق", "Print the label")}</Button></span>

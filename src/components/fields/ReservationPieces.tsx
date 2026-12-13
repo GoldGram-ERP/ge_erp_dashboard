@@ -169,9 +169,9 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
       <div className="formbar">
         {open && <Button variant="primary" id="rp-save" disabled={saving || !changed} onClick={() => void save()}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ القطع", "Save pieces")}</Button>}
         {/* The reservation invoice prints from here only (owner, 2026-12-02): the step of a reservation that still misses pieces. */}
-        {row?.id && !made?.deletedAt && <Button id="rp-print" onClick={() => void openPrint(String(row.id), "a4", tr, {}, "reservation")}><Icon name="print" size={15} />{delivering ? L("طباعة فاتورة توصيل", "Print the delivery invoice") : tr.t("gold-sales", "reservations.printReservation")} (A4)</Button>}
+        {row?.id && !made?.deletedAt && <Button id="rp-print" onClick={() => void openPrint(String(row.id), "a4", tr, {}, "reservation")}><Icon name="print" size={15} />{delivering ? L("طباعة فاتورة توصيل", "Print the delivery invoice") : tr.t("gold-sales", "reservations.printReservation")} ({delivering ? "A5" : "A4"})</Button>}
         {/* Download as PDF (owner, 2026-12-02): the reservation invoice as a file. */}
-        {row?.id && !made?.deletedAt && <Button id="rp-pdf" disabled={pdfBusy} aria-busy={pdfBusy || undefined} onClick={async () => { if (pdfBusy) return; setPdfBusy(true); try { await downloadInvoicePdf(String(row.id), "a4", tr, "reservation"); } finally { setPdfBusy(false); } }}>{pdfBusy ? <LoaderCircle size={15} className="animate-spin" aria-hidden /> : <Icon name="download" size={15} />}{pdfBusy ? L("جاري تجهيز الملف…", "Preparing the file…") : L("تحميل PDF", "Download PDF")}</Button>}
+        {row?.id && !made?.deletedAt && <Button id="rp-pdf" disabled={pdfBusy} aria-busy={pdfBusy || undefined} onClick={async () => { if (pdfBusy) return; setPdfBusy(true); try { await downloadInvoicePdf(String(row.id), "a4", tr, "reservation"); } finally { setPdfBusy(false); } }}>{pdfBusy ? <LoaderCircle size={15} className="animate-spin" aria-hidden /> : <Icon name="download" size={15} />}{pdfBusy ? L("جاري تجهيز الملف…", "Preparing the file…") : `${L("تحميل PDF", "Download PDF")} (${delivering ? "A5" : "A4"})`}</Button>}
         <Button id="rp-close" onClick={close}>{L("إغلاق", "Close")}</Button>
       </div>
     </>

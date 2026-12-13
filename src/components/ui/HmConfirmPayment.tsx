@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Banner, Button, Icons, Sheet } from "@/components/hallmark";
 import type { Tr } from "@/lib/t";
 import { piastresInput, piastresText } from "@/lib/format";
-import { confirmMessage, confirmTone, gramLines, type ConfirmChoice, type ConfirmGate } from "@/lib/confirm-payment";
+import { confirmMessage, confirmTone, gramLines, messageKaratsOf, type ConfirmChoice, type ConfirmGate } from "@/lib/confirm-payment";
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { bankMethodChoices, blankDeskBank, payRows, type DeskBank } from "@/things/sales-desk-quote";
 import { cashPaid, paymentErrors, sentBanks } from "@/things/sales-invoices-math";
@@ -28,6 +28,7 @@ type Props = {
 export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, notice, title, cash: savedCash, banks: savedBanks, accounts, methodLabel, noCash, payByVisa }: Props) {
   const { L } = tr;
   const total = gate.totalPiastres, difference = Math.abs(total - gate.paidPiastres);
+  const messageKarats = messageKaratsOf(karats);   // the sentence quotes karat 21; the two cards below name the karats of the items
   // Down beyond the limits with cash in the payment: the cash box is edited down ("edit") or goes to zero ("zero").
   const cashCase = gate.case === "shopOwes" && gate.cashPiastres > 0 ? (gate.cashPiastres >= difference ? "edit" : "zero") : null;
   const [taking, setTaking] = useState(false);   // inside the limits: the new price was chosen
@@ -69,8 +70,8 @@ export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, n
       </>}>
       <div className="grid gap-3" id="cp-body">
         {notice && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{notice}</Banner>}
-        <Banner tone={confirmTone(gate)} icon={gate.case === "same" ? <Icons.Check aria-hidden /> : <Icons.Info aria-hidden />}>{confirmMessage(gate, L, karats)}</Banner>
-        {gate.case !== "same" && <div id="cp-prices" className="grid divide-y divide-line rounded-xl bg-fill">
+        <Banner tone={confirmTone(gate)} icon={gate.case === "same" ? <Icons.Check aria-hidden /> : <Icons.Info aria-hidden />}>{confirmMessage(gate, L, messageKarats)}</Banner>
+        {gate.case !== "same" && <div id="cp-prices" className="grid grid-cols-2 divide-x divide-line rounded-xl bg-fill">
           {/* Two sections, always both shown and told apart by a line (owner, 2026-12-13): the price that was paid, and the price now. */}
           <section id="cp-old" className="grid gap-2 p-3">
             <h4 className="m-0 text-body font-bold">{L("السعر القديم", "Paid price")}</h4>

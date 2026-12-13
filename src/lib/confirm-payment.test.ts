@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmMessage, confirmTone, type ConfirmGate } from "./confirm-payment";
+import { confirmMessage, confirmTone, messageKaratsOf, type ConfirmGate } from "./confirm-payment";
 import { savedMoney, shownMessage } from "@/things/sales-desk-quote";
 import { buildDeskMessage, type DeskMessageInput } from "@/things/sales-desk-whatsapp";
 
@@ -35,5 +35,22 @@ describe("«تأكيد الدفع» (owner, 2026-12-08)", () => {
     const input: DeskMessageInput = { date: "2026-12-08", branch: "b", channel: "c", seller: "s", customer: "n", nationalId: "1", phone: "0", operation: "sell", metal: "gold", payment1: "كاش", discount: 0, visa: false, visaPercent: 2, basePrice21: 6000, finalPrice21: 6000, lines: [], totals: { before: 600_000, final: 600_000 } };
     expect(buildDeskMessage({ ...input, refund: 15_000 }).split("\n").at(-1)).toBe("العميل له 150 جنيه");
     expect(shownMessage(buildDeskMessage(input), "")).not.toContain("العميل له");
+  });
+});
+
+describe("the karat the payment window's sentence quotes (owner, 2026-12-13)", () => {
+  it("is 21 whatever the items' karat is, one karat or both", () => {
+    expect(messageKaratsOf(["24"])).toEqual(["21"]);
+    expect(messageKaratsOf(["21"])).toEqual(["21"]);
+    expect(messageKaratsOf(["18", "24"])).toEqual(["21"]);
+  });
+  it("is silver for a silver draft", () => {
+    expect(messageKaratsOf(["999"])).toEqual(["999"]);
+  });
+  it("the sentence then names the 21 karat price", () => {
+    const gate = { totalPiastres: 1635000, paidPiastres: 1656400, cashPiastres: 0, toleranceMorePiastres: 10000, toleranceLessPiastres: 10000, case: "shopOwes" as const, paidPrice: { sell21: 571000, silverSell: null }, nowPrice: { sell21: 563500, silverSell: null } };
+    const text = confirmMessage(gate, (ar) => ar, messageKaratsOf(["24"]));
+    expect(text).toContain("عيار 21");
+    expect(text).not.toContain("عيار 24");
   });
 });
