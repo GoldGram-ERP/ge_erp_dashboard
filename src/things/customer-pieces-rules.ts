@@ -114,7 +114,7 @@ export function narrow(rows: Row[], { categoryId, karat }: { categoryId?: unknow
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
-export type CustomerLabel = { pieceCode: string; categoryName: string | null; karat: string; weight: number };
+export type CustomerLabel = { pieceCode: string; categoryName: string | null; itemName?: string | null; karat: string; weight: number };
 
 /** The label as HTML: code, category, karat and weight. Only these fields are read, so no price, name or phone can reach the paper.
  *  "tag" = one 38 x 12.5 mm label (the tag printer's roll), "a4" = one 38.1 x 21.2 mm label at the top of an A4 sheet. */
@@ -125,7 +125,7 @@ export function customerLabelHtml(l: CustomerLabel, tr: Pick<Tr, "t">, layout: "
     + qrSvgText(l.pieceCode, tag ? 10.5 : 10)
     + `<span style="display:flex;flex-direction:column;min-width:0;flex:1;padding-inline-end:1mm;line-height:${tag ? 1.15 : 1.3}">`
     + `<span dir="ltr" data-label-code style="font-family:monospace;font-weight:700">${esc(l.pieceCode)}</span>`
-    + (l.categoryName ? `<span data-label-category style="padding-block:0.15mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.categoryName)}</span>` : "")
+    + (l.itemName || l.categoryName ? `<span data-label-category style="padding-block:0.15mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.itemName || l.categoryName || "")}</span>` : "")
     + `<span dir="ltr" style="white-space:nowrap">${esc(pc("karatShort", { karat: l.karat }))} · ${esc(labelGramsText(l.weight))} ${esc(pc("gram"))}</span>`
     + `</span></div>`;
 }

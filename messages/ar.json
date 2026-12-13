@@ -973,6 +973,11 @@
   "reservationDelivered": "تم تسليم هذا الحجز من قبل.",
   "reservationNotDelivered": "هذا الحجز لم يتم تسليمه.",
   "invoiceReservationDelivered": "لم تُحذف: الحجز رقم {reservationNumber} تم تسليمه. يلغي المدير التسليم أولاً.",
+  "reservationNotDelivery": "هذا حجز وليس توصيلاً: خطوات شركة الشحن للتوصيل فقط.",
+  "reservationNotReservation": "هذا توصيل وليس حجزاً: يتم تسليمه عبر خطوات شركة الشحن.",
+  "deliveryAlreadyShipped": "هذا التوصيل عند شركة الشحن بالفعل.",
+  "deliveryNotShipped": "هذا التوصيل ليس عند شركة الشحن الآن.",
+  "invoiceDeliveryShipped": "لم تُحذف: التوصيل رقم {reservationNumber} عند شركة الشحن. سجّل استلام العميل أو رجوعه أولاً.",
   "deliveryChargeNotFound": "سعر التوصيل هذا غير موجود.",
   "governorateAlreadyPriced": "لهذه المحافظة سعر توصيل بالفعل. عدّله بدلاً من إضافتها من جديد.",
   "returnedPieceMismatch": "لم يتم الحفظ: القطعة ليست من صنف وعيار سطر المسودة.",
@@ -1800,6 +1805,8 @@
    "makingCharge": "المصنعية",
    "reservationTitle": "فاتورة حجز",
    "reservationTitleSub": "RESERVATION",
+   "deliveryTitle": "فاتورة توصيل",
+   "deliveryTitleSub": "DELIVERY",
    "delivery": "التوصيل ({governorate})"
   },
   "reservations": {
@@ -3250,7 +3257,7 @@
   "item": {
    "invoices": "فواتير المبيعات",
    "reservations": "الحجوزات",
-   "deliveries": "فواتير التوصيل",
+   "deliveries": "التوصيل",
    "returns": "المرتجعات",
    "pieces": "القطع والأرصدة",
    "items": "الأصناف",

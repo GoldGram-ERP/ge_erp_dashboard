@@ -973,6 +973,11 @@
   "reservationDelivered": "This reservation is already delivered.",
   "reservationNotDelivered": "This reservation is not marked delivered.",
   "invoiceReservationDelivered": "Not deleted: reservation number {reservationNumber} is delivered. An Admin undoes the delivery first.",
+  "reservationNotDelivery": "This is a reservation, not a delivery: the shipping company steps are for deliveries only.",
+  "reservationNotReservation": "This is a delivery, not a reservation: it is delivered through the shipping company steps.",
+  "deliveryAlreadyShipped": "This delivery is already with the shipping company.",
+  "deliveryNotShipped": "This delivery is not with the shipping company now.",
+  "invoiceDeliveryShipped": "Not deleted: delivery number {reservationNumber} is with the shipping company. Record that the customer received it or that it was sent back first.",
   "deliveryChargeNotFound": "This delivery charge does not exist.",
   "governorateAlreadyPriced": "This governorate already has a delivery price. Edit it instead of adding it again.",
   "returnedPieceMismatch": "Not saved: the piece is not of the item and karat of its draft line.",
@@ -1800,6 +1805,8 @@
    "makingCharge": "Making charge",
    "reservationTitle": "Reservation invoice",
    "reservationTitleSub": "فاتورة حجز",
+   "deliveryTitle": "Delivery invoice",
+   "deliveryTitleSub": "فاتورة توصيل",
    "delivery": "Delivery ({governorate})"
   },
   "reservations": {
@@ -3250,7 +3257,7 @@
   "item": {
    "invoices": "Sales invoices",
    "reservations": "Reservations",
-   "deliveries": "Delivery invoices",
+   "deliveries": "Deliveries",
    "returns": "Returns",
    "pieces": "Pieces and balances",
    "items": "Items",

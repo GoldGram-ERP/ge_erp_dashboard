@@ -26,6 +26,8 @@ import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./pa
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
 import { pricePerGram, typedHundredths } from "./item-math";
+import { useDeliveryPrices } from "@/components/fields/DeliveryGovernorate";
+import { governorateName } from "@/lib/governorates";
 
 const PIECES_MAX = 100;       // pieces on one reservation, all items together (dashboard and backend agree)
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -38,13 +40,22 @@ type Priced = { ok: Row } | { why: string } | { loading: true };
 const keyOf = (l: Line, date: string) => (l.itemId && qOf(l) && DAY.test(date) ? `${l.itemId}|${qOf(l)}|${date}` : "");
 
 // `onSaved` (owner, 2026-11-26): the new sales invoice shows this form for its Reservation choice and takes the saved reservation from here.
-export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormProps & { onSaved?: (saved: Row) => void }) {
+// `docKind` "delivery" (owner, 2026-12-13): the same form for a delivery: its governorate, whose price is added to the total and paid with the items.
+export function ReservationForm({ close, reload, tr, row, onSaved, docKind = "reservation" }: CustomFormProps & { onSaved?: (saved: Row) => void; docKind?: "reservation" | "delivery" }) {
   const { t, L } = tr;
   const rm = (k: string, v?: Record<string, string>) => t("gold-sales", `reservations.${k}`, v);
   const { data: me } = useMe();
   const isUser = me?.userType === "user";
   const may = me ? mayDiscount(me) : false;
   const edit = row?.id ? row : null;   // a saved reservation: the form starts with its values
+  const delivering = (edit?.kind ?? docKind) === "delivery";
+  const [governorate, setGovernorate] = useState<string>(edit?.deliveryGovernorate ?? "");
+  const delivery = useDeliveryPrices(delivering);
+  const savedFee = Number(edit?.totals?.deliveryFee ?? 0);
+  // The saved governorate is offered even when the list no longer prices it; the price is the list's, never typed.
+  const govRows = edit?.deliveryGovernorate ? [{ governorate: edit.deliveryGovernorate as string, pricePiastres: savedFee }, ...delivery.prices.filter((p) => p.governorate !== edit.deliveryGovernorate)] : delivery.prices;
+  const fee = !delivering ? undefined : (govRows.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
+  const noGovernorate = delivering && !govRows.some((p) => p.governorate === governorate);
 
   const [branches, setBranches] = useState<Row[]>([]);
   const [users, setUsers] = useState<Row[]>([]);
@@ -92,11 +103,11 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   useEffect(() => { latestPrice(date).then(setPrice).catch(() => setPrice(undefined)); }, [date]);
   useEffect(() => {
     if (edit) return;   // a saved reservation keeps its number
-    const read = (b: string) => api("/document-numbers/next", { query: { documentType: "reservation", branchId: b || undefined, year: date.slice(0, 4) } });
+    const read = (b: string) => api("/document-numbers/next", { query: { documentType: delivering ? "delivery" : "reservation", branchId: b || undefined, year: date.slice(0, 4) } });
     read(branchId).catch((e) => { if (branchId && e instanceof ApiFailure && e.status === 403) return read(""); throw e; })
       .then((r) => { setNext(r.next); setChooseBranch(false); })
       .catch((e) => { setNext(undefined); setChooseBranch(e instanceof ApiFailure && e.status === 400 && ((e.error.fields ?? []) as { field: string }[]).some((f) => f.field === "branchId")); });
-  }, [branchId, date]);
+  }, [branchId, date, delivering]);
   // Each line's price, asked again whenever its item, count or the date changes (a short pause while typing the count).
   const wanted = lines.map((l) => keyOf(l, date)).filter((k) => k && !priced[k]);
   useEffect(() => {
@@ -122,12 +133,12 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
   const itemsDone = lines.length > 0 && rows.length === lines.length;
   const base = makingBase(rows);
   const d = may ? readDiscount(kind, disc, base) : { value: 0, invalid: false, tooBig: false, sent: undefined };   // base = the lines' workmanship
-  const tot = totalsOf({ lines: rows, discount: d.value, cash, banks, settled: Number(edit?.totals?.absorbedPiastres ?? 0), refund: Number(edit?.cashRefund ?? 0) });
+  const tot = totalsOf({ lines: rows, discount: d.value, cash, banks, delivery: fee, settled: Number(edit?.totals?.absorbedPiastres ?? 0), refund: Number(edit?.cashRefund ?? 0) });
   const need = { customer: detailsDone, items: detailsDone && customerValid, payment: detailsDone && customerValid && itemsDone };
   // Sections unlock in order and stay open once shown, but Items and Payment close again while the customer is not valid (owner, 2026-12-03):
   // a cleared National ID, or both IDs typed, hides them until it is fixed. Their values are kept.
   useEffect(() => { setShown((s) => (s.customer === (s.customer || need.customer) && s.items === (s.items || need.items) && s.payment === (s.payment || need.payment) ? s : { customer: s.customer || need.customer, items: s.items || need.items, payment: s.payment || need.payment })); }, [need.customer, need.items, need.payment]);
-  const valid = customerValid && itemsDone && tot.total > 0 && tot.left === 0 && !d.invalid && !d.tooBig;
+  const valid = customerValid && itemsDone && !noGovernorate && tot.total > 0 && tot.left === 0 && !d.invalid && !d.tooBig;
 
   const itemOf = (id: string) => items.find((i) => i.id === id);
   const setLine = (i: number, patch: Partial<Line>) => { touch(); setHow(-1); setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l))); };
@@ -141,6 +152,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     if (!branchId) e.branchId = fe(tr, "required");
     if (!employeeId) e.employeeId = fe(tr, "required");
     if (!DAY.test(date)) e.date = sg(tr, "dateInvalid");
+    if (noGovernorate) e.deliveryGovernorate = fe(tr, "required");
     if (shown.customer) for (const k of ["customerPhone", "customerName", "nationalId", "passportNumber"]) { const r = rules[k](cust[k].trim(), cust); if (r) e[k] = r; }
     const seen = new Set<string>();
     lines.forEach((l, i) => {
@@ -165,6 +177,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     setSaving(true);
     const body = {
       ...(edit ? {} : { branchId, date }), employeeId,   // an edit never changes the branch or the date
+      ...(delivering ? { deliveryGovernorate: governorate } : {}), ...(delivering && !edit ? { kind: "delivery" } : {}),
       customerName: cust.customerName.trim(), customerPhone: latinNumber(cust.customerPhone.trim()),
       nationalId: latinNumber(cust.nationalId.trim()) || undefined,
       passportNumber: passportText(cust.passportNumber) || undefined,
@@ -177,7 +190,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
     try {
       const saved = await api(edit ? `/reservations/${edit.id}` : "/reservations", { method: edit ? "PUT" : "POST", body, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
-      toast(rm("savedNumber", { code: code6(saved.reservationNumber) }));
+      toast(delivering ? L(`تم حفظ التوصيل رقم ${code6(saved.reservationNumber)}`, `Delivery ${code6(saved.reservationNumber)} saved`) : rm("savedNumber", { code: code6(saved.reservationNumber) }));
       if (onSaved) onSaved(saved); else reload();
     } catch (err) { setSaving(false); refusal(err); }
   }
@@ -194,7 +207,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
       else if (payKey) e[payKey] = texts[f.field];
       else if ((r = /^lines\.(\d+)\.(itemId|quantity)$/.exec(f.field))) e[`line${r[1]}${r[2] === "itemId" ? "Item" : "Quantity"}`] = r[2] === "quantity" ? rm("quantityInvalid") : f.message === "duplicateItem" ? fe(tr, "duplicateItem") : whyText(f.message ?? "invalid");
       else if (f.field === "receiverName" || f.field === "receiverNationalId") { e[f.field] = texts[f.field]; setReceiverErr((prev) => ({ ...prev, [f.field === "receiverName" ? "name" : "nationalId"]: texts[f.field] })); }
-      else if (["branchId", "employeeId", "date", "customerName", "customerPhone", "nationalId", "passportNumber"].includes(f.field)) e[f.field] = texts[f.field];
+      else if (["branchId", "employeeId", "date", "deliveryGovernorate", "customerName", "customerPhone", "nationalId", "passportNumber"].includes(f.field)) e[f.field] = texts[f.field];
       else gen = texts[f.field] ?? tr.errorText(err.error);
     }
     if (!Object.keys(e).length && !pay && !root && !gen) gen = tr.errorText(err.error);   // no field named: say it once
@@ -216,7 +229,7 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
         <Group title={edit ? <span className="flex items-center gap-2">{t("common", "edit")} <Chip><span dir="ltr">{code6(edit.reservationNumber)}</span></Chip></span> : L("الرقم وسعر الدهب", "Number and gold price")}>
           {price === null && <div className="p-3"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{sg(tr, "noGoldPriceForDay")}</Banner></div>}
           {price === undefined && <div className="p-3"><Skeleton lines={2} /></div>}
-          {fact(rm("reservationNumber"), edit ? code6(edit.reservationNumber) : next !== undefined ? code6(next) : chooseBranch ? t("common", "chooseBranchForNumber") : "")}
+          {fact(delivering ? L("رقم التوصيل", "Delivery number") : rm("reservationNumber"), edit ? code6(edit.reservationNumber) : next !== undefined ? code6(next) : chooseBranch ? t("common", "chooseBranchForNumber") : "")}
           {fact(sg(tr, "priceKarat"), price ? "21" : "")}{fact(sg(tr, "priceDate"), price ? String(price.date).slice(0, 10) : "")}{fact(sg(tr, "goldPrice21k"), price ? piastresText(price.sellPrice) : "")}
         </Group>
 
@@ -236,6 +249,15 @@ export function ReservationForm({ close, reload, tr, row, onSaved }: CustomFormP
                 {isUser ? <Chip>{me?.name ?? "—"}</Chip>
                   : <Select id="employeeId" options={users.map((u) => ({ value: String(u.id), label: String(u.name ?? u.username ?? u.id) }))} value={employeeId} invalid={!!errs.employeeId} placeholder={L("اختار البائع", "Choose the seller")} onChange={(v) => { touch(); setEmployeeId(v); }} />}
               </Field></div>
+            {delivering && <div className="w-64 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
+              <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}
+                hint={delivery.failed ? L("مقدرناش نقرا أسعار التوصيل.", "Could not read the delivery prices.")
+                  : delivery.loaded && govRows.length === 0 ? L("مفيش محافظة ليها سعر. ضيفها من صفحة أسعار التوصيل.", "No governorate has a price yet. Add it on the Delivery charges page.")
+                  : L("سعر التوصيل بيتضاف على الإجمالي.", "The delivery price is added to the total.")}>
+                <Select id="deliveryGovernorate-btn" options={govRows.map((g) => ({ value: g.governorate, label: `${governorateName(g.governorate, tr.isAr)} · ${piastresText(g.pricePiastres)}` }))} value={governorate}
+                  invalid={!!errs.deliveryGovernorate} disabled={saving} placeholder={L("اختار المحافظة", "Choose the governorate")}
+                  onChange={(v) => { touch(); setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); }} />
+              </Field></div>}
           </div>
         </Group></div>
 

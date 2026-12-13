@@ -33,6 +33,7 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
   const [general, setGeneral] = useState("");
   const [changed, setChanged] = useState(false);
   const saveKey = useRef(newSaveKey());
+  const delivering = (made?.kind ?? row?.kind) === "delivery";   // a delivery (owner, 2026-12-13): the same step, its invoice is the delivery invoice
 
   const load = async () => {
     try {
@@ -154,7 +155,7 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
 
       <div className="card" id="rp-list">
         <h3>{L("القطع", "Pieces")} <small>{list.length}</small></h3>
-        {list.length === 0 ? <p className="help">{L("لا توجد قطع على هذا الحجز بعد.", "No pieces on this reservation yet.")}</p> : (
+        {list.length === 0 ? <p className="help">{delivering ? L("لا توجد قطع على هذا التوصيل بعد.", "No pieces on this delivery yet.") : L("لا توجد قطع على هذا الحجز بعد.", "No pieces on this reservation yet.")}</p> : (
           <DataTable fixedOrder bodyId="rp-pieces" head={["#", L("كود القطعة", "Piece code"), L("الصنف", "Item"), L("العيار", "Karat"), ""]}>
             {list.map((p, i) => (
               <Tr key={p.pieceCode} data-piece={p.pieceCode}><Td num>{i + 1}</Td><Td dir="ltr"><b>{p.pieceCode}</b></Td><Td>{p.itemName}</Td><Td dir="ltr">{p.karat}</Td>
@@ -168,7 +169,7 @@ export function ReservationPiecesForm({ row, close, reload, tr }: CustomFormProp
       <div className="formbar">
         {open && <Button variant="primary" id="rp-save" disabled={saving || !changed} onClick={() => void save()}>{saving ? L("جارٍ الحفظ…", "Saving…") : L("حفظ القطع", "Save pieces")}</Button>}
         {/* The reservation invoice prints from here only (owner, 2026-12-02): the step of a reservation that still misses pieces. */}
-        {row?.id && !made?.deletedAt && <Button id="rp-print" onClick={() => void openPrint(String(row.id), "a4", tr, {}, "reservation")}><Icon name="print" size={15} />{tr.t("gold-sales", "reservations.printReservation")} (A4)</Button>}
+        {row?.id && !made?.deletedAt && <Button id="rp-print" onClick={() => void openPrint(String(row.id), "a4", tr, {}, "reservation")}><Icon name="print" size={15} />{delivering ? L("طباعة فاتورة توصيل", "Print the delivery invoice") : tr.t("gold-sales", "reservations.printReservation")} (A4)</Button>}
         {/* Download as PDF (owner, 2026-12-02): the reservation invoice as a file. */}
         {row?.id && !made?.deletedAt && <Button id="rp-pdf" disabled={pdfBusy} aria-busy={pdfBusy || undefined} onClick={async () => { if (pdfBusy) return; setPdfBusy(true); try { await downloadInvoicePdf(String(row.id), "a4", tr, "reservation"); } finally { setPdfBusy(false); } }}>{pdfBusy ? <LoaderCircle size={15} className="animate-spin" aria-hidden /> : <Icon name="download" size={15} />}{pdfBusy ? L("جاري تجهيز الملف…", "Preparing the file…") : L("تحميل PDF", "Download PDF")}</Button>}
         <Button id="rp-close" onClick={close}>{L("إغلاق", "Close")}</Button>

@@ -17,13 +17,18 @@ type L = (ar: string, en: string) => string;
 export const confirmTone = (gate: ConfirmGate): "ok" | "error" =>
   gate.case !== "same" && gate.totalPiastres > gate.paidPiastres ? "error" : "ok";
 
-// " (عيار 21: 6,440)", one part for each karat of the draft; nothing when there is no price to say.
-function grams(price: GramPrice | undefined, karats: string[], L: L): string {
-  if (!price) return "";
-  const parts = karats.flatMap((karat) => {
+/** One line for each karat of the draft: ["عيار 21: 6,440"]; nothing when there is no price to say (an older server). */
+export function gramLines(price: GramPrice | undefined, karats: string[], L: L): string[] {
+  if (!price) return [];
+  return karats.flatMap((karat) => {
     const p = pricePerGram({ sellPrice: price.sell21, silverSellPrice: price.silverSell }, karat);
     return p === null ? [] : [`${karat === "999" ? L("فضة", "silver") : L(`عيار ${karat}`, `${karat}K`)}: ${piastresText(Number(p))}`];
   });
+}
+
+// " (عيار 21: 6,440)", one part for each karat of the draft; nothing when there is no price to say.
+function grams(price: GramPrice | undefined, karats: string[], L: L): string {
+  const parts = gramLines(price, karats, L);
   return parts.length ? ` (${parts.join(" · ")})` : "";
 }
 

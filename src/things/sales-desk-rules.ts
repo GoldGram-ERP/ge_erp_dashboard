@@ -104,9 +104,9 @@ const mayComplete = (me: Completer): boolean => hasAction(me, "complete-sales-dr
 /** Who completes a draft into an invoice (owner, 2026-11-25): Admin and Super admin, a plain user with a desk-wide business role (the accountant, the call center
  *  admin, the branch sales manager) by the role alone, or any other plain user holding the action `complete-sales-draft`; on an open sell draft.
  *  Nobody while the person is unknown (the page is loading). A Buy draft is never an invoice (canCompleteBuyDraft), and a reservation draft is
- *  confirmed, never completed. The backend refuses the rest (403 notAllowed). */
+ *  confirmed, never completed; a shipping draft is confirmed into a delivery (owner, 2026-12-13). The backend refuses the rest (403 notAllowed). */
 export const canCompleteDraft = (me: Completer, status: string | undefined, buy: boolean, invoiceType?: string): boolean =>
-  mayComplete(me) && status === "open" && !buy && invoiceType !== "reservation";
+  mayComplete(me) && status === "open" && !buy && invoiceType !== "reservation" && invoiceType !== "shipping";
 
 /** Who completes a Buy draft (owner, 2026-11-26): the same people as a sale, on an open Buy draft that is not locked for them (the server's
  *  `locked`: past midnight only an Admin or the accountant, or any day for a bank transfer). It pays the customer and puts the pieces in stock. */
@@ -117,7 +117,7 @@ export const canCompleteBuyDraft = (me: Completer, draft: { status?: string; ope
  *  on an open reservation draft that is not locked for them (the server's `locked`: past midnight only an Admin or the accountant, or any day for a bank transfer). The backend refuses the rest. */
 export const canConfirmReservation = (me: { userType?: string; businessRole?: string | null } | null | undefined, draft: { status?: string; invoiceType?: string; locked?: boolean } | null | undefined): boolean =>
   (me?.userType === "admin" || me?.userType === "super_admin" || (me?.userType === "user" && me.businessRole === "accountant")) &&
-  draft?.status === "open" && draft.invoiceType === "reservation" && !draft.locked;
+  draft?.status === "open" && (draft.invoiceType === "reservation" || draft.invoiceType === "shipping") && !draft.locked;
 
 /** One channel per payment line (owner, 2026-11-09): a line is Instapay, Visa or Bank transfer, never two at once, and the backend takes each method once per
  *  sale. The methods row `i` may offer: every one not already used by another line ("cash" never counts), plus the row's own value. */

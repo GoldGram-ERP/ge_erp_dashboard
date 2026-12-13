@@ -4,10 +4,10 @@
 // paid with no cash, confirm and the difference goes back from the branch safe; paid partly in cash, the cash box is edited down by the difference
 // (every other way of paying stays), or, when the cash cannot cover it, goes to zero and the rest comes out of the branch safe.
 import { useState } from "react";
-import { Banner, Button, Icons, Sheet } from "@/components/hallmark";
+import { Banner, Button, Icons, Segmented, Sheet } from "@/components/hallmark";
 import type { Tr } from "@/lib/t";
 import { piastresInput, piastresText } from "@/lib/format";
-import { confirmMessage, confirmTone, type ConfirmChoice, type ConfirmGate } from "@/lib/confirm-payment";
+import { confirmMessage, confirmTone, gramLines, type ConfirmChoice, type ConfirmGate } from "@/lib/confirm-payment";
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { bankMethodChoices, blankDeskBank, payRows, type DeskBank } from "@/things/sales-desk-quote";
 import { cashPaid, paymentErrors, sentBanks } from "@/things/sales-invoices-math";
@@ -29,6 +29,9 @@ export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, n
   // Down beyond the limits with cash in the payment: the cash box is edited down ("edit") or goes to zero ("zero").
   const cashCase = gate.case === "shopOwes" && gate.cashPiastres > 0 ? (gate.cashPiastres >= difference ? "edit" : "zero") : null;
   const [taking, setTaking] = useState(false);   // inside the limits: the new price was chosen
+  // Two tabs (owner, 2026-12-13): the price that was paid, and the price now. Inside the limits the window opens on the first; the other cases on the second.
+  const [tab, setTab] = useState<"old" | "new">(gate.case === "within" ? "old" : "new");
+  const showTab = taking ? "new" : tab;
   const [cash, setCash] = useState(cashCase === "edit" ? piastresInput(gate.cashPiastres - difference) : cashCase === "zero" ? "0" : savedCash);
   const [banks, setBanks] = useState<DeskBank[]>(savedBanks);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -61,8 +64,9 @@ export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, n
         <Button variant="quiet" disabled={busy} onClick={gate.case === "within" && taking ? () => { setTaking(false); setCash(savedCash); setBanks(savedBanks); setErrors({}); setWrong(""); } : onClose}>{L("رجوع", "Back")}</Button>
         {gate.case === "same" && confirmButton("cp-confirm", L("تأكيد", "Confirm"), () => send("asPaid"))}
         {gate.case === "within" && !taking && <>
-          {confirmButton("cp-keep", L(`كمّل على اللي اتدفع (${piastresText(gate.paidPiastres)})`, `Keep what was paid (${piastresText(gate.paidPiastres)})`), () => send("asPaid"))}
-          {confirmButton("cp-new", L(`كمّل على السعر الجديد (${piastresText(total)})`, `Take the new price (${piastresText(total)})`), () => setTaking(true), true)}
+          {tab === "old"
+            ? confirmButton("cp-keep", L(`كمّل على اللي اتدفع (${piastresText(gate.paidPiastres)})`, `Keep what was paid (${piastresText(gate.paidPiastres)})`), () => send("asPaid"))
+            : confirmButton("cp-new", L(`كمّل على السعر الجديد (${piastresText(total)})`, `Take the new price (${piastresText(total)})`), () => setTaking(true))}
         </>}
         {editing && confirmButton("cp-confirm-new", L(`تأكيد الدفع بـ ${piastresText(total)}`, `Confirm at ${piastresText(total)}`), sendNew)}
         {cashCase === "edit" && confirmButton("cp-confirm-cash", L(`تأكيد الدفع بـ ${piastresText(total)}`, `Confirm at ${piastresText(total)}`), sendCash)}
@@ -72,6 +76,15 @@ export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, n
       <div className="grid gap-3" id="cp-body">
         {notice && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{notice}</Banner>}
         <Banner tone={confirmTone(gate)} icon={gate.case === "same" ? <Icons.Check aria-hidden /> : <Icons.Info aria-hidden />}>{confirmMessage(gate, L, karats)}</Banner>
+        {gate.case !== "same" && <>
+          <Segmented stretch label={L("السعر", "Price")} value={showTab} onChange={(v) => { if (!taking) setTab(v); }}
+            options={[{ value: "old", label: L("السعر القديم", "Paid price") }, { value: "new", label: L("السعر الجديد", "New price") }]} />
+          <div id={`cp-tab-${showTab}`} className="grid gap-2 rounded-xl bg-fill p-3">
+            {(showTab === "old" ? gramLines(gate.paidPrice, karats, L) : gramLines(gate.nowPrice, karats, L)).map((line) => <p key={line} className="m-0 font-semibold" dir="auto">{line}</p>)}
+            <p className="m-0">{showTab === "old" ? L("إجمالي اللي اتدفع", "Total paid") : L("الإجمالي الجديد", "New total")}: <b dir="ltr">{piastresText(showTab === "old" ? gate.paidPiastres : total)}</b></p>
+            {showTab === "new" && <p className="m-0">{L("الفرق", "Difference")}: <b dir="ltr">{piastresText(difference)}</b></p>}
+          </div>
+        </>}
         {editing && <>
           <p className="meta">{L(`عدّل الدفع لحد ما يبقى ${piastresText(total)} بالظبط.`, `Type the payment until it is exactly ${piastresText(total)}.`)}</p>
           <HmPayRows idPrefix="cp-" tr={tr} cash={cash} onCash={(v) => { setCash(v); setErrors({}); setWrong(""); }} banks={banks} onBanks={(r) => { setBanks(r as DeskBank[]); setErrors({}); setWrong(""); }}
