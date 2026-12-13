@@ -317,6 +317,8 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
       const saved = await api(edit ? `/sales-invoices/${edit.id}` : "/sales-invoices", { method: edit ? "PUT" : "POST", body, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
       toast(m("savedNumber", { code: code6(saved.invoiceNumber) }));
+      // The invoice of a delivery (owner, 2026-12-13): back to the Deliveries page, on its invoices tab, not to Sales invoices.
+      if (fromDelivery && !edit) { window.location.assign(`/${tr.locale}/sales/deliveries?view=delivery-invoices`); return; }
       reload();
     } catch (x) { setSaving(false); refusal(x); }
   };
