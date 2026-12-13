@@ -20,10 +20,12 @@ type Props = {
   tr: Tr; gate: ConfirmGate; karats: string[]; onClose: () => void; onConfirm: (body: ConfirmBody) => void; busy: boolean;
   /** Said above the numbers: the price moved while the window was open, or why the server refused. */
   notice: string;
+  /** The window's title; «تأكيد الدفع» when left out (the accountant's «كمّل الفاتورة» window names itself, owner 2026-12-13). */
+  title?: string;
   cash: string; banks: DeskBank[]; accounts: [string, string][]; methodLabel: (method: string) => string; noCash: boolean; payByVisa: boolean;
 };
 
-export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, notice, cash: savedCash, banks: savedBanks, accounts, methodLabel, noCash, payByVisa }: Props) {
+export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, notice, title, cash: savedCash, banks: savedBanks, accounts, methodLabel, noCash, payByVisa }: Props) {
   const { L } = tr;
   const total = gate.totalPiastres, difference = Math.abs(total - gate.paidPiastres);
   // Down beyond the limits with cash in the payment: the cash box is edited down ("edit") or goes to zero ("zero").
@@ -56,7 +58,7 @@ export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, n
   const confirmButton = (id: string, label: string, run: () => void, soft?: boolean) => <Button id={id} variant={soft ? "soft" : "primary"} pending={busy} disabled={busy} onClick={run}>{label}</Button>;
 
   return (
-    <Sheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }} title={L("تأكيد الدفع", "Payment confirmation")}
+    <Sheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }} title={title ?? L("تأكيد الدفع", "Payment confirmation")}
       footer={<>
         <Button variant="quiet" disabled={busy} onClick={gate.case === "within" && taking ? () => { setTaking(false); setCash(savedCash); setBanks(savedBanks); setErrors({}); setWrong(""); } : onClose}>{L("رجوع", "Back")}</Button>
         {gate.case === "same" && confirmButton("cp-confirm", L("تأكيد", "Confirm"), () => send("asPaid"))}
@@ -68,16 +70,15 @@ export function HmConfirmPayment({ tr, gate, karats, onClose, onConfirm, busy, n
       <div className="grid gap-3" id="cp-body">
         {notice && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{notice}</Banner>}
         <Banner tone={confirmTone(gate)} icon={gate.case === "same" ? <Icons.Check aria-hidden /> : <Icons.Info aria-hidden />}>{confirmMessage(gate, L, karats)}</Banner>
-        {gate.case !== "same" && <div id="cp-prices" className="grid gap-3">
+        {gate.case !== "same" && <div id="cp-prices" className="grid divide-y divide-line rounded-xl bg-fill">
           {/* Two sections, always both shown and told apart by a line (owner, 2026-12-13): the price that was paid, and the price now. */}
-          <section id="cp-old" className="grid gap-2 rounded-xl bg-fill p-3">
+          <section id="cp-old" className="grid gap-2 p-3">
             <h4 className="m-0 text-body font-bold">{L("السعر القديم", "Paid price")}</h4>
             {gramLines(gate.paidPrice, karats, L).map((line) => <p key={line} className="m-0 font-semibold" dir="auto">{line}</p>)}
             <p className="m-0">{L("إجمالي اللي اتدفع", "Total paid")}: <b dir="ltr">{piastresText(gate.paidPiastres)}</b></p>
             {gate.case === "within" && !taking && confirmButton("cp-keep", L(`كمّل على اللي اتدفع (${piastresText(gate.paidPiastres)})`, `Keep what was paid (${piastresText(gate.paidPiastres)})`), () => send("asPaid"))}
           </section>
-          <hr className="m-0 border-0 border-t border-line" />
-          <section id="cp-new-price" className="grid gap-2 rounded-xl bg-fill p-3">
+          <section id="cp-new-price" className="grid gap-2 p-3">
             <h4 className="m-0 text-body font-bold">{L("السعر الجديد", "New price")}</h4>
             {gramLines(gate.nowPrice, karats, L).map((line) => <p key={line} className="m-0 font-semibold" dir="auto">{line}</p>)}
             <p className="m-0">{L("الإجمالي الجديد", "New total")}: <b dir="ltr">{piastresText(total)}</b></p>

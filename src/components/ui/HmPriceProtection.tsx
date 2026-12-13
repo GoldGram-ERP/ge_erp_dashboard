@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { Banner, Button, Chip, Group, Icons, Row, Skeleton } from "@/components/hallmark";
 import { absorbedText } from "@/lib/price-difference";
+import { completeBlock, priceExpiredText } from "@/lib/complete-block";
+export { completeBlock };
 export { absorbedText };
 import { api } from "@/lib/api";
 import { piastresText, timeText } from "@/lib/format";
@@ -140,8 +142,8 @@ export function Settlement({ pp, L, buy, refund = 0 }: { pp: Protection; L: L; b
   if (!s) return null;
   return (
     <Group title={L("التسوية", "Settlement")} action={outcomeChip(s, L, buy)}>
-      <p className="meta px-3 pt-3" id="pp-settle-note">{buy ? L("لو المدفوع للعميل غير المكتوب، صحّحه في «الدفع المتوقع» واحفظ.", "If the money paid differs, correct it in “Planned payment” and save.")
-        : L("لو الفلوس اللي وصلت غير المكتوب، صحّحها في «الدفع المتوقع» واحفظ.", "If the money that arrived differs, correct it in “Planned payment” and save.")}</p>
+      {!pp.confirmGate && <p className="meta px-3 pt-3" id="pp-settle-note">{buy ? L("لو المدفوع للعميل غير المكتوب، صحّحه في «الدفع المتوقع» واحفظ.", "If the money paid differs, correct it in “Planned payment” and save.")
+        : L("لو الفلوس اللي وصلت غير المكتوب، صحّحها في «الدفع المتوقع» واحفظ.", "If the money that arrived differs, correct it in “Planned payment” and save.")}</p>}
       <Row label={L("الإجمالي بالسعر المثبّت", "Total at the held price")}><span dir="ltr" className="block text-end font-semibold tabular-nums">{egp(s.totalPiastres)}</span></Row>
       <Row label={buy ? L("اللي اتدفع للعميل", "Paid to the customer") : L("المدفوع", "Paid")}><span dir="ltr" className="block text-end tabular-nums">{egp(s.receivedPiastres)}</span></Row>
       {refund > 0 && <Row label={L("يترجع للعميل كاش", "Cash back to the customer")}><span dir="ltr" id="pp-refund" className="block text-end font-semibold tabular-nums">{egp(refund)}</span></Row>}
@@ -152,22 +154,11 @@ export function Settlement({ pp, L, buy, refund = 0 }: { pp: Protection; L: L; b
   );
 }
 
-const priceExpiredText = (L: L) => L("السعر وقف آخر اليوم: احفظ المسودة تاني عشان يبدأ من جديد.", "The price stopped at day end: save the draft again to start it.");
 
 /** How much the typed payments are short of the price beyond the tolerance; 0 when «تأكيد الدفع» may be pressed. */
 export const sentShort = (gate: SentGate | null | undefined): number => (gate && gate.totalPiastres - gate.paidPiastres > gate.tolerancePiastres ? gate.totalPiastres - gate.paidPiastres : 0);
 export const sentShortText = (short: number, L: L): string => L(`المدفوع أقل من السعر بـ ${piastresText(short)} جنيه: خلّي العميل يدفع الفرق، واكتبه في الدفع واحفظ.`, `The money paid is ${piastresText(short)} below the price: collect the difference, type it in the payment and save.`);
 
-/** Why Complete is refused (409 of the complete call, or the settlement shown now), in masri. */
-export function completeBlock(pp: Protection | undefined, L: L, buy?: boolean): string {
-  if (!pp || !pp.stage) return "";
-  if (pp.stage === "sales") return L("لسه الدفع ماتأكدش: دوس «تأكيد الدفع» الأول.", "The payment is not confirmed yet: press “Payment confirmation” first.");
-  if (pp.state === "expired") return priceExpiredText(L);
-  if (!pp.settlement) return L("احفظ الدفع المتوقع الأول.", "Save the planned payment first.");
-  if (pp.settlement.outcome === "balance_due") return L(`باقي على العميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه: حصّلهم الأول.`, `The customer still owes ${piastresText(pp.settlement.amountDuePiastres)}: collect it first.`);
-  if (pp.settlement.outcome === "refund_due") return buy ? L(`لسه هندفع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه.`, `The shop still pays the customer ${piastresText(pp.settlement.amountDuePiastres)}.`) : L(`لازم نرجّع للعميل ${piastresText(pp.settlement.amountDuePiastres)} جنيه الأول.`, `Refund ${piastresText(pp.settlement.amountDuePiastres)} to the customer first.`);
-  return "";
-}
 /** The 409 of Complete, Confirm reservation or Complete buy on a protected draft, in masri; null for any other refusal. */
 export function completeRefusal(message: string, values: Record<string, unknown> | undefined, L: L, buy?: boolean): string | null {
   const due = piastresText(Number(values?.amountDue ?? 0));

@@ -415,17 +415,21 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // Not while the typed money is short of the price (owner, 2026-12-01); the comparison is of the saved draft, so changes are saved first.
   const gate = pp.data?.stage === "sales" ? pp.data.sentGate : null;
   const confirmGate = pp.data?.stage === "sales" ? pp.data.confirmGate : null;
+  // The accountant step (owner, 2026-12-13): «كمّل الفاتورة» opens the same window as «تأكيد الدفع», with the numbers the server works out. The payment is
+  // read-only here; what the accountant chooses in the window is applied by Complete itself.
+  const acct = Boolean(draft && pp.data?.stage === "accountant");
+  const acctGate = acct ? (pp.data?.confirmGate ?? null) : null;
   const sentWhy = !gate && !confirmGate ? "" : dirty ? L("احفظ المسودة الأول عشان تبعتها للمحاسب.", "Save the draft first to send it to the accountant.") : gate && sentShort(gate) ? sentShortText(sentShort(gate), L) : "";
 
   // The timer ended while the window was open: it takes the new numbers by itself, and says so.
   const shownTotal = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!confirming) { shownTotal.current = undefined; return; }
-    const now = confirmGate?.totalPiastres;
+    const now = (confirmGate ?? acctGate)?.totalPiastres;
     if (now === undefined) return;
     if (shownTotal.current !== undefined && shownTotal.current !== now) setConfirmNotice(L("التايمر خلص والسعر اتغير: دي الأرقام الجديدة. راجع واختار.", "The timer ended and the price changed: these are the new numbers. Check and choose."));
     shownTotal.current = now;
-  }, [confirming, confirmGate?.totalPiastres]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [confirming, confirmGate?.totalPiastres, acctGate?.totalPiastres]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // A draft paid in full at its save (owner, 2026-12-08): «تأكيد الدفع» opens a window with the timer's price against the money paid.
   async function openConfirm() {
@@ -519,27 +523,44 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     return !text || confirm({ title: L("في فرق في السعر", "The price differs"), text, ok: L("كمّل", "Complete"), cancel: L("رجوع", "Back") });
   }
 
-  async function complete() {
+  // `confirm`: what the accountant chose in the «كمّل الفاتورة» window (owner, 2026-12-13); then the payment is not sent from here, the server applies the choice
+  // first. Without it (an older draft with no agreed price) the payment on the draft is sent as before.
+  async function complete(confirm?: ConfirmBody) {
     if (!draft || completing) return;
-    const money = paidInto();
-    const p = paymentErrors(cash, money, "none", !buy);
-    if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
-    // The invoice is paid with the payment on the draft (owner, 2026-12-03): on a protected draft the accountant corrects it to what
-    // actually arrived and saves; the backend settles against the same money (inside the tolerance the shop absorbs the difference).
-    const pay = { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
-    if (!(await sayDifference())) return;
+    let pay = {};
+    if (!confirm) {
+      const money = paidInto();
+      const p = paymentErrors(cash, money, "none", !buy);
+      if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
+      // The invoice is paid with the payment on the draft (owner, 2026-12-03): the backend settles against the same money (inside the tolerance the shop absorbs the difference).
+      pay = { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) };
+      if (!(await sayDifference())) return;
+    }
     setCompleting(true); setCompleteMsg(""); setMismatch([]); setCodeErr({}); setPayRefusal(null);
     try {
       const done = await api(`/sales-drafts/${draft.id}/complete`, { method: "POST", saveKey: completeKey.current,
-        body: { lines: scanned.map((s) => ({ pieceCode: s.code })), ...pay } });
+        body: { lines: scanned.map((s) => ({ pieceCode: s.code })), ...(confirm ? { confirm } : pay) } });
       completeKey.current = newSaveKey();
+      setConfirming(false); setConfirmNotice("");
       fill(done); setScanned([]); setPayTo({}); void pp.refetch();
       toast(d("completed", { number: done.salesInvoiceNumber }));
     } catch (err) {
-      if (!(err instanceof ApiFailure)) { setCompleteMsg(L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); }
+      if (!(err instanceof ApiFailure)) { if (confirm) setConfirmNotice(L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); else setCompleteMsg(L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again.")); }
       else {
         if (!(err.status === 0 || err.status >= 500 || err.error.message === "saveInProgress")) completeKey.current = newSaveKey();
         const v = err.error.values ?? {}, m = err.error.message;
+        // A refusal about the choice or the money stays in the window, with the new numbers; anything else closes it and is said on the page.
+        if (confirm) {
+          const aboutChoice = ["priceChangedWhileConfirming", "confirmChoiceInvalid", "notEnoughCash", "priceExpired", "noGoldPriceToday"].includes(m) || (m === "invalidFields" && ((err.error.fields ?? []) as { field: string }[]).some((f) => f.field === "payments" || f.field === "paymentMethods" || f.field === "cash" || f.field === "choice"));
+          if (aboutChoice) {
+            setConfirmNotice(v.paid !== undefined && v.total !== undefined && m === "invalidFields"
+              ? L(`المدفوع ${piastresText(Number(v.paid))} ولازم يبقى ${piastresText(Number(v.total))} بالظبط.`, `Paid ${piastresText(Number(v.paid))}; it must be exactly ${piastresText(Number(v.total))}.`)
+              : completeRefusal(m, v, L) ?? tr.errorText(err.error));
+            void pp.refetch();
+            return;
+          }
+          setConfirming(false);
+        }
         const ppMsg = completeRefusal(m, v, L);
         if (ppMsg) { setCompleteMsg(ppMsg); void pp.refetch(); }
         else if (m === "draftItemsMismatch") {
@@ -557,6 +578,16 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         }
       }
     } finally { setCompleting(false); }
+  }
+
+  // «كمّل الفاتورة»: in the accountant step it opens the same window as the sales «تأكيد الدفع» (the numbers are read again first); a draft with no gate is completed as before.
+  async function startComplete() {
+    if (!acct) { void complete(); return; }
+    setConfirmNotice(""); setConfirmBusy(true);
+    try {
+      const fresh = (await pp.refetch()).data;
+      if (fresh?.confirmGate) setConfirming(true); else await complete();
+    } finally { setConfirmBusy(false); }
   }
 
   if (!loaded) return <p className="help" role="status">{t("common", "loading")}</p>;
@@ -691,8 +722,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
     <div className={`hallmark one-desk${locked ? " is-locked" : ""}`} data-op={operation} data-metal={metal}>
       {dialog}
       {confirmation.dialog}
-      {confirming && confirmGate && draft && (
-        <HmConfirmPayment key={`${confirmGate.totalPiastres}-${confirmGate.case}`} tr={tr} gate={confirmGate} karats={[...new Set<string>((draft.lines ?? []).map((l: Row) => (draft.metal === "silver" ? "999" : String(l.karat))))]}notice={confirmNotice} busy={confirmBusy} onClose={() => setConfirming(false)} onConfirm={(sent) => void sendConfirm(sent)}
+      {confirming && (confirmGate ?? acctGate) && draft && (
+        <HmConfirmPayment key={`${(confirmGate ?? acctGate)!.totalPiastres}-${(confirmGate ?? acctGate)!.case}`} tr={tr} gate={(confirmGate ?? acctGate)!} title={acctGate ? L("كمّل الفاتورة", "Complete the invoice") : undefined} karats={[...new Set<string>((draft.lines ?? []).map((l: Row) => (draft.metal === "silver" ? "999" : String(l.karat))))]}notice={confirmNotice} busy={confirmBusy || completing} onClose={() => setConfirming(false)} onConfirm={(sent) => void (acctGate ? complete(sent) : sendConfirm(sent))}
           cash={cash} banks={banks} accounts={accountOptions(accounts)} methodLabel={(m) => d(`desk.pay.${m}`)} noCash={noCashPay(me)} payByVisa={Boolean(draft.payByVisa)} />
       )}
       <header id="sd-head" data-draft-number={draft?.draftNumber} className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -866,6 +897,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                   </div>
                   {/* Another receiver (owner, 2026-12-06): the same switch an invoice and a reservation have; Complete and Confirm carry it on. */}
                   <div className="w-full"><HmReceiverFields value={receiver} onChange={(v) => { touch(); setReceiver(v); setReceiverErr({}); }} errors={receiverErr} disabled={locked || saving} /></div>
+                  {/* In the accountant step the bottom save is gone (owner, 2026-12-13): the customer's own changes are saved here. */}
+                  {acct && dirty && !locked && <div className="w-full"><Button variant="primary" id="sd-save-customer" pending={saving} onClick={() => void save()}>{L("احفظ تعديلات العميل", "Save the customer changes")}</Button></div>}
                   {shipping && (
                     <div className="w-56 max-w-full" data-k="deliveryGovernorate" data-err={errs.deliveryGovernorate ? "" : undefined}>
                       <Field label={`${L("المحافظة", "Governorate")} *`} htmlFor="deliveryGovernorate-btn" error={errs.deliveryGovernorate}
@@ -882,16 +915,17 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
 
               <Group title={rsv ? L("الدفع", "Payment") : L("الدفع المتوقع", "Planned payment")}>
                 <div className="grid gap-3 p-3">
-                  {moneyLocked && <div id="sd-money-locked"><Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("القطع والدفع والخصم اتقفلوا بعد الحفظ. دوس «تأكيد الدفع» عشان تكمّل.", "The pieces, payment and discount are fixed after the save. Press “Payment confirmation” to continue.")}</Banner></div>}
-                  {priceChanged && <div id="sd-price-changed"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{L(`السعر اتغير: العميل لازم يدفع ${piastresText(latestTotal!)} (السعر الحالي) بالظبط.`, `The price changed: the customer must pay exactly ${piastresText(latestTotal!)} (current price).`)}</Banner></div>}
-                  {!priceChanged && latestTotal !== undefined && <p className="meta" id="sd-pay-exact">{L(`المدفوع لازم يساوي ${piastresText(latestTotal)} بالظبط.`, `The payment must be exactly ${piastresText(latestTotal)}.`)}</p>}
+                  {acct && <div id="sd-acct-money"><Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("الدفع اتأكد من المبيعات وبقى للقراءة بس. لو السعر اتغير هتختار من نافذة «كمّل الفاتورة».", "The payment was confirmed by sales and is read-only. If the price changed, you choose in the «Complete the invoice» window.")}</Banner></div>}
+                  {moneyLocked && !acct && <div id="sd-money-locked"><Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("القطع والدفع والخصم اتقفلوا بعد الحفظ. دوس «تأكيد الدفع» عشان تكمّل.", "The pieces, payment and discount are fixed after the save. Press “Payment confirmation” to continue.")}</Banner></div>}
+                  {priceChanged && !acct && <div id="sd-price-changed"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />} live>{L(`السعر اتغير: العميل لازم يدفع ${piastresText(latestTotal!)} (السعر الحالي) بالظبط.`, `The price changed: the customer must pay exactly ${piastresText(latestTotal!)} (current price).`)}</Banner></div>}
+                  {!priceChanged && !acct && latestTotal !== undefined && <p className="meta" id="sd-pay-exact">{L(`المدفوع لازم يساوي ${piastresText(latestTotal)} بالظبط.`, `The payment must be exactly ${piastresText(latestTotal)}.`)}</p>}
                   <HmPayRows tr={tr} cash={cash} onCash={(v) => { if (takesPayment) setGeneral(""); else touch(); setCash(v); setErrs(withoutPayErrors); }} banks={banks} onBanks={(r) => { if (takesPayment) setGeneral(""); else touch(); setBanks(r as DeskBank[]); setErrs(withoutPayErrors); }}
                     accounts={accountOptions(accounts)} methods={bankMethodChoices(operation)} methodLabel={(m) => d(`desk.pay.${m}`)} blank={() => blankDeskBank(operation)}
-                    total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked || moneyLocked}
+                    total={quote || kept ? total : undefined} paid={against.planned} errors={errs} disabled={locked || moneyLocked || acct}
                     noCash={noCashPay(me) && cash.trim() === ""} repeat={!buy} />{/* the call center takes no cash (owner, 2026-12-03); a cash amount already saved stays shown, to be cleared */}
                   {rsv && receivedInto}
                   {rsv && errLine(completeMsg)}
-                  {!newSelling && !moneyLocked && against.over && (overBy <= overAllowed
+                  {!newSelling && !moneyLocked && !acct && against.over && (overBy <= overAllowed
                     ? <p className="meta" id="over-ok">{L(`المدفوع أكتر من الإجمالي بـ ${piastresText(overBy)}: جوه المسموح لو العميل دفع أكتر (${piastresText(overAllowed)})، فالمحل بياخده.`, `Paid ${piastresText(overBy)} above the total: within the "customer paid more" allowance (${piastresText(overAllowed)}), so the shop keeps it.`)}</p>
                     : errLine(overAllowed > 0 ? L(`المدفوع أكتر من الإجمالي بـ ${piastresText(overBy)}، والمسموح لو العميل دفع أكتر ${piastresText(overAllowed)} بس.`, `Paid ${piastresText(overBy)} above the total; the "customer paid more" allowance is only ${piastresText(overAllowed)}.`) : d("plannedOver")))}
                   {payRefusal && <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`المدفوع ${piastresText(payRefusal.paid)} والإجمالي ${piastresText(payRefusal.total)}: لازم يبقوا قد بعض.`, `Paid ${piastresText(payRefusal.paid)} against a total of ${piastresText(payRefusal.total)}: they must match.`)}</Banner>}
@@ -899,7 +933,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 {!buy && (
                   <div className="grid gap-1.5 p-3" data-k="cashDiscount" data-err={errs.cashDiscount ? "" : undefined}>
                     <label htmlFor="cashDiscount" className="text-body font-semibold text-label">{L("خصم كاش", "Cash discount")}</label>
-                    {(locked || moneyLocked) && draft ? (
+                    {(locked || moneyLocked || acct) && draft ? (
                       <Input id="cashDiscount" disabled readOnly dir="ltr" className="!w-36 text-end tabular-nums" value={piastresText(Number(draft.totals?.discount ?? 0))} />
                     ) : !discOn ? (
                       <><Input id="cashDiscount" disabled readOnly dir="ltr" className="!w-36 text-end tabular-nums" value={piastresText(0)} /><p className="meta">{sg(tr, "cashDiscountNotAllowed")}</p></>
@@ -1053,7 +1087,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         {draft && !locked && ppOn && pp.data?.stage === "sales" && (sending !== null
           ? <Button variant="soft" id="pp-undo" icon={<Icons.Undo2 aria-hidden />} onClick={undoSent}>{L("تراجع", "Undo")}</Button>
           : <Button variant="soft" id="pp-sent" pending={sendBusy || confirmBusy} icon={<Icons.Send aria-hidden />} onClick={draft.agreedAt ? () => void openConfirm() : customerSent} disabled={Boolean(sentWhy)} aria-describedby={sentWhy ? "pp-sent-why" : undefined}>{L("تأكيد الدفع", "Payment confirmation")}</Button>)}
-        {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void complete()}>
+        {canComplete && draft && <Button variant={completeReady ? "primary" : "soft"} id="sd-complete" aria-describedby={dirty || !allScanned || ppBlock ? "sd-complete-why" : undefined} pending={completing || confirmBusy} disabled={!allScanned || dirty || Boolean(ppBlock)} onClick={() => void startComplete()}>
           {completing ? L("بنكمّل…", "Completing…") : L("كمّل الفاتورة", "Complete")}</Button>}
         {canConfirm && <Button variant="primary" id="sd-confirm-reservation" pending={confirmation.confirming} icon={<Icons.Check aria-hidden />} onClick={() => {
           setCompleteMsg("");
@@ -1066,7 +1100,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         }}>{shipping ? L("تأكيد التوصيل", "Confirm the delivery") : L("تأكيد الحجز", "Confirm the reservation")}</Button>}
         {canCompleteBuy && <Button variant={!dirty ? "primary" : "soft"} id="sd-complete-buy" pending={buyDone.completing} icon={<Icons.Check aria-hidden />} onClick={() => void sayDifference().then((go) => { if (go) void buyDone.run(); })}>
           {buyDone.completing ? L("بنكمّل…", "Completing…") : L("كمّل الشراء", "Complete the purchase")}</Button>}
-        {!locked && buttons.save && <Button variant={completeReady ? "soft" : "primary"} id="sd-save" pending={saving} onClick={() => void save()}>{saveText}</Button>}
+        {!locked && !acct && buttons.save && <Button variant={completeReady ? "soft" : "primary"} id="sd-save" pending={saving} onClick={() => void save()}>{saveText}</Button>}
       </ActionBar>
     </div>
   );
