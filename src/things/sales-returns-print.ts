@@ -10,13 +10,17 @@ import { downloadPdf, pdfFileName, printFontCss, PDF_A5 } from "@/lib/pdf";
 import { A5_MARGIN } from "./sales-invoices-print";
 
 type PrintLine = { lineNumber: number; pieceCode: string; itemName: string; karat: string; weight: number; saleNumber: number | null; refund: number };
+export type ReturnKind = "sales" | "outside";
 type PrintData = {
+  kind?: ReturnKind;
   shopName: string; branchName: string; returnNumber: number; returnDate: string; returnTime: string;
-  customers: { customerName: string | null; customerPhone: string | null; saleNumber: number }[];
+  customers: { customerName: string | null; customerPhone: string | null; saleNumber: number | null }[];
   lines: PrintLine[]; pieceCount: number; totalWeight: number; total: number;
   payments: { kind: "cash" | "bank"; label: string | null; amount: number }[];
 };
 
+// A return of pieces we sold, or a purchase of returned pieces we did not sell (owner, 2026-12-13): each has its own print route.
+const routeOf = (id: string, kind: ReturnKind) => (kind === "outside" ? `/returns/outside/${id}/print` : `/returns/${id}/print`);
 const ltr = (x: unknown) => `<span dir="ltr">${esc(String(x))}</span>`;
 const dmy = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 const gramsText = (mg: number) => `${Math.trunc(mg / 1000)}.${String(mg % 1000).padStart(3, "0")}`;
@@ -39,27 +43,29 @@ const PDF_CSS = `body{background:#fff}article{box-shadow:none;margin:0;width:aut
 /** The invoice as HTML (styles included): the same drawing as the print window, without the window. For tests and for the PDF. */
 export function renderReturnInvoice(d: PrintData, origin = "", options: { pdf?: boolean } = {}): string {
   const year = d.returnDate.slice(0, 4);
+  const outside = d.kind === "outside";
+  const title = outside ? "فاتورة شراء قطع مرتجعة" : "فاتورة مرتجع";
   const rows = d.lines.map((l) => `<tr><td>${ltr(l.lineNumber)}</td><td>${ltr(l.pieceCode)}</td><td>${esc(l.itemName)}</td><td>${esc(l.karat)}</td><td>${ltr(gramsText(l.weight))}</td><td>${l.saleNumber === null ? "" : ltr(code6(l.saleNumber))}</td><td class="n">${ltr(piastresText(l.refund))}</td></tr>`).join("");
   const buyers = d.customers.length
-    ? `<h3>العميل</h3><ul>${d.customers.map((c) => `<li><span>${esc(c.customerName || "—")} · ${ltr(c.customerPhone || "—")}</span><span>فاتورة البيع ${ltr(code6(c.saleNumber))}</span></li>`).join("")}</ul>`
+    ? `<h3>العميل</h3><ul>${d.customers.map((c) => `<li><span>${esc(c.customerName || "—")} · ${ltr(c.customerPhone || "—")}</span>${c.saleNumber === null ? "" : `<span>فاتورة البيع ${ltr(code6(c.saleNumber))}</span>`}</li>`).join("")}</ul>`
     : "";
   const payments = d.payments.length
     ? `<h3>طريقة رد المبلغ</h3><ul>${d.payments.map((p) => `<li><span>${esc(p.kind === "cash" ? "نقدي" : (p.label ?? "بنك"))}</span>${ltr(piastresText(p.amount))}</li>`).join("")}</ul>`
     : "";
   const body = `<article>${options.pdf ? `<div class="logo"><img src="${esc(origin)}/goldgram-logo.png" alt="GoldGram"></div>` : ""}
-    <div class="phead"><div><b>فاتورة مرتجع</b><span class="sub">RETURN</span></div>
-      <dl class="meta"><dt>رقم المرتجع</dt><dd>${ltr(`RET/${year}/${code6(d.returnNumber)}`)}</dd><dt>التاريخ</dt><dd>${ltr(`${dmy(d.returnDate)}${d.returnTime ? " · " + d.returnTime : ""}`)}</dd><dt>الفرع</dt><dd>${esc(d.branchName)}</dd></dl></div>
+    <div class="phead"><div><b>${title}</b><span class="sub">${outside ? "RETURNED PIECES" : "RETURN"}</span></div>
+      <dl class="meta"><dt>${outside ? "رقم الشراء" : "رقم المرتجع"}</dt><dd>${ltr(`${outside ? "RTP" : "RET"}/${year}/${code6(d.returnNumber)}`)}</dd><dt>التاريخ</dt><dd>${ltr(`${dmy(d.returnDate)}${d.returnTime ? " · " + d.returnTime : ""}`)}</dd><dt>الفرع</dt><dd>${esc(d.branchName)}</dd></dl></div>
     ${buyers}
     <h3>القطع المرتجعة</h3>
-    <table><thead><tr><th>#</th><th>كود القطعة</th><th>الصنف</th><th>العيار</th><th>الوزن (جم)</th><th>فاتورة البيع</th><th class="n">المبلغ المردود</th></tr></thead><tbody>${rows}</tbody></table>
+    <table><thead><tr><th>#</th><th>كود القطعة</th><th>الصنف</th><th>العيار</th><th>الوزن (جم)</th><th>${outside ? "" : "فاتورة البيع"}</th><th class="n">${outside ? "المبلغ المدفوع" : "المبلغ المردود"}</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="sum"><span>الإجمالي · ${ltr(d.pieceCount)} قطعة · ${ltr(gramsText(d.totalWeight))} جم</span>${ltr(piastresText(d.total))}</div>
     ${payments}
-    <p class="foot">تم استلام القطع المرتجعة الموضحة أعلاه ورد قيمتها للعميل. يُرجى الاحتفاظ بأصل هذا المستند.</p></article>`;
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>فاتورة مرتجع ${d.returnNumber}</title><style>${printFontCss(origin)}${CSS}${options.pdf ? PDF_CSS : ""}@page{size:A5;margin:${A5_MARGIN}}</style></head><body><main>${body}</main></body></html>`;
+    <p class="foot">${outside ? "تم شراء القطع الموضحة أعلاه من العميل ودفع قيمتها له. يُرجى الاحتفاظ بأصل هذا المستند." : "تم استلام القطع المرتجعة الموضحة أعلاه ورد قيمتها للعميل. يُرجى الاحتفاظ بأصل هذا المستند."}</p></article>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${title} ${d.returnNumber}</title><style>${printFontCss(origin)}${CSS}${options.pdf ? PDF_CSS : ""}@page{size:A5;margin:${A5_MARGIN}}</style></head><body><main>${body}</main></body></html>`;
 }
 
 /** Opens the print window straight from the click (no pop-up blocker objects), then fills it with the return invoice and a Print button. */
-export async function openReturnPrint(id: string, pageTr: Tr): Promise<void> {
+export async function openReturnPrint(id: string, pageTr: Tr, kind: ReturnKind = "sales"): Promise<void> {
   const tr = arabicTr(pageTr);
   const { L } = tr;
   const w = window.open("", "_blank");
@@ -67,9 +73,9 @@ export async function openReturnPrint(id: string, pageTr: Tr): Promise<void> {
   const write = (html: string) => { w.document.open(); w.document.write(html); w.document.close(); };
   write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>فاتورة مرتجع</title></head><body><p style="text-align:center;margin-top:40px">جارٍ التحميل…</p></body></html>`);
   try {
-    const d: PrintData = await api(`/returns/${id}/print`);
+    const d: PrintData = await api(routeOf(id, kind));
     const html = renderReturnInvoice(d, window.location.origin);
-    const bar = `<div class="bar"><b>${esc(tr.t("common", "report.printPreview"))} · فاتورة مرتجع</b><span>A5</span><button onclick="print()">${esc(tr.t("common", "print"))}</button></div>`;
+    const bar = `<div class="bar"><b>${esc(tr.t("common", "report.printPreview"))} · ${kind === "outside" ? "فاتورة شراء قطع مرتجعة" : "فاتورة مرتجع"}</b><span>A5</span><button onclick="print()">${esc(tr.t("common", "print"))}</button></div>`;
     write(html.replace("<main>", `${bar}<main>`));
   } catch (e) {
     // A refusal of the backend (not found) is the answer, said in its own words.
@@ -78,11 +84,11 @@ export async function openReturnPrint(id: string, pageTr: Tr): Promise<void> {
 }
 
 /** The return invoice as a PDF file (A5), made in the browser from the same data and drawing. */
-export async function downloadReturnPdf(id: string, pageTr: Tr): Promise<void> {
+export async function downloadReturnPdf(id: string, pageTr: Tr, kind: ReturnKind = "sales"): Promise<void> {
   const tr = arabicTr(pageTr);
   try {
-    const d: PrintData = await api(`/returns/${id}/print`);
-    await downloadPdf(renderReturnInvoice(d, window.location.origin, { pdf: true }), pdfFileName(`return-${d.returnNumber}`), PDF_A5);
+    const d: PrintData = await api(routeOf(id, kind));
+    await downloadPdf(renderReturnInvoice(d, window.location.origin, { pdf: true }), pdfFileName(`${d.kind === "outside" ? "returned-pieces" : "return"}-${d.returnNumber}`), PDF_A5);
   } catch (e) {
     toast(e instanceof ApiFailure ? tr.errorText(e.error) : tr.L("مقدرناش نعمل ملف PDF. حاول تاني.", "Could not make the PDF. Try again."), { error: true });
   }
