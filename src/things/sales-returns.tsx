@@ -5,7 +5,6 @@ import { api, ApiFailure } from "@/lib/api";
 import type { Column, MakeConfig, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
 import { latinNumber, piastresText } from "@/lib/format";
 import { Kv, Ltr, Section, ThingPage } from "@/components/engine";
-import { Button } from "@/components/ui";
 import { downloadReturnPdf, openReturnPrint } from "./sales-returns-print";
 import { ReturnForm } from "./sales-returns-form";
 import { useAccess } from "./sales-access";
@@ -45,15 +44,10 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     rowClass: (r) => (r.deletedAt ? "deleted" : ""),
   };
   // فواتير المرتجعات (owner, 2026-12-13): every document that took pieces back, from our own sales or from outside (a purchase of returned pieces we did
-  // not sell), each marked with its kind, and printed on its own (A5, or as a PDF). A return of ours opens its record; one from outside has none here
-  // (its pieces are on the "returned pieces" tab).
+  // not sell), each marked with its kind. A click opens the details of the invoice: a return of ours its record, one from outside its own details.
   const kindColumn: Column = { key: "kind", label: L("النوع", "Type"), sortable: false, render: (r) => (r.kind === "outside"
     ? <span className="st info" data-return-kind="outside"><i />{L("من خارج", "From outside")}</span>
     : <span className="st good" data-return-kind="sales"><i />{L("من مبيعاتنا", "From our sales")}</span>) };
-  const printColumn: Column = { key: "print", label: L("طباعة", "Print"), sortable: false, render: (r) => (
-    <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {!r.deletedAt && <Button size="sm" data-print-return={r.number} onClick={() => void openReturnPrint(String(r.id), tr, r.kind)}>{L("طباعة", "Print")}</Button>}
-    </span>) };
   const invoicesView: ViewConfig = {
     ...history, id: "return-invoices", label: L("فواتير المرتجعات", "Return invoices"), endpoint: "/returns/invoices", rowKey: "id", serverSort: undefined,
     columns: [
@@ -62,9 +56,8 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
       { key: "date", label: m("date"), type: "date" },
       { key: "pieceCode", label: m("pieceCode"), render: (r) => <Ltr>{((r.pieceCodes ?? []) as string[]).join("، ")}</Ltr> },
       { key: "total", label: m("refundTotal"), type: "money" },
-      printColumn,
     ],
-    onRow: (row, h) => { if (row.kind === "sales") h.open(row); },
+    onRow: (row, h) => h.open(row),   // a click opens the details of the invoice, whichever its kind (owner, 2026-12-13)
   };
 
   // Find return: one return by the piece it took back, or by branch + return number. 404 = none.
@@ -93,7 +86,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     create: (returnedPieces.create ?? []).map((c) => ({ ...c, form: "createReturnedPiece" })),
   };
 
-  return {
+  const config: ThingConfig = {
     id: "returns",
     title: m("title"),
     unit: L("مرتجع", "return"),
@@ -112,8 +105,8 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
       actions: [
         { id: "edit", label: t("common", "edit"), icon: "edit", when: (r) => !!r.editable && !r.deletedAt, run: (r, h) => { h.close(); h.openForm("edit", r); } },
         // The return invoice (owner, 2026-12-13): A5 print, and as a PDF file.
-        { id: "print-return", label: L("طباعة فاتورة المرتجع", "Print the return invoice"), icon: "print", when: (r) => !r.deletedAt, run: (r) => { void openReturnPrint(String(r.id), tr); } },
-        { id: "pdf-return", label: L("تحميل PDF", "Download PDF"), icon: "download", when: (r) => !r.deletedAt, run: (r) => downloadReturnPdf(String(r.id), tr) },
+        { id: "print-return", label: L("طباعة فاتورة المرتجع", "Print the return invoice"), icon: "print", when: (r) => !r.deletedAt, run: (r) => { void openReturnPrint(String(r.id), tr, r.kind === "outside" ? "outside" : "sales"); } },
+        { id: "pdf-return", label: L("تحميل PDF", "Download PDF"), icon: "download", when: (r) => !r.deletedAt, run: (r) => downloadReturnPdf(String(r.id), tr, r.kind === "outside" ? "outside" : "sales") },
       ],
       endpoint: (r) => `/returns/${r.id}`,
       enrich: async (r) => ({
@@ -149,6 +142,41 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
       remove: { when: (r) => !r.deletedAt, path: (r) => `/returns/${r.id}`, confirm: (r) => ({ title: m("deleteTitle", { code: code6(r.returnNumber) }), text: m("deleteBody") }) },
     },
   };
+
+  // The details of a purchase of returned pieces we did not sell (kind outside, owner 2026-12-13): the same data as its print, read from
+  // /returns/outside/:id. It has no edit and no delete here; those pieces are managed on the "returned pieces" tab.
+  const base = config.record!;
+  const outsideDetails = (r: Row) => <>
+    <Section title={m("details")}>
+      <Kv k={L("رقم الشراء", "Purchase number")}><Ltr>{code6(r.returnNumber)}</Ltr></Kv><Kv k={si("branch")}>{r.branchName ?? ""}</Kv>
+      <Kv k={m("date")}><Ltr>{String(r.returnDate).slice(0, 10)}</Ltr></Kv>
+    </Section>
+    {((r.customers ?? []) as Row[]).map((c, i, all) => (
+      <Section key={i} title={all.length > 1 ? `${L("العميل", "Customer")} ${i + 1}` : L("العميل", "Customer")}>
+        <Kv k={si("customerName")}>{c.customerName || "—"}</Kv>
+        <Kv k={si("customerPhone")}><Ltr>{c.customerPhone || "—"}</Ltr></Kv>
+      </Section>
+    ))}
+    <Section title={L("القطع المشتراة", "Pieces bought")}>
+      {((r.lines ?? []) as Row[]).map((l) => <Kv key={String(l.pieceCode)} k={String(l.itemName || "")}><Ltr>{l.pieceCode}</Ltr> · <Ltr>{l.karat}</Ltr> · <Ltr>{piastresText(l.refund)}</Ltr></Kv>)}
+    </Section>
+    <Section title={m("refund")}>
+      {((r.payments ?? []) as Row[]).map((p, i) => <Kv key={i} k={p.kind === "cash" ? m("cashRefund") : String(p.label ?? "")}><Ltr>{piastresText(p.amount)}</Ltr></Kv>)}
+      <Kv k={m("refundTotal")}><Ltr>{piastresText(r.total)}</Ltr></Kv>
+    </Section>
+  </>;
+  const isOutside = (r: Row) => r.kind === "outside";
+  const invoiceRecord: NonNullable<ThingConfig["record"]> = {
+    ...base,
+    title: (r) => (isOutside(r) ? `${L("شراء قطع مرتجعة رقم", "Returned pieces purchase no.")} ${r.returnNumber === undefined ? "" : code6(r.returnNumber)}` : base.title(r)),
+    endpoint: (r) => (isOutside(r) ? `/returns/outside/${r.id}` : `/returns/${r.id}`),
+    enrich: async (r) => (isOutside(r) ? {} : base.enrich!(r)),
+    render: (r, ctx) => (isOutside(r) ? outsideDetails(r) : base.render!(r, ctx)),
+    actions: (base.actions ?? []).map((a) => ({ ...a, when: (r: Row) => (isOutside(r) ? a.id.endsWith("-return") : (a.when ? a.when(r) : true)) })),
+    remove: base.remove && { ...base.remove, when: (r) => !isOutside(r) && base.remove!.when!(r) },
+  };
+  config.views = config.views.map((v) => (v.id === "return-invoices" ? { ...v, record: invoiceRecord } : v));
+  return config;
 };
 
 export default function Page() { return <ThingPage make={makeConfig} access={useAccess()} />; }

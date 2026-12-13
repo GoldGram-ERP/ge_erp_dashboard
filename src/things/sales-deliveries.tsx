@@ -103,9 +103,8 @@ export const makeConfig = (tr: Tr): ThingConfig => {
     record: {
       ...invoiceRecord,
       actions: [
+        // No «افتح في فواتير المبيعات» here (owner, 2026-12-13).
         ...(invoiceRecord.actions ?? []).filter((a) => !["edit", "switch", "branch"].includes(a.id)),
-        { id: "openInvoice", icon: "edit", label: L("افتح في فواتير المبيعات", "Open in Sales invoices"), when: () => canOpen(useSession.getState().me, ["gold-sales/sales-invoices"]),
-          run: (r: Row) => { window.location.assign(`/${tr.locale}/sales/invoices?open=${r.id}`); } },
       ],
     },
   };
@@ -188,6 +187,8 @@ export const makeConfig = (tr: Tr): ThingConfig => {
           {baseRecord.render!(r, ctx)}
         </>
       ),
+      // «إضافة القطع» goes once every piece is added (owner, 2026-12-13): the delivery then waits for its invoice.
+      actions: (baseRecord.actions ?? []).map((a) => (a.id === "assignPieces" ? { ...a, when: (r: Row) => !r.piecesComplete && (a.when ? a.when(r) : true) } : a)),
       remove: baseRecord.remove && { ...baseRecord.remove, confirm: (r) => ({ title: L(`إلغاء التوصيل رقم ${code6(r.reservationNumber)}`, `Cancel delivery number ${code6(r.reservationNumber)}`), text: L("هيتلغي التوصيل والفلوس اللي اندفعت هترجع، والقطع المحجوزة هترجع المخزون.", "The delivery is cancelled, the money paid goes back out and its held pieces return to stock.") }) },
     },
     forms: {
