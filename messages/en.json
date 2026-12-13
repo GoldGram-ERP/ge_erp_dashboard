@@ -915,6 +915,7 @@
   "pieceInPurchase": "Not deleted: this piece was bought, so it leaves only with its whole purchase.",
   "customerPiecePurchaseNotFound": "This purchase of pieces does not exist.",
   "salesReturnNotFound": "No sales return matches, or it was deleted.",
+  "purchaseNotFound": "No purchase of returned pieces matches, or it was deleted.",
   "goldMovementNotFound": "This movement does not exist.",
   "piecesNotFound": "No piece in stock or customer piece has this code or range.",
   "pieceNotReturnable": "Not saved: this piece can't be returned. It isn't a sold piece from a live sale.",

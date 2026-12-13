@@ -44,12 +44,28 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     columns: columns(),
     rowClass: (r) => (r.deletedAt ? "deleted" : ""),
   };
-  // فواتير المرتجعات (owner, 2026-12-13): the return invoices, each opened as a record or printed on its own (A5, or as a PDF).
+  // فواتير المرتجعات (owner, 2026-12-13): every document that took pieces back, from our own sales or from outside (a purchase of returned pieces we did
+  // not sell), each marked with its kind, and printed on its own (A5, or as a PDF). A return of ours opens its record; one from outside has none here
+  // (its pieces are on the "returned pieces" tab).
+  const kindColumn: Column = { key: "kind", label: L("النوع", "Type"), sortable: false, render: (r) => (r.kind === "outside"
+    ? <span className="st info" data-return-kind="outside"><i />{L("من خارج", "From outside")}</span>
+    : <span className="st good" data-return-kind="sales"><i />{L("من مبيعاتنا", "From our sales")}</span>) };
   const printColumn: Column = { key: "print", label: L("طباعة", "Print"), sortable: false, render: (r) => (
     <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {!r.deletedAt && <Button size="sm" data-print-return={r.returnNumber} onClick={() => void openReturnPrint(String(r.id), tr)}>{L("طباعة", "Print")}</Button>}
+      {!r.deletedAt && <Button size="sm" data-print-return={r.number} onClick={() => void openReturnPrint(String(r.id), tr, r.kind)}>{L("طباعة", "Print")}</Button>}
     </span>) };
-  const invoicesView: ViewConfig = { ...history, id: "return-invoices", label: L("فواتير المرتجعات", "Return invoices"), columns: [...columns(), printColumn] };
+  const invoicesView: ViewConfig = {
+    ...history, id: "return-invoices", label: L("فواتير المرتجعات", "Return invoices"), endpoint: "/returns/invoices", rowKey: "id", serverSort: undefined,
+    columns: [
+      kindColumn,
+      { key: "number", label: m("returnNumber"), render: (r) => <><Ltr>{code6(r.number)}</Ltr>{r.deletedAt && <> <span className="st off"><i />{si("deletedBadge")}</span></>}</> },
+      { key: "date", label: m("date"), type: "date" },
+      { key: "pieceCode", label: m("pieceCode"), render: (r) => <Ltr>{((r.pieceCodes ?? []) as string[]).join("، ")}</Ltr> },
+      { key: "total", label: m("refundTotal"), type: "money" },
+      printColumn,
+    ],
+    onRow: (row, h) => { if (row.kind === "sales") h.open(row); },
+  };
 
   // Find return: one return by the piece it took back, or by branch + return number. 404 = none.
   const find: ViewConfig = {
