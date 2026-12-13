@@ -373,3 +373,15 @@ describe("the pieces once the payment is confirmed (owner, 2026-12-07)", () => {
     expect(linesLockedOf(true, "sales")).toBe(true);
   });
 });
+
+// A shipping draft is confirmed into a delivery, never completed into an invoice (owner, 2026-12-13).
+describe("a shipping draft", () => {
+  it("is confirmed by whoever confirms a reservation, and is not completed from the desk", () => {
+    const admin = { userType: "admin" };
+    expect(canConfirmReservation(admin, { status: "open", invoiceType: "shipping" })).toBe(true);
+    expect(canConfirmReservation(admin, { status: "open", invoiceType: "reservation" })).toBe(true);
+    expect(canConfirmReservation(admin, { status: "open", invoiceType: "sale" })).toBe(false);
+    expect(canCompleteDraft(admin, "open", false, "shipping")).toBe(false);
+    expect(canCompleteDraft(admin, "open", false, "sale")).toBe(true);
+  });
+});

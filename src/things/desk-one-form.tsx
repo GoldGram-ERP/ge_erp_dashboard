@@ -597,7 +597,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   // Admin / Super admin, a desk-wide role (even on another user's draft), or the action complete-sales-draft (own draft only); hidden until the person is known; a Buy draft is a quote only
   const canComplete = canCompleteDraft(me, draft?.status, buy, draft?.invoiceType) && (!foreign || accountantEdits);
   // one main button at a time on a reservation (owner, 2026-11-26): Save when new or changed, Confirm when saved and unchanged
-  const buttons = draftButtons({ saved: Boolean(draft), reservation: rsv, dirty });
+  const buttons = draftButtons({ saved: Boolean(draft), reservation: rsv || shipping, dirty });
   const canConfirm = canConfirmReservation(me, draft) && buttons.confirm;
   const canCompleteBuy = canCompleteBuyDraft(me, draft) && (!foreign || accountantEdits);
   // Price protection: a sale, a reservation and a Buy draft alike (price-protection.md §3.3); an older draft has no price stage.
@@ -658,7 +658,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const quoteLine = (id: string) => quote?.q.lines.find((x) => x.itemId === id);
   const left = (id: string) => stock?.get(id);
   const full = lines.length >= LINES_MAX;
-  const tileOff = (id: string) => full || (!buy && !rsv && stock !== undefined && (left(id) ?? 0) <= 0);
+  // A reservation and a shipping draft (owner, 2026-12-13) take any item, in stock or not, and show no stock.
+  const tileOff = (id: string) => full || (!buy && !rsv && !shipping && stock !== undefined && (left(id) ?? 0) <= 0);
   const visual = pickable.length > 0 && pickable.length <= 12;
   const q = quote?.q;
   const base = quote ? quote.cash ?? quote.q : null;
@@ -679,7 +680,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const opLabel = opItems.find((o) => o.id === operation)?.label ?? "";
   const metalLabel = metalItems.find((o) => o.id === metal)?.label ?? "";
   // Stock shows a word, never a number (owner, 2026-11-25); the out-of-stock block (tileOff) is unchanged.
-  const stockChip = (n: number | undefined) => n === undefined ? null : n <= 0
+  const stockChip = (n: number | undefined) => n === undefined || rsv || shipping ? null : n <= 0
     ? <Chip tone="carnelian">{L("مش متاح", "Out of stock")}</Chip> : <Chip tone="malachite">{L("متاح", "In stock")}</Chip>;
   const value = (v: string, strong?: boolean) => <span dir="ltr" className={`block text-end tabular-nums ${strong ? "font-semibold text-label" : "text-secondary"}`}>{v}</span>;
   const errLine = (m: string | undefined | false) => m ? <p role="alert" className="text-meta font-medium text-danger">{m}</p> : null;
@@ -711,8 +712,8 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
             <Banner tone={note.state === "completed" || note.state === "reserved" ? "ok" : "warn"} icon={note.state === "completed" || note.state === "reserved" ? <Icons.Check aria-hidden /> : <Icons.TriangleAlert aria-hidden />} live
               action={note.state === "reserved" ? (
                 <span className="flex items-center gap-2" id="sd-reserved">
-                  {draft?.reservationNumber ? <Chip tone="malachite">{L("حجز", "Reservation")} <span dir="ltr">{code6(draft.reservationNumber)}</span></Chip> : <Chip tone="carnelian">{L("الحجز اللي اتعمل من المسودة دي اتمسح", "The reservation made from this draft was deleted")}</Chip>}
-                  {draft?.reservationNumber && canOpen(me, ["gold-sales/reservations-list"]) && <Button variant="soft" size="sm" onClick={() => router.push(`/sales/reservations?open=${draft.reservationId}`)}>{L("افتح الحجز", "Open the reservation")}</Button>}
+                  {draft?.reservationNumber ? <Chip tone="malachite">{shipping ? L("توصيل", "Delivery") : L("حجز", "Reservation")} <span dir="ltr">{code6(draft.reservationNumber)}</span></Chip> : <Chip tone="carnelian">{shipping ? L("التوصيل اللي اتعمل من المسودة دي اتمسح", "The delivery made from this draft was deleted") : L("الحجز اللي اتعمل من المسودة دي اتمسح", "The reservation made from this draft was deleted")}</Chip>}
+                  {draft?.reservationNumber && canOpen(me, ["gold-sales/reservations-list"]) && <Button variant="soft" size="sm" onClick={() => router.push(`/sales/${shipping ? "deliveries" : "reservations"}?open=${draft.reservationId}`)}>{shipping ? L("افتح التوصيل", "Open the delivery") : L("افتح الحجز", "Open the reservation")}</Button>}
                 </span>) : note.state === "completed" && draft?.salesInvoiceNumber ? (
                 <span className="flex items-center gap-2">
                   <Chip tone="malachite">{L("فاتورة", "Invoice")} <span dir="ltr">{code6(draft.salesInvoiceNumber)}</span></Chip>
@@ -725,6 +726,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
         {refund > 0 && <div id="sd-refund"><Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L(`العميل له ${piastresText(refund)} جنيه تترجعله كاش من خزنة الفرع.`, `The customer gets ${piastresText(refund)} back in cash from the branch safe.`)}</Banner></div>}
         {foreign && !accountantEdits && <Banner tone="info" icon={<Icons.Eye aria-hidden />} live>{L("دي مسودة زميل: تقدر تشوفها بس.", "Another person's draft: view only.")}</Banner>}
         {buy && draft?.status === "open" && <div id="sd-buynote"><Banner tone="info" icon={<Icons.Info aria-hidden />} live>{L("الشراء بيتحفظ كمسودة، ولما يتم بيتدفع للعميل وتدخل القطع المخزون.", "A Buy is saved as a draft; on Complete the customer is paid and the pieces go into stock.")}</Banner></div>}
+        {shipping && isNew && <Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("التوصيل بيتحفظ كمسودة، وتقدر تختار أي قطعة حتى لو مش في المخزون. بيبقى توصيل لما المحاسب أو المدير يأكّده، وبعدها القطع والفاتورة بيتعملوا من صفحة التوصيل.", "A delivery is saved as a draft, any piece in stock or not. It becomes a delivery once the accountant or a manager confirms it; its pieces and invoice are then made on the Deliveries page.")}</Banner>}
         {rsv && isNew && <Banner tone="info" icon={<Icons.Info aria-hidden />}>{L("الحجز بيتحفظ كمسودة مدفوعة بالكامل، وتقدر تختار أي قطعة حتى لو مش في المخزون. بيبقى حجز لما المحاسب أو المدير يأكّده.", "A reservation is saved as a draft paid in full, any piece in stock or not. It becomes a reservation once the accountant or a manager confirms it.")}</Banner>}
       </div>
 
@@ -806,7 +808,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
                 ) : (
                   <div className="p-3">
                     <Field label={L("ضيف قطعة", "Add a piece")} htmlFor="sd-item-btn">
-                      <ItemPicker id="sd-item" name="sd-item" value="" items={pickable} stock={stock} mode={buy || rsv ? "buy" : "sell"} extra={onDraft} disabled={full} onChange={addItem} />
+                      <ItemPicker id="sd-item" name="sd-item" value="" items={pickable} stock={stock} mode={buy || rsv || shipping ? "buy" : "sell"} extra={onDraft} disabled={full} onChange={addItem} />
                     </Field>
                   </div>
                 )
@@ -1061,7 +1063,7 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
           const p = paymentErrors(cash, money, "none", !buy);
           if (Object.keys(p).length) { setErrs(payErrorTexts(tr, p)); revealFirstError(); return; }
           void sayDifference().then((go) => { if (go) void confirmation.run(draft!, { ...(cashPaid(cash) > 0 ? { cash: cashPaid(cash) } : {}), bankPayments: sentBanks(money) }); });
-        }}>{L("تأكيد الحجز", "Confirm the reservation")}</Button>}
+        }}>{shipping ? L("تأكيد التوصيل", "Confirm the delivery") : L("تأكيد الحجز", "Confirm the reservation")}</Button>}
         {canCompleteBuy && <Button variant={!dirty ? "primary" : "soft"} id="sd-complete-buy" pending={buyDone.completing} icon={<Icons.Check aria-hidden />} onClick={() => void sayDifference().then((go) => { if (go) void buyDone.run(); })}>
           {buyDone.completing ? L("بنكمّل…", "Completing…") : L("كمّل الشراء", "Complete the purchase")}</Button>}
         {!locked && buttons.save && <Button variant={completeReady ? "soft" : "primary"} id="sd-save" pending={saving} onClick={() => void save()}>{saveText}</Button>}

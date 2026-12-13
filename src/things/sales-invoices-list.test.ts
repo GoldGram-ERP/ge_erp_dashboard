@@ -56,8 +56,11 @@ describe("the delivery invoices menu item", () => {
     const ids = sales.map((l) => l.id);
     expect(ids.indexOf("deliveries")).toBe(ids.indexOf("reservations") + 1);
   });
-  it("is shown to whoever may see the invoices list, and to nobody else", () => {
+  // Deliveries are reservations of kind "delivery" (owner, 2026-12-13): whoever works the reservations screens works them too.
+  it("is shown to whoever may see the invoices list or the reservations, and to nobody else", () => {
     expect(leafShown({ screens: ["gold-sales/sales-invoices-list"], userType: "user" }, leaf)).toBe(true);
-    expect(leafShown({ screens: ["gold-sales/reservations"], userType: "user" }, leaf)).toBe(false);
+    expect(leafShown({ screens: ["gold-sales/reservations"], userType: "user" }, leaf)).toBe(true);
+    expect(leafShown({ screens: ["gold-sales/reservations-list"], userType: "user" }, leaf)).toBe(true);
+    expect(leafShown({ screens: ["gold-sales/returns"], userType: "user" }, leaf)).toBe(false);
   });
 });

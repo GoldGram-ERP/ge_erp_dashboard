@@ -5,6 +5,8 @@ import { api, ApiFailure } from "@/lib/api";
 import type { Column, MakeConfig, Row, ThingConfig, ViewConfig } from "@/lib/engine-types";
 import { latinNumber, piastresText } from "@/lib/format";
 import { Kv, Ltr, Section, ThingPage } from "@/components/engine";
+import { Button } from "@/components/ui";
+import { downloadReturnPdf, openReturnPrint } from "./sales-returns-print";
 import { ReturnForm } from "./sales-returns-form";
 import { useAccess } from "./sales-access";
 import { BankKvs, bankNamesOf } from "./payment-block";
@@ -42,6 +44,13 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     columns: columns(),
     rowClass: (r) => (r.deletedAt ? "deleted" : ""),
   };
+  // فواتير المرتجعات (owner, 2026-12-13): the return invoices, each opened as a record or printed on its own (A5, or as a PDF).
+  const printColumn: Column = { key: "print", label: L("طباعة", "Print"), sortable: false, render: (r) => (
+    <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      {!r.deletedAt && <Button size="sm" data-print-return={r.returnNumber} onClick={() => void openReturnPrint(String(r.id), tr)}>{L("طباعة", "Print")}</Button>}
+    </span>) };
+  const invoicesView: ViewConfig = { ...history, id: "return-invoices", label: L("فواتير المرتجعات", "Return invoices"), columns: [...columns(), printColumn] };
+
   // Find return: one return by the piece it took back, or by branch + return number. 404 = none.
   const find: ViewConfig = {
     id: "find", label: fr("title"), keys: ["gold-sales/find-return"], rowKey: "id", runLabel: rep("run"),
@@ -73,7 +82,7 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     title: m("title"),
     unit: L("مرتجع", "return"),
     keys: ["gold-sales/returns", "gold-sales/returns-list", "gold-sales/find-return", ...RETURNED_PIECES_KEYS],
-    views: [history, find, piecesView],
+    views: [history, invoicesView, find, piecesView],
     create: [{ form: "create", label: m("add"), keys: ["gold-sales/returns"] }],
     forms: {
       create: { title: m("new"), display: "page", fields: [], path: () => "/returns", custom: ReturnForm },
@@ -84,7 +93,12 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     record: {
       title: (r) => `${m("recordNo")} ${r.returnNumber === undefined ? "" : code6(r.returnNumber)}`,
       // The Edit button shows only when the server says this user may edit it now (not deleted, the day lock does not hold them).
-      actions: [{ id: "edit", label: t("common", "edit"), icon: "edit", when: (r) => !!r.editable && !r.deletedAt, run: (r, h) => { h.close(); h.openForm("edit", r); } }],
+      actions: [
+        { id: "edit", label: t("common", "edit"), icon: "edit", when: (r) => !!r.editable && !r.deletedAt, run: (r, h) => { h.close(); h.openForm("edit", r); } },
+        // The return invoice (owner, 2026-12-13): A5 print, and as a PDF file.
+        { id: "print-return", label: L("طباعة فاتورة المرتجع", "Print the return invoice"), icon: "print", when: (r) => !r.deletedAt, run: (r) => { void openReturnPrint(String(r.id), tr); } },
+        { id: "pdf-return", label: L("تحميل PDF", "Download PDF"), icon: "download", when: (r) => !r.deletedAt, run: (r) => downloadReturnPdf(String(r.id), tr) },
+      ],
       endpoint: (r) => `/returns/${r.id}`,
       enrich: async (r) => ({
         branchName: await api(`/branches/${r.branchId}`).then((b) => b.branchName).catch(() => ""),

@@ -15,7 +15,9 @@ export const LAYOUTS = ["a4", "thermal", "receipt", "gift", "star"];
 export const A5_MARGIN = "36mm 0 8mm";
 // The reservation invoice is on A4 (owner, 2026-12-07), on paper with the logo printed too: the A5 space above scaled to A4. Calibrate here, with .pre.rsv below.
 export const A4_MARGIN = "50mm 0 11mm";
-const isReservation = (d: any): boolean => d?.documentKind === "reservation";
+// A delivery invoice (فاتورة توصيل, owner, 2026-12-13) is the reservation invoice with the delivery price: the same A4 page, title and number apart.
+const isReservation = (d: any): boolean => d?.documentKind === "reservation" || d?.documentKind === "delivery";
+const kindWord = (d: any): "delivery" | "reservation" => (d?.documentKind === "delivery" ? "delivery" : "reservation");
 // shortcut: module-level translator set by openPrint (the print window is plain HTML, outside React)
 let p: (k: string, v?: any) => string = (k) => k;
 let inArabic = true;
@@ -136,7 +138,8 @@ function a4(d: any) {
   // The rows (owner, 2026-11-23): identical pieces merged with a count; weight, workmanship and price are of ONE piece, the amount is count x piece price.
   // A reservation invoice (فاتورة حجز, backend #225): the same page with its own title and number, no piece-code line (a reservation holds
   // items, not pieces) and its fixed footer, which the backend sends as `footer`.
-  const reservation = d.documentKind === "reservation";
+  const reservation = isReservation(d);
+  const delivering = d.documentKind === "delivery";
   const codes = (g: any) => (reservation || !(g.pieceCodes ?? []).length ? "" : `<small>${g.pieceCodes.map((c: string) => ltr(c)).join(" · ")}</small>`);
   const rows = groupsOf(d).map((g: any) => `<tr><td class="it">${esc(g.itemName)}${codes(g)}</td><td>${ltr(g.count)}</td><td>${ltr(gramsText(g.weight))}</td><td>${esc(g.karat)}</td>${withPrice ? `<td>${ltr(amountText(g.makingCharge) ?? "")}</td><td>${ltr(amountText(g.piecePrice) ?? "")}</td><td class="pr">${ltr(amountText(g.rowTotal) ?? "")}</td><td>${ltr(amountText(g.cashbackPerGram) ?? "—")}</td>` : ""}</tr>`).join("");
   const year = String(d.invoiceDate).slice(0, 4);
@@ -165,8 +168,8 @@ function a4(d: any) {
   const foot = saved.length ? saved : inArabic ? DEFAULT_FOOTER.ar : DEFAULT_FOOTER.en;
   const footDir = saved.length ? "auto" : inArabic ? "rtl" : "ltr";
   return `<article class="pre${isReservation(d) ? " rsv" : ""}" data-layout="${esc(d.layout)}"><div class="top">${forPdf ? `<img src="${esc(logoOrigin)}/goldgram-logo.png" alt="GoldGram">` : ""}</div>
-    <div class="phead"><div class="doc"><b>${esc(p(reservation ? "reservationTitle" : "title"))}</b><span>${esc(p(reservation ? "reservationTitleSub" : "titleSub"))}</span></div>
-      <dl class="meta"><dt>${esc(p("invoiceNumber"))}</dt><dd>${ltr(`${reservation ? "RSV" : "INV"}/${year}/${String(d.invoiceNumber).padStart(6, "0")}`)}</dd><dt>${esc(p("date"))}</dt><dd>${ltr(`${dmy(d.invoiceDate)}${d.invoiceTime ? " · " + d.invoiceTime : ""}`)}</dd></dl></div>
+    <div class="phead"><div class="doc"><b>${esc(p(delivering ? "deliveryTitle" : reservation ? "reservationTitle" : "title"))}</b><span>${esc(p(delivering ? "deliveryTitleSub" : reservation ? "reservationTitleSub" : "titleSub"))}</span></div>
+      <dl class="meta"><dt>${esc(p("invoiceNumber"))}</dt><dd>${ltr(`${delivering ? "DLV" : reservation ? "RSV" : "INV"}/${year}/${String(d.invoiceNumber).padStart(6, "0")}`)}</dd><dt>${esc(p("date"))}</dt><dd>${ltr(`${dmy(d.invoiceDate)}${d.invoiceTime ? " · " + d.invoiceTime : ""}`)}</dd></dl></div>
     <div class="cust">${customer}</div>
     <table><thead><tr>${th("item")}${th("count")}${th("weightColumn")}${th("karat")}${withPrice ? th("pieceMaking") + th("piecePrice") + th("rowTotal") + th("cashbackPerGram") : ""}</tr></thead><tbody>${rows}</tbody></table>
     <div class="tot">${box}${sums}</div>
@@ -219,8 +222,8 @@ export async function openPrint(id: string, layout: string, pageTr: Tr, choices:
       catch { if (err) err.textContent = L("مقدرناش نعمل ملف PDF. حاول تاني.", "Could not make the PDF. Try again."); }
       finally { btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = label; }
     };
-    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(isReservation(d) ? L("طباعة فاتورة حجز", "Print the reservation") : p(`layouts.${layout}`))}</b><span>${esc(isReservation(d) ? "A4" : isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><span class="pdferr" id="pdfErr" role="status"></span><button onclick="window.__downloadPdf(this)">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
-    page(`${p(d.documentKind === "reservation" ? "reservationTitle" : "title")} ${d.invoiceNumber}`, `${bar}<main>${isNarrow ? narrow(d) : a4(d)}</main>`, isNarrow ? "80mm auto" : isReservation(d) ? "A4" : "A5", isReservation(d) ? A4_MARGIN : undefined);
+    const bar = `<div class="bar"><b>${esc(t("common", "report.printPreview"))} · ${esc(isReservation(d) ? (d.documentKind === "delivery" ? L("طباعة فاتورة توصيل", "Print the delivery invoice") : L("طباعة فاتورة حجز", "Print the reservation")) : p(`layouts.${layout}`))}</b><span>${esc(isReservation(d) ? "A4" : isNarrow ? p("sizes.thermal") : p("sizes.a4"))}</span><span class="pdferr" id="pdfErr" role="status"></span><button onclick="window.__downloadPdf(this)">${esc(L("تحميل PDF", "Download PDF"))}</button><button onclick="print()">${esc(t("common", "print"))}</button></div>`;
+    page(`${p(d.documentKind === "delivery" ? "deliveryTitle" : d.documentKind === "reservation" ? "reservationTitle" : "title")} ${d.invoiceNumber}`, `${bar}<main>${isNarrow ? narrow(d) : a4(d)}</main>`, isNarrow ? "80mm auto" : isReservation(d) ? "A4" : "A5", isReservation(d) ? A4_MARGIN : undefined);
   } catch (e: any) {
     // A refusal of the backend (not found, not paid) is the answer, said in its own words.
     page(p("title"), `<main><div class="err">${esc(e instanceof ApiFailure ? tr.errorText(e.error) : L("حدث خطأ. حاول مرة أخرى.", "Something went wrong. Try again."))}</div></main>`, "A4");
@@ -243,7 +246,7 @@ export function renderInvoice(d: any, t: Tr["t"], arabic: boolean, origin = "", 
 async function savePdf(d: any, tr: Tr, layout: string): Promise<void> {
   const isNarrow = layout === "thermal" || layout === "receipt";
   const html = renderInvoice(d, tr.t, tr.isAr, window.location.origin, { pdf: true });
-  await downloadPdf(html, pdfFileName(`${d.documentKind === "reservation" ? "reservation" : "invoice"}-${d.invoiceNumber}`), isNarrow ? PDF_ROLL_80 : isReservation(d) ? PDF_A4 : PDF_A5);
+  await downloadPdf(html, pdfFileName(`${isReservation(d) ? kindWord(d) : "invoice"}-${d.invoiceNumber}`), isNarrow ? PDF_ROLL_80 : isReservation(d) ? PDF_A4 : PDF_A5);
 }
 
 export async function downloadInvoicePdf(id: string, layout: string, pageTr: Tr, source: "invoice" | "reservation" = "invoice"): Promise<void> {

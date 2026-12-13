@@ -105,6 +105,8 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     let r: Row | null = null, g = false;
     try { r = await api(`/reservations/${reservationId}`); g = Boolean(r?.deletedAt); } catch (e) { g = e instanceof ApiFailure && e.status === 404; }
     setMade(r); setGone(g);
+    // The invoice of a delivery (owner, 2026-12-13) is a shipping invoice, at the governorate and price the delivery was paid with.
+    if (r?.kind === "delivery") { setType("shipping"); setGovernorate(r.deliveryGovernorate ?? ""); }
     if (r && !edit) setReceiver(receiverStateOf(r));
     // The invoice made from a reservation sells the pieces it holds (issue #36): they are the lines, read with their prices; nothing is scanned here.
     if (r && !edit && r.pieces?.length) {
@@ -186,11 +188,12 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const d = made ? { value: made.totals.discount ?? 0, invalid: false, tooBig: false, sent: undefined } : mayDiscount(me!) ? readDiscount(kind, disc, base) : { value: 0, invalid: false, tooBig: false, sent: undefined };
   // A shipping invoice (owner, 2026-11-26) adds its governorate's price to the total; a saved one keeps the price it was saved with.
   const shipping = type === "shipping";
-  const delivery = useDeliveryPrices(shipping && !edit);
+  const delivery = useDeliveryPrices(shipping && !edit && !made);
   // An invoice emptied by a change of branch (owner, 2026-11-29) takes its delivery price back when pieces are added again.
   const savedFee = Number((edit?.branchChange && !edit.lines?.length ? edit.branchChange.deliveryFee : edit?.totals?.deliveryFee) ?? 0);
-  const fee = !shipping ? undefined : edit ? savedFee : (delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
-  const noGovernorate = shipping && !edit && !delivery.prices.some((p) => p.governorate === governorate);
+  const fromDelivery = made?.kind === "delivery";   // the delivery was paid with its price: the reservation's totals already hold it
+  const fee = !shipping ? undefined : fromDelivery ? Number(made!.totals.deliveryFee ?? 0) : edit ? savedFee : (delivery.prices.find((p) => p.governorate === governorate)?.pricePiastres ?? 0);
+  const noGovernorate = shipping && !edit && !made && !delivery.prices.some((p) => p.governorate === governorate);
   const tot = totalsOf({ lines, discount: d.value, made, cash, banks, delivery: fee, settled: made ? 0 : Number(edit?.absorbedPiastres ?? 0), refund: made ? 0 : Number(edit?.cashRefund ?? 0) });
   const scannedOf = (ln: Row) => lines.filter((p) => fills(ln, p)).length;
   const allFilled = made ? made.lines.every((ln: Row) => scannedOf(ln) === ln.quantity) && lines.length === made.totals.quantity : true;
@@ -204,7 +207,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const fromHolds = Boolean(made) && !edit;
   const waitsForPieces = fromHolds && !made!.piecesComplete;
   const may = open && lines.length > 0 && allFilled && tot.left === 0 && !saving && !d.invalid && !d.tooBig && !waitsForPieces && !noGovernorate;
-  const nothingToPay = Boolean(made) && made!.totals.remaining + (fee ?? 0) === 0;
+  const nothingToPay = Boolean(made) && made!.totals.remaining + (fromDelivery ? 0 : (fee ?? 0)) === 0;
 
   // ── «أول قطعة متاحة» (owner, 2026-12-07): the code box is filled with a free piece of the item in the invoice's branch; Add still checks it ──
   const firstFree = async (itemId: string, itemName: string) => {
@@ -301,7 +304,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
     const body = {
       ...(isUser || edit ? {} : { branchId }),   // an edit never changes the branch, the type or the reservation
       ...(edit ? {} : { invoiceType: type }),
-      ...(shipping && !edit ? { deliveryGovernorate: governorate } : {}),   // an edit keeps the saved delivery
+      ...(shipping && !edit && !made ? { deliveryGovernorate: governorate } : {}),   // an edit keeps the saved delivery; a delivery's invoice takes the delivery's own
       ...(cash !== "" ? { cash: typedPiastres(cash) } : {}),
       bankPayments: sentBanks(banks),
       ...(d.sent && !made ? { cashDiscount: d.sent } : {}),   // the kind and the number typed; the backend works the discount out itself (a reservation invoice has the reservation's)
@@ -320,7 +323,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
 
   // The type of a new invoice (owner, 2026-12-01): بيع or تسليم here. توصيل is made on its own page (the type is fixed there), and a
   // reservation on the Reservations page; an invoice made from a reservation keeps the type «حجز» (main, 2026-11-26). Both fixed types are read-only.
-  const locked = reservationId ? "reservation" : fixedType;
+  const locked = reservationId ? (fromDelivery || type === "shipping" ? "shipping" : "reservation") : fixedType;
   const typeCard = (
     <div data-k="invoiceType" data-err={errs.invoiceType ? "" : undefined}>
       <Field label={`${m("invoiceType")} *`} error={errs.invoiceType}>
@@ -342,7 +345,8 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
   const status = saving ? t("common", "savingNote") : lines.length === 0 ? m("saveNeedsPiece") : made ? m("fillAll") : m("saveWaits");
   const errLine = (x: ReactNode) => <p role="alert" data-field-error className="text-meta font-medium text-danger">{x}</p>;
   // DeliveryGovernorateField's rows, verbatim: the saved governorate first, then today's prices.
-  const govRows = edit?.deliveryGovernorate ? [{ governorate: edit.deliveryGovernorate as string, pricePiastres: savedFee }, ...delivery.prices.filter((p) => p.governorate !== edit.deliveryGovernorate)] : delivery.prices;
+  const govRows = edit?.deliveryGovernorate ? [{ governorate: edit.deliveryGovernorate as string, pricePiastres: savedFee }, ...delivery.prices.filter((p) => p.governorate !== edit.deliveryGovernorate)]
+    : made?.deliveryGovernorate ? [{ governorate: made.deliveryGovernorate as string, pricePiastres: Number(made.totals.deliveryFee ?? 0) }] : delivery.prices;
 
   return (
     <form id="inv" className="hallmark" noValidate aria-busy={saving} onSubmit={(e) => { e.preventDefault(); submit(); }} onInput={edited}>
@@ -452,7 +456,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
                   : delivery.loaded && govRows.length === 0 ? L("مفيش محافظة ليها سعر. ضيفها من صفحة أسعار التوصيل.", "No governorate has a price yet. Add it on the Delivery charges page.")
                   : L("سعر التوصيل بيتضاف على الإجمالي.", "The delivery price is added to the total.")}>
                 <Select id="deliveryGovernorate-btn" options={govRows.map((p) => ({ value: p.governorate, label: `${governorateName(p.governorate, tr.isAr)} · ${piastresText(p.pricePiastres)}` }))} value={governorate}
-                  invalid={!!errs.deliveryGovernorate} disabled={Boolean(edit) || saving} placeholder={L("اختار المحافظة", "Choose the governorate")}
+                  invalid={!!errs.deliveryGovernorate} disabled={Boolean(edit) || Boolean(made) || saving} placeholder={L("اختار المحافظة", "Choose the governorate")}
                   onChange={(v) => { setGovernorate(v); setErrs(({ deliveryGovernorate: _gone, ...rest }) => rest); edited(); }} />
               </Field></div>}
             <HmGiftFields tr={tr} on={gift} onToggle={(v) => { setGift(v); setRecipientErr({}); edited(); }} value={recipient} onChange={(v) => { setRecipient(v); setRecipientErr({}); }} errors={recipientErr} />
