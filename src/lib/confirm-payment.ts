@@ -32,6 +32,10 @@ function grams(price: GramPrice | undefined, karats: string[], L: L): string {
   return parts.length ? ` (${parts.join(" · ")})` : "";
 }
 
+/** The sentence of the payment window quotes the 21 karat price whatever karat the items are (owner, 2026-12-13); a draft of silver only quotes silver.
+ *  The two cards under it name the karats of the items. */
+export const messageKaratsOf = (karats: readonly string[]): string[] => (karats.length > 0 && karats.every((k) => k === "999") ? ["999"] : ["21"]);
+
 export function confirmMessage(gate: ConfirmGate, L: L, karats: string[] = []): string {
   const total = piastresText(gate.totalPiastres), paid = piastresText(gate.paidPiastres), diff = piastresText(Math.abs(gate.totalPiastres - gate.paidPiastres));
   const was = grams(gate.paidPrice, karats, L), now = grams(gate.nowPrice, karats, L);
