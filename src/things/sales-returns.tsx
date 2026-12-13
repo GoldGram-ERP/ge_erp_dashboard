@@ -52,13 +52,9 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
   // The invoice a record names: a sales return alone (its record), or what the read route answers for a purchase alone or for both.
   const isRead = (r: Row) => r.kind === "outside" || r.kind === "both";
   const keyOf = (r: Row): ReturnKey => (isRead(r) ? { salesReturnId: r.salesReturnId, purchaseId: r.purchaseId } : { salesReturnId: String(r.id) });
-  const kindColumn: Column = { key: "kind", label: L("النوع", "Type"), sortable: false, render: (r) => (r.kind === "both"
-    ? <span className="inline-flex flex-wrap gap-1" data-return-kind="both">{sourceTag("sales")}{sourceTag("outside")}</span>
-    : <span data-return-kind={r.kind}>{sourceTag(r.kind === "outside" ? "outside" : "sales")}</span>) };
   const invoicesView: ViewConfig = {
     ...history, id: "return-invoices", label: L("فواتير المرتجعات", "Return invoices"), endpoint: "/returns/invoices", rowKey: "id", serverSort: undefined,
     columns: [
-      kindColumn,
       { key: "number", label: m("returnNumber"), render: (r) => <><Ltr>{code6(r.number)}</Ltr>{r.deletedAt && <> <span className="st off"><i />{si("deletedBadge")}</span></>}</> },
       { key: "date", label: m("date"), type: "date" },
       { key: "pieceCode", label: m("pieceCode"), render: (r) => <Ltr>{((r.pieces ?? []) as { code: string }[]).map((p) => p.code).join("، ")}</Ltr> },
