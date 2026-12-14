@@ -17,7 +17,7 @@ import { ActionBar, Banner, Button, Chip, Field, Group, Icons, Input, Row as Lis
 import { HmPaymentBlock } from "@/components/ui/HmPaymentBlock";
 import { bankPaid, cashPaid, paymentErrors, paymentKeyOf, sentBanks, type Bank } from "./sales-invoices-math";
 import { revealFirstError } from "@/lib/submit-guard";
-import { allPages, code6, fe, readPieceCode, sg } from "./sales-form-parts";
+import { allPages, CustomerBoxes, code6, customerRules, fe, readPieceCode, sg } from "./sales-form-parts";
 import { accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { PieceScanner } from "./piece-scanner";
 
@@ -48,6 +48,9 @@ export function ReturnForm({ close, reload, tr, row }: CustomFormProps) {
   const [next, setNext] = useState<number | undefined>();
   const [chooseBranch, setChooseBranch] = useState(false);
   const [errs, setErrs] = useState<Record<string, string>>({});
+  // The one customer of the return invoice (owner, 2026-12-14): who brings the pieces back. Filled once from the sale of the first piece, until typed over.
+  const [cust, setCust] = useState<Record<string, string>>({ customerPhone: "", customerName: "", nationalId: "", passportNumber: "" });
+  const custTouched = useRef(false);
   const [general, setGeneral] = useState("");
   const [above, setAbove] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -78,6 +81,15 @@ export function ReturnForm({ close, reload, tr, row }: CustomFormProps) {
     const total = line ? Number(line.refundTotal) : found?.sold && typeof found.returnTotal === "number" ? found.returnTotal : null;
     return { code, loading: !!q?.isPending, unknown: !!q && !q.isPending && !found, found, sold: !!found?.sold, total, sale };
   });
+  const firstSaleId: string | undefined = infos.find((i) => i.sale)?.sale?.id;
+  useEffect(() => {
+    if (edit || !firstSaleId || custTouched.current) return;
+    api(`/sales-invoices/${firstSaleId}`).then((s: Row) => {
+      if (custTouched.current) return;
+      setCust({ customerPhone: String(s.customerPhone ?? ""), customerName: String(s.customerName ?? ""), nationalId: String(s.nationalId ?? ""), passportNumber: String(s.passportNumber ?? "") });
+    }).catch(() => { /* the boxes stay empty: the cashier types the customer */ });
+  }, [firstSaleId]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const setCustomer = (k: string, v: string) => { custTouched.current = true; edited(); setCust((o) => ({ ...o, [k]: v })); setErrs((o) => { const n = { ...o }; delete n[k]; delete n.nationalId; delete n.passportNumber; return n; }); };
   // The total is the sold pieces only; a piece that was not sold (or is unknown) adds nothing and blocks the save until it is removed.
   const returnTotal: number | null = infos.length === 0 ? null : infos.reduce((sum, i) => sum + (i.sold && i.total !== null ? i.total : 0), 0);
   const blocked = !edit && infos.some((i) => i.loading || i.unknown || !i.sold || i.total === null);
@@ -131,13 +143,15 @@ export function ReturnForm({ close, reload, tr, row }: CustomFormProps) {
     else if (isUser && date > today()) e.date = fe(tr, "invalid");        // a User cannot date a return after today (the backend refuses it too)
     if (pieces.length === 0) e.pieceCode = fe(tr, "required");
     else if (blocked) e.pieces = L("احذف القطع التي لم تُبَع أو غير الموجودة قبل الحفظ، وانتظر انتهاء التحميل.", "Remove the pieces that were not sold or do not exist before saving, and wait for loading to finish.");
+    if (!edit) { const rules = customerRules(tr); for (const k of ["customerPhone", "customerName", "nationalId", "passportNumber"]) { const m = rules[k](String(cust[k] ?? "").trim(), cust); if (m) e[k] = m; } }
     if (refundShown) Object.assign(e, payErrorTexts(tr, payCodes, rt("refundRequired")));
     if (refundShown && !blocked && notEqual && !Object.keys(payCodes).length) e.sum = mustEqual(requiredTotal!, paidNow);   // not higher and not lower: the server refuses it too   // the refund block shows only once branch, date and a piece are right: an error nobody can see is never counted
     setErrs(e);
     if (Object.keys(e).length) { setGeneral(t("common", "couldNotSave", { count: Object.keys(e).length })); revealFirstError(); return; }
     setSaving(true);
     const refund = { ...(cash.trim() !== "" ? { cashRefund: typedPiastres(cash.trim()) } : {}), bankPayments: sentBanks(banks) };
-    const body = edit ? refund : { branchId, date, pieceCodes: pieces, ...refund };   // an edit sends only the refund
+    const customer = { customerPhone: cust.customerPhone.trim(), customerName: cust.customerName.trim(), ...(cust.nationalId.trim() ? { nationalId: cust.nationalId.trim() } : {}), ...(cust.passportNumber.trim() ? { passportNumber: cust.passportNumber.trim() } : {}) };
+    const body = edit ? refund : { branchId, date, pieceCodes: pieces, ...customer, ...refund };   // an edit sends only the refund
     try {
       const saved = await api(edit ? `/returns/${edit.id}` : "/returns", { method: edit ? "PUT" : "POST", body, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
@@ -153,7 +167,7 @@ export function ReturnForm({ close, reload, tr, row }: CustomFormProps) {
       else for (const f of (x.error.fields as any[]) ?? []) {
         const payKey = paymentKeyOf(f.field, banks, "cashRefund");
         if (payKey) own[payKey] = payKey === "sum" && f.message === "required" ? rt("refundRequired") : texts[f.field];
-        else if (["branchId", "date"].includes(f.field)) own[f.field] = texts[f.field];
+        else if (["branchId", "date", "customerPhone", "customerName", "nationalId", "passportNumber"].includes(f.field)) own[f.field] = texts[f.field];
         else if (f.field === "pieceCodes") own.pieces = texts[f.field];
       }
       if (key !== "refundAboveLinePrice" && !Object.keys(own).length) setGeneral(errorText(x.error));   // no field named: say it once
@@ -247,6 +261,10 @@ export function ReturnForm({ close, reload, tr, row }: CustomFormProps) {
           ))}
           {errs.pieces && <div className="px-3 pb-3">{errLine(errs.pieces)}</div>}
         </Group>
+
+        {!edit && <Group title={L("العميل", "Customer")}>
+          <div className="p-3" data-k="customer"><CustomerBoxes tr={tr} v={cust} set={setCustomer} errors={errs} /></div>
+        </Group>}
 
         {refundShown && (
           <div id="sec-refund" className="grid gap-4">

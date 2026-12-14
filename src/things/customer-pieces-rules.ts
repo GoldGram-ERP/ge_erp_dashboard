@@ -1,8 +1,8 @@
 // Pure rules of the Returned pieces screen: the form read, the price preview lines, the find box, and the label HTML.
 // The shop BUYS the returned piece (owner, 2026-11-05): the form sends branch, the items with their counts (one or many: owner, 2026-11-10), the
-// payment (cash + bank rows) and the optional description, customer name and phone. Karat, weight, code and price are never sent: the backend works them out (GET /customer-pieces/buy-price).
+// payment (cash + bank rows), the optional description and the customer (owner, 2026-12-14: name, phone and a National ID or a passport, all required). Karat, weight, code and price are never sent: the backend works them out (GET /customer-pieces/buy-price).
 import { esc, labelGramsText, latinNumber, piastresText, typedPiastres } from "@/lib/format";
-import { isPhone } from "@/lib/phone";
+import { isNationalId, isPassport, isPhone, passportText } from "@/lib/phone";
 import type { Row } from "@/lib/engine-types";
 import type { Tr } from "@/lib/t";
 import { bankPaid, cashPaid, paymentErrors, sentBanks, type Bank } from "./sales-invoices-math";
@@ -16,7 +16,7 @@ const CODE = /^[A-Za-z0-9 .]{1,20}$/;             // the backend's pattern for a
 export type ItemRow = { itemId: string; quantity: string };
 export const blankItem = (): ItemRow => ({ itemId: "", quantity: "1" });
 
-export type PieceForm = { branchId?: string; items: ItemRow[]; description: string; customerName: string; customerPhone: string; cash: string; banks: Bank[] };
+export type PieceForm = { branchId?: string; items: ItemRow[]; description: string; customerName: string; customerPhone: string; nationalId?: string; passportNumber?: string; cash: string; banks: Bank[] };
 
 /** The count typed: a whole number from 1 to 100, Arabic digits read as Latin. null = not valid (the preview waits). */
 export function readQuantity(typed: unknown): number | null {
@@ -60,7 +60,14 @@ export function readPiece(v: PieceForm, needsBranch: boolean, total: number | nu
   const text = (k: "description" | "customerName") => { const s = v[k].trim(); if (s.length > TEXT_MAX) errors[k] = "tooLong"; return s; };
   const description = text("description"), customerName = text("customerName");
   const customerPhone = latinNumber(v.customerPhone).trim();
-  if (customerPhone && !isPhone(customerPhone)) errors.customerPhone = "phoneInvalid";
+  // The customer is required (owner, 2026-12-14), as on the Sales desk: name, phone and exactly one of the National ID and the passport.
+  if (!customerName) errors.customerName = "required";
+  if (!customerPhone) errors.customerPhone = "required"; else if (!isPhone(customerPhone)) errors.customerPhone = "phoneInvalid";
+  const nationalId = latinNumber(v.nationalId ?? "").trim(), passportNumber = passportText(v.passportNumber ?? "");
+  if (!nationalId && !passportNumber) { errors.nationalId = "required"; errors.passportNumber = "required"; }
+  else if (nationalId && passportNumber) { errors.nationalId = "idOneOnly"; errors.passportNumber = "idOneOnly"; }
+  else if (nationalId && !isNationalId(nationalId)) errors.nationalId = "nationalIdInvalid";
+  else if (passportNumber && !isPassport(passportNumber)) errors.passportNumber = "passportInvalid";
   Object.assign(errors, paymentErrors(v.cash, v.banks, "any"));
   if (!errors.sum && !Object.keys(errors).some((k) => /^(cash|bank)/.test(k))) {
     if (total === null) errors.sum = "noPrice";
@@ -71,7 +78,7 @@ export function readPiece(v: PieceForm, needsBranch: boolean, total: number | nu
   return { errors, payload: {
     ...(needsBranch ? { branchId: v.branchId } : {}), items: v.items.map((row) => ({ itemId: row.itemId, quantity: readQuantity(row.quantity) })),
     ...(cash !== "" ? { cash: typedPiastres(cash) } : {}), bankPayments: sentBanks(v.banks),
-    ...(description ? { description } : {}), ...(customerName ? { customerName } : {}), ...(customerPhone ? { customerPhone } : {}),
+    ...(description ? { description } : {}), customerName, customerPhone, ...(nationalId ? { nationalId } : {}), ...(passportNumber ? { passportNumber } : {}),
   } };
 }
 

@@ -250,7 +250,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const rec = useQuery<Rec>({ queryKey: key, queryFn: () => api(`/price-requests/${row.id}`) });
   const full: Rec = { ...row, ...(rec.data ?? {}) };
   const [text, setText] = useState("");
-  type Act = "preliminary" | "accepted" | "rejected" | "subAccepted" | "subRejected" | "cancel" | "note";
+  type Act = "preliminary" | "accepted" | "rejected" | "subAccepted" | "subRejected" | "cancel" | "note" | "reservationDone";
   const [busy, setBusy] = useState<"" | Act>("");
   const [form, setForm] = useState<"" | "outcome" | "sub" | "fulfil">("");   // main's outcome / new-attempt forms, and "Done" (owner, 2026-12-07), hosted in this sheet
   const [fail, setFail] = useState("");
@@ -258,7 +258,8 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const notes: Rec[] = Array.isArray(full.notes) ? full.notes : [];
   // After an accepted attempt the request is about the attempt's items.
   const lines: Rec[] = Array.isArray(full.acceptedLines ?? full.lines) ? (full.acceptedLines ?? full.lines) : [];
-  const weight = full.kind === "confirm_weight";   // an accepted attempt of it is a preliminary confirmation: the sender still picks the outcome
+  const weight = true;   // an accepted attempt of either kind is a preliminary confirmation (owner, 2026-12-14): the sender still picks the outcome
+  const reservation = full.kind === "confirm_reservation";
   const subs: Rec[] = Array.isArray(full.subRequests) ? full.subRequests : [];
   const waiting = subs.find((s) => s.status === "pending");
   const reload = () => { void qc.invalidateQueries({ queryKey: ["thing", "price-requests"] }); };
@@ -276,12 +277,13 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
     try {
       const answer = what === "note" ? await api<Rec>(`/price-requests/${row.id}/notes`, { method: "POST", body: note, saveKey: saveKey.current })
         : what === "cancel" ? await api<Rec>(`/price-requests/${row.id}/cancel`, { method: "PUT", saveKey: saveKey.current })
+        : what === "reservationDone" ? await api<Rec>(`/price-requests/${row.id}/fulfilment`, { method: "PUT", body: { all: true }, saveKey: saveKey.current })
         : what === "subAccepted" || what === "subRejected" ? await api<Rec>(`/price-requests/${row.id}/sub-requests/${waiting?.id}/decision`, { method: "PUT", body: { status: what === "subAccepted" ? "accepted" : "rejected", ...note }, saveKey: saveKey.current })
         : await api<Rec>(`/price-requests/${row.id}/decision`, { method: "PUT", body: { status: what, ...note }, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
       if (answer && typeof answer === "object" && "id" in answer) qc.setQueryData(key, answer);
       reload();
-      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: weight ? L("المحاولة اتأكدت مبدئيًا.", "New attempt confirmed preliminarily.") : L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
+      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: weight ? L("المحاولة اتأكدت مبدئيًا.", "New attempt confirmed preliminarily.") : L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), reservationDone: L("اتسجل: اتعملت فاتورة الحجز.", "Saved: the reservation invoice was made."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
       setText("");
     } catch (error) {
       setFail(error instanceof ApiFailure ? errorText(error.error) : L("حصلت مشكلة، حاول تاني.", "Something went wrong. Try again."));
@@ -309,7 +311,9 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         {can("canAccept") && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
         {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{weight ? L("تأكيد مبدئي للمحاولة", "Confirm the attempt preliminarily") : L("قبول المحاولة", "Accept the attempt")}</Button>}
         {can("canPickOutcome") && <Button variant="primary" id="prq-outcome" onClick={() => setForm("outcome")}>{L("اختار نتيجة الطلب", "Choose the outcome")}</Button>}
-        {can("canFulfil") && <Button variant="soft" id="prq-fulfil" icon={<Icons.CheckCheck aria-hidden />} onClick={() => setForm("fulfil")}>{L("تم عمل الفاتورة للطلب", "Done: invoice made for this request")}</Button>}
+        {can("canFulfil") && !reservation && <Button variant="soft" id="prq-fulfil" icon={<Icons.CheckCheck aria-hidden />} onClick={() => setForm("fulfil")}>{L("تم عمل الفاتورة للطلب", "Done: invoice made for this request")}</Button>}
+        {/* a reservation request (owner, 2026-12-14): one click marks the whole request as having its reservation invoice made */}
+        {can("canFulfil") && reservation && <Button variant="soft" id="prq-reservation-done" icon={<Icons.CheckCheck aria-hidden />} pending={busy === "reservationDone"} onClick={() => { void (async () => { if (await confirm({ title: L("تم عمل فاتورة الحجز", "Reservation invoice made"), text: L("تسجّل إن فاتورة الحجز اتعملت للطلب ده؟", "Mark that the reservation invoice was made for this request?"), ok: L("تسجيل", "Mark it") })) void act("reservationDone"); })(); }}>{L("تم عمل فاتورة الحجز", "Done: reservation invoice made")}</Button>}
         {draftHref && <Button variant="primary" id="prq-draft" icon={<Icons.FilePlus aria-hidden />} onClick={() => router.push(draftHref)}>{L("اعمل مسودة", "Create a draft")}</Button>}
       </div>
     </div>
