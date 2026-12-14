@@ -2,7 +2,6 @@
 // Buy a returned piece (owner, 2026-11-05): a piece a customer brings back is BOUGHT from them. The form takes the branch, the item and the
 // count; the price is the backend's (GET /customer-pieces/buy-price, shown as a preview: nobody types a price, a weight or a karat) and is
 // paid in full by cash and any number of bank rows (POST /customer-pieces). The answer is one purchase document with its pieces and labels.
-import { PHONE_LENGTH } from "@/lib/phone";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiFailure, keepsKey, newSaveKey } from "@/lib/api";
@@ -14,7 +13,7 @@ import { Icon, toast } from "@/components/engine";
 import { Button } from "@/components/ui";
 import { CopyButton } from "@/components/shell/copy-button";
 import { useMe } from "@/lib/session";
-import { Choice, ErrBox, TextBox, allPages, code6, fe, sg } from "./sales-form-parts";
+import { Choice, CustomerBoxes, ErrBox, TextBox, allPages, code6, fe, sg } from "./sales-form-parts";
 import { itemProblem } from "./purchases-rules";
 import { PaymentBlock, accountOptions, blankBank, payErrorTexts, withoutPayErrors } from "./payment-block";
 import { paymentKeyOf } from "./sales-invoices-math";
@@ -57,7 +56,7 @@ export async function openLabelPrint(tr: Tr, label: CustomerLabel | Promise<Cust
   }
 }
 
-const blank: PieceForm = { branchId: "", items: [blankItem()], description: "", customerName: "", customerPhone: "", cash: "", banks: [blankBank()] };
+const blank: PieceForm = { branchId: "", items: [blankItem()], description: "", customerName: "", customerPhone: "", nationalId: "", passportNumber: "", cash: "", banks: [blankBank()] };
 const itemText = (it: Row) => `${code6(it.itemCode)} · ${it.itemName}`;
 type Preview = { state: "none" } | { state: "loading" } | { state: "ok"; price: BuyPrice } | { state: "refused"; text: string };
 type Answer = { key: string; result: Exclude<Preview, { state: "none" | "loading" }> };
@@ -137,8 +136,9 @@ export function CustomerPieceForm({ close, tr }: CustomFormProps) {
       else if (/^items\.\d+\.itemId$/.test(f.field)) { if (!out[f.field]) out[f.field] = cp(tr, "itemInvalid"); }
       else if (/^items\.\d+\.quantity$/.test(f.field)) out[f.field] = cp(tr, "quantityInvalid");
       else if (f.field === "items") out.items = L("اختر كل صنف مرة واحدة، ولا تزيد القطع كلها عن 100.", "Pick each item once, and keep all the pieces together to 100 or fewer.");
-      else if (f.field === "customerPhone") out.customerPhone = cp(tr, "phoneInvalid");
-      else if (f.field === "description" || f.field === "customerName") out[f.field] = fe(tr, "tooLong");
+      else if (f.field === "customerPhone") out.customerPhone = f.message === "required" ? fe(tr, "required") : cp(tr, "phoneInvalid");
+      else if (f.field === "nationalId" || f.field === "passportNumber") out[f.field] = fe(tr, f.message === "idOneOnly" ? "idOneOnly" : f.message === "required" ? "required" : f.field === "nationalId" ? "nationalId" : "passport");
+      else if (f.field === "description" || f.field === "customerName") out[f.field] = fe(tr, f.message === "required" ? "required" : "tooLong");
       else if (f.field === "branch") { if (needsBranch) out.branchId = cp(tr, "branchChooseAnother"); else setBanner(cp(tr, "branchInvalid")); }
     }
     if (Object.keys(out).length) setErrs(out);
@@ -153,7 +153,7 @@ export function CustomerPieceForm({ close, tr }: CustomFormProps) {
     // the payment block's own codes get its words; the sum says what is due and what was typed
     const payCodes = Object.fromEntries(Object.entries(r.errors).filter(([k, key]) => PAY_KEY.test(k) || (k === "sum" && key === "required")));
     const paid = total === null ? 0 : total - remainingToPay(total, v.cash, v.banks);
-    const words = (k: string, key: string) => (key === "itemTwice" ? L("هذا الصنف مكرر: زد عدده بدل تكراره.", "This item is already in the list: raise its count instead.") : key === "tooManyPieces" ? L("اختر كل صنف مرة واحدة، ولا تزيد القطع كلها عن 100.", "Pick each item once, and keep all the pieces together to 100 or fewer.") : k === "sum" ? cp(tr, key === "noPrice" ? "payNoPrice" : "payMismatch", { total: piastresText(total), paid: piastresText(paid) }) : key === "phoneInvalid" ? cp(tr, "phoneInvalid") : key === "quantityInvalid" ? cp(tr, "quantityInvalid") : fe(tr, key));
+    const words = (k: string, key: string) => (key === "itemTwice" ? L("هذا الصنف مكرر: زد عدده بدل تكراره.", "This item is already in the list: raise its count instead.") : key === "tooManyPieces" ? L("اختر كل صنف مرة واحدة، ولا تزيد القطع كلها عن 100.", "Pick each item once, and keep all the pieces together to 100 or fewer.") : k === "sum" ? cp(tr, key === "noPrice" ? "payNoPrice" : "payMismatch", { total: piastresText(total), paid: piastresText(paid) }) : key === "phoneInvalid" ? cp(tr, "phoneInvalid") : key === "nationalIdInvalid" ? fe(tr, "nationalId") : key === "passportInvalid" ? fe(tr, "passport") : key === "quantityInvalid" ? cp(tr, "quantityInvalid") : fe(tr, key));
     setErrs({ ...Object.fromEntries(Object.entries(r.errors).filter(([k]) => !(k in payCodes)).map(([k, key]) => [k, words(k, key)])), ...payErrorTexts(tr, payCodes, cp(tr, "amountsRequired")) });
     if (!r.payload) { revealFirstError(); return; }
     setSaving(true);
@@ -260,9 +260,8 @@ export function CustomerPieceForm({ close, tr }: CustomFormProps) {
         {left !== null && <div className="pay-sum"><span className="help">{cp(tr, "leftToPay")}</span><b dir="ltr" id="payLeft" data-left>{piastresText(left)}</b></div>}
       </div>
       <div className="card">
+        <CustomerBoxes tr={tr} v={{ customerName: v.customerName, customerPhone: v.customerPhone, nationalId: v.nationalId ?? "", passportNumber: v.passportNumber ?? "" }} set={(k, x) => set({ [k]: x } as Partial<PieceForm>)} errors={errs} />
         <div className="formgrid">
-          <TextBox name="customerName" label={cp(tr, "customerName")} value={v.customerName} maxLength={TEXT_MAX} error={errs.customerName} onChange={(x) => set({ customerName: x })} />
-          <TextBox name="customerPhone" label={cp(tr, "customerPhone")} help={cp(tr, "phoneHelp")} value={v.customerPhone} maxLength={PHONE_LENGTH} ltr error={errs.customerPhone} onChange={(x) => set({ customerPhone: x })} />
           <TextBox name="description" label={cp(tr, "description")} help={cp(tr, "descriptionHelp")} value={v.description} maxLength={TEXT_MAX} error={errs.description} onChange={(x) => set({ description: x })} />
         </div>
         <div className="formbar">

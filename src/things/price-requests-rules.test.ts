@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, draftHrefOf, draftTypeOfRequest, effectiveKind, expiresText, isRequestDecider, outOfStockIds, outcomeText, readFulfilForm, readOutcomeForm, remainingOf,
+  ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, pickableFor, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, draftHrefOf, draftTypeOfRequest, effectiveKind, expiresText, isRequestDecider, outOfStockIds, outcomeText, readFulfilForm, readOutcomeForm, remainingOf,
   readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress, latestAttemptText,
 } from "./price-requests-rules";
 
@@ -83,11 +83,14 @@ describe("the request type", () => {
 describe("the outcome", () => {
   const tr: any = { L, t: (_ns: string, key: string) => key };
   const blank = { outcome: "", customerName: "", customerPhone: "", note: "" };
-  it("four choices: a reservation is no longer one, though an old request keeps its words", () => {
-    expect(PICKABLE_OUTCOMES.map((o) => outcomeText(L, o))).toEqual(["Sale", "Handover", "Delivery", "Customer order"]);
+  it("a weight request picks three (sale, handover, customer order), a reservation request two; an old delivery keeps its words (owner, 2026-12-14)", () => {
+    expect(pickableFor("confirm_weight").map((o) => outcomeText(L, o))).toEqual(["Sale", "Handover", "Customer order"]);
+    expect(pickableFor("confirm_reservation").map((o) => outcomeText(L, o))).toEqual(["Reservation", "Reservation with delivery"]);
+    expect(PICKABLE_OUTCOMES).toHaveLength(5);
+    expect(OUTCOMES.map((o) => outcomeText(L, o))).toContain("Delivery");
     expect(OUTCOMES.map((o) => outcomeText(L, o))).toContain("Reservation");
     expect(Object.keys(readOutcomeForm(tr, blank).errors)).toEqual(["outcome"]);
-    expect(Object.keys(readOutcomeForm(tr, { ...blank, outcome: "reservation" }).errors)).toEqual(["outcome"]);
+    expect(Object.keys(readOutcomeForm(tr, { ...blank, outcome: "refund" }).errors)).toEqual(["outcome"]);
   });
   it("the first four send only the choice, whatever was typed", () => {
     expect(readOutcomeForm(tr, { ...blank, outcome: "sale", customerName: "x" }).payload).toEqual({ outcome: "sale" });
@@ -157,6 +160,8 @@ describe("the type of a request with an item out of stock (owner, 2026-12-07)", 
 describe("the draft an accepted request opens (owner, 2026-12-07)", () => {
   it("a reservation confirmation is a reservation; a weight confirmation follows the outcome", () => {
     expect(draftTypeOfRequest("confirm_reservation", null)).toBe("reservation");
+    expect(draftTypeOfRequest("confirm_reservation", "reservation")).toBe("reservation");
+    expect(draftTypeOfRequest("confirm_reservation", "reservation_delivery")).toBe("shipping");
     expect(draftTypeOfRequest("confirm_weight", "sale")).toBe("sale");
     expect(draftTypeOfRequest("confirm_weight", "handover")).toBe("handover");
     expect(draftTypeOfRequest("confirm_weight", "delivery")).toBe("shipping");

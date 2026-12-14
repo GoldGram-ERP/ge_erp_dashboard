@@ -124,11 +124,11 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
         </Section>
         {/* who bought the pieces: from the sale each came from (owner, 2026-11-29); one box per sale */}
         {((r.customers ?? []) as Row[]).map((c, i, all) => (
-          <Section key={String(c.salesInvoiceId)} title={all.length > 1 ? `${L("العميل", "Customer")} ${i + 1}` : L("العميل", "Customer")}>
+          <Section key={String(c.salesInvoiceId ?? i)} title={all.length > 1 ? `${L("العميل", "Customer")} ${i + 1}` : L("العميل", "Customer")}>
             <Kv k={si("customerName")}>{c.customerName || "—"}</Kv>
             <Kv k={si("customerPhone")}><Ltr>{c.customerPhone || "—"}</Ltr></Kv>
             <Kv k={si("nationalId")}><Ltr>{c.nationalId || "—"}</Ltr></Kv>
-            <Kv k={L("رقم فاتورة البيع", "Sales invoice no.")}><Ltr>{code6(c.invoiceNumber)}</Ltr></Kv>
+            {c.invoiceNumber != null && <Kv k={L("رقم فاتورة البيع", "Sales invoice no.")}><Ltr>{code6(c.invoiceNumber)}</Ltr></Kv>}
             {/* each customer's own pieces sit under that customer, so two buyers never mix (owner, 2026-12-14) */}
             {((c.pieceCodes ?? []) as string[]).map((code) => {
               const i = codesOf(r).indexOf(code);
@@ -152,7 +152,8 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
   const base = config.record!;
   const PieceKv = ({ l }: { l: Row }) => <Kv k={String(l.itemName || "")}><Ltr>{l.pieceCode}</Ltr> · <Ltr>{l.karat}</Ltr> · <Ltr>{piastresText(l.refund)}</Ltr> {sourceTag(String(l.source))}</Kv>;
   // The pieces of one customer box: a sold piece goes under the buyer of its sale, outside pieces under the only outside customer. A piece that cannot be matched is listed apart, never under the wrong customer.
-  const piecesOf = (r: Row, c: Row) => ((r.lines ?? []) as Row[]).filter((l) => (c.saleNumber != null
+  // A return invoice holds ONE customer (owner, 2026-12-14): every piece is theirs. An older invoice with several buyers is split by the sale of each piece.
+  const piecesOf = (r: Row, c: Row) => ((r.lines ?? []) as Row[]).filter((l) => (((r.customers ?? []) as Row[]).length === 1 ? true : c.saleNumber != null
     ? l.source === "sales" && l.saleNumber === c.saleNumber
     : l.source === "outside" && ((r.customers ?? []) as Row[]).filter((x) => x.saleNumber == null).length === 1));
   const leftOver = (r: Row) => ((r.lines ?? []) as Row[]).filter((l) => !((r.customers ?? []) as Row[]).some((c) => piecesOf(r, c).includes(l)));

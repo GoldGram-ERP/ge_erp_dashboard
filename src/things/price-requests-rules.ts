@@ -42,11 +42,15 @@ export const requestStatusTone = (status: string): "good" | "warn" | "off" | "in
   status === "accepted" ? "good" : status === "pending" ? "warn" : status === "preliminary" ? "info" : "off";
 
 /** What the requester makes of a preliminarily confirmed request; customer_order also makes a customer order. */
-export const OUTCOMES = ["sale", "reservation", "handover", "delivery", "customer_order"] as const;
+export const OUTCOMES = ["sale", "reservation", "reservation_delivery", "handover", "delivery", "customer_order"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
-export const outcomeText = (L: L, outcome: string): string => (outcome === "customer_order" ? L("طلب عميل", "Customer order") : requestKindText(L, outcome));
-/** What may be picked now: not a reservation (owner, 2026-12-01). A request saved with it before keeps its words. */
-export const PICKABLE_OUTCOMES = ["sale", "handover", "delivery", "customer_order"] as const satisfies readonly Outcome[];
+export const outcomeText = (L: L, outcome: string): string => (outcome === "customer_order" ? L("طلب عميل", "Customer order") : outcome === "reservation_delivery" ? L("حجز - توصيل", "Reservation with delivery") : requestKindText(L, outcome));
+/** What may be picked now (owner, 2026-12-14; the backend's pickableFor): a confirm weight picks a sale, a handover (تسليم) or a customer order; a confirm reservation picks a
+ *  reservation (حجز) or a reservation with delivery (حجز - توصيل). A request saved with a delivery outcome before keeps its words. */
+export const WEIGHT_OUTCOMES = ["sale", "handover", "customer_order"] as const satisfies readonly Outcome[];
+export const RESERVATION_OUTCOMES = ["reservation", "reservation_delivery"] as const satisfies readonly Outcome[];
+export const PICKABLE_OUTCOMES = [...WEIGHT_OUTCOMES, ...RESERVATION_OUTCOMES] as const satisfies readonly Outcome[];
+export const pickableFor = (kind: unknown): readonly Outcome[] => (kind === "confirm_reservation" ? RESERVATION_OUTCOMES : WEIGHT_OUTCOMES);
 export const isOutcome = (v: string): v is Outcome => (PICKABLE_OUTCOMES as readonly string[]).includes(v);
 
 /** The page of the customer order a request became, for a person with the Customer orders screen; otherwise none (the number alone is shown). */
@@ -152,7 +156,8 @@ export function readOutcomeForm(tr: Tr, form: OutcomeForm): { errors: Record<str
  *  sender picked (sale, handover, delivery = shipping). A customer order, or no outcome, opens no draft: null. */
 export type DraftType = "sale" | "handover" | "shipping" | "reservation";
 export const draftTypeOfRequest = (kind: string, outcome: string | null | undefined): DraftType | null => {
-  if (kind === "confirm_reservation") return "reservation";
+  // The outcome the sender picked (owner, 2026-12-14): حجز opens a reservation draft, حجز - توصيل a shipping draft; an older accepted one with none is a reservation.
+  if (kind === "confirm_reservation") return outcome === "reservation_delivery" ? "shipping" : "reservation";
   if (kind !== "confirm_weight") return null;
   return ({ sale: "sale", handover: "handover", delivery: "shipping" } as Record<string, DraftType>)[String(outcome ?? "")] ?? null;
 };

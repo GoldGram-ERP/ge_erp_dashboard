@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { customerLabelHtml, isBlankFind, narrow, pageOf, previewLines, previewTotals, readFind, readItems, readPiece, readQuantity, remainingToPay } from "./customer-pieces-rules";
 
 const tr = { t: (_ns: string, key: string, v?: Record<string, unknown>) => (key === "purchaseCoding.karatShort" ? `${v?.karat}K` : key === "purchaseCoding.gram" ? "g" : key) };
-const base = { items: [{ itemId: "i1", quantity: "3" }], description: " ring ", customerName: " Mona ", customerPhone: "٠١٠١٢٣٤٥٦٧٨", cash: "", banks: [] };
+const base = { items: [{ itemId: "i1", quantity: "3" }], description: " ring ", customerName: " Mona ", customerPhone: "٠١٠١٢٣٤٥٦٧٨", nationalId: "29001011234567", cash: "", banks: [] };
 const TOTAL = 5348439;   // 21K buy 4,050.00/g + cashback 25.00/g, 4.375 g, three pieces: 3 x 17,828.13 (one piece = 17,828.125 half up)
 
 describe("returned piece form (bought from the customer)", () => {
@@ -14,13 +14,21 @@ describe("returned piece form (bought from the customer)", () => {
   });
   it("sends item, quantity, the payment in piastres and the optional texts trimmed; never a category, karat, weight, code or price", () => {
     const r = readPiece({ ...base, cash: "10000", banks: [{ bankAccountId: "a1", amount: "43484.39" }] }, false, TOTAL);
-    expect(r.payload).toEqual({ items: [{ itemId: "i1", quantity: 3 }], cash: 1000000, bankPayments: [{ bankAccountId: "a1", amount: 4348439 }], description: "ring", customerName: "Mona", customerPhone: "01012345678" });
+    expect(r.payload).toEqual({ items: [{ itemId: "i1", quantity: 3 }], cash: 1000000, bankPayments: [{ bankAccountId: "a1", amount: 4348439 }], description: "ring", customerName: "Mona", customerPhone: "01012345678", nationalId: "29001011234567" });
     for (const k of ["categoryId", "karat", "weight", "code", "price", "total"]) expect(r.payload).not.toHaveProperty(k);
   });
-  it("bank only and cash only both pay the total; the optional texts may be empty", () => {
-    const bare = { ...base, description: "", customerName: "", customerPhone: "" };
-    expect(readPiece({ ...bare, cash: "53484.39" }, false, TOTAL).payload).toEqual({ items: [{ itemId: "i1", quantity: 3 }], cash: 5348439, bankPayments: [] });
-    expect(readPiece({ ...bare, banks: [{ bankAccountId: "a1", amount: "53484.39" }] }, false, TOTAL).payload).toEqual({ items: [{ itemId: "i1", quantity: 3 }], bankPayments: [{ bankAccountId: "a1", amount: 5348439 }] });
+  it("bank only and cash only both pay the total; the description may be empty", () => {
+    const bare = { ...base, description: "" };
+    expect(readPiece({ ...bare, cash: "53484.39" }, false, TOTAL).payload).toEqual({ items: [{ itemId: "i1", quantity: 3 }], cash: 5348439, bankPayments: [], customerName: "Mona", customerPhone: "01012345678", nationalId: "29001011234567" });
+    expect(readPiece({ ...bare, banks: [{ bankAccountId: "a1", amount: "53484.39" }] }, false, TOTAL).payload).toEqual({ items: [{ itemId: "i1", quantity: 3 }], bankPayments: [{ bankAccountId: "a1", amount: 5348439 }], customerName: "Mona", customerPhone: "01012345678", nationalId: "29001011234567" });
+  });
+  it("the customer is required: name, phone and exactly one of the National ID and the passport (owner, 2026-12-14)", () => {
+    const ok = { ...base, cash: "53484.39" };
+    expect(readPiece({ ...ok, customerName: "", customerPhone: "" }, false, TOTAL).errors).toEqual({ customerName: "required", customerPhone: "required" });
+    expect(readPiece({ ...ok, nationalId: "" }, false, TOTAL).errors).toEqual({ nationalId: "required", passportNumber: "required" });
+    expect(readPiece({ ...ok, passportNumber: "A1234567" }, false, TOTAL).errors).toEqual({ nationalId: "idOneOnly", passportNumber: "idOneOnly" });
+    expect(readPiece({ ...ok, nationalId: "123" }, false, TOTAL).errors).toEqual({ nationalId: "nationalIdInvalid" });
+    expect(readPiece({ ...ok, nationalId: "", passportNumber: "a-1234 567" }, false, TOTAL).payload).toMatchObject({ passportNumber: "A1234567" });
   });
   it("the payment must equal the total: short, over, nothing, and no price yet are each refused", () => {
     expect(readPiece({ ...base, cash: "53484.38" }, false, TOTAL).errors).toEqual({ sum: "mismatch" });
