@@ -345,14 +345,14 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
           </Row> : null}
         </Group>
         <Group title={L("الأصناف", "Items")}>
-          {lines.map((l, i) => <Row key={i}><RequestLine line={l} /></Row>)}
+          {lines.map((l, i) => <Row key={i}><RequestLine line={l} reservation={reservation} /></Row>)}
         </Group>
         {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
           {[...subs].reverse().map((s) => (
             <Row key={String(s.id)}>
               <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(subStatusOf(String(s.status), String(full.status)))}>{requestStatusText(L, subStatusOf(String(s.status), String(full.status)))}</Chip></span>
               <div className="hm-grp my-1.5">
-                {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} /></div>)}
+                {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} reservation={reservation} /></div>)}
               </div>
               {s.note ? <p className="mt-0.5 whitespace-pre-wrap">{String(s.note)}</p> : null}
               {s.decisionNote ? <p className="mt-0.5 whitespace-pre-wrap">{s.decidedByName}: {String(s.decisionNote)}</p> : null}
