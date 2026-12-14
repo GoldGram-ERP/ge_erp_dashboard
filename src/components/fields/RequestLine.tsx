@@ -4,7 +4,7 @@ import { intText } from "@/lib/format";
 import { useT } from "@/lib/t";
 import { Chip } from "@/components/hallmark";
 
-/** One item of a request or of a new attempt: its name and count. The deciders also get (the backend sends them to nobody else) the
+/** (Redeploy nudge 2026-12-14.) One item of a request or of a new attempt: its name and count. The deciders also get (the backend sends them to nobody else) the
  *  branch's stock of it now and its pieces in requests accepted today, less the ones the requester said were sold ("Done", owner 2026-12-07). An accepted line also
  *  says how many of its pieces were sold. */
 export function RequestLine({ line, reservation = false }: { line: Row; reservation?: boolean }) {   // the backend sends acceptedNotSold null on a reservation request (owner, 2026-12-14): no "accepted today" chip there
