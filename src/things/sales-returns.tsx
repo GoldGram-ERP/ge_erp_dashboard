@@ -129,12 +129,13 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
             <Kv k={si("customerPhone")}><Ltr>{c.customerPhone || "—"}</Ltr></Kv>
             <Kv k={si("nationalId")}><Ltr>{c.nationalId || "—"}</Ltr></Kv>
             <Kv k={L("رقم فاتورة البيع", "Sales invoice no.")}><Ltr>{code6(c.invoiceNumber)}</Ltr></Kv>
-            {all.length > 1 && <Kv k={m("pieceCode")}><Ltr>{((c.pieceCodes ?? []) as string[]).join("، ")}</Ltr></Kv>}
+            {/* each customer's own pieces sit under that customer, so two buyers never mix (owner, 2026-12-14) */}
+            {((c.pieceCodes ?? []) as string[]).map((code) => {
+              const i = codesOf(r).indexOf(code);
+              return <Kv key={code} k={m("pieceCode")}><Ltr>{code}</Ltr>{r.lines?.[i] ? <> · <Ltr>{piastresText(r.lines[i].refundTotal)}</Ltr></> : null} {sourceTag("sales")}</Kv>;
+            })}
           </Section>
         ))}
-        <Section title={L("القطع المرتجعة", "Returned pieces")}>
-          {codesOf(r).map((code, i) => <Kv key={code} k={`${m("pieceCode")} ${codesOf(r).length > 1 ? i + 1 : ""}`}><Ltr>{code}</Ltr>{r.lines?.[i] ? <> · <Ltr>{piastresText(r.lines[i].refundTotal)}</Ltr></> : null} {sourceTag("sales")}</Kv>)}
-        </Section>
         <Section title={m("refund")}>
           <Kv k={m("cashRefund")}><Ltr>{piastresText(r.cashRefund)}</Ltr></Kv>
           <BankKvs tr={tr} rows={r.bankPayments} names={r.bankNames} />
@@ -149,6 +150,12 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
   // The details of a purchase of returned pieces we did not sell (kind outside, owner 2026-12-13): the same data as its print, read from
   // /returns/outside/:id. It has no edit and no delete here; those pieces are managed on the "returned pieces" tab.
   const base = config.record!;
+  const PieceKv = ({ l }: { l: Row }) => <Kv k={String(l.itemName || "")}><Ltr>{l.pieceCode}</Ltr> · <Ltr>{l.karat}</Ltr> · <Ltr>{piastresText(l.refund)}</Ltr> {sourceTag(String(l.source))}</Kv>;
+  // The pieces of one customer box: a sold piece goes under the buyer of its sale, outside pieces under the only outside customer. A piece that cannot be matched is listed apart, never under the wrong customer.
+  const piecesOf = (r: Row, c: Row) => ((r.lines ?? []) as Row[]).filter((l) => (c.saleNumber != null
+    ? l.source === "sales" && l.saleNumber === c.saleNumber
+    : l.source === "outside" && ((r.customers ?? []) as Row[]).filter((x) => x.saleNumber == null).length === 1));
+  const leftOver = (r: Row) => ((r.lines ?? []) as Row[]).filter((l) => !((r.customers ?? []) as Row[]).some((c) => piecesOf(r, c).includes(l)));
   const readDetails = (r: Row) => <>
     <Section title={m("details")}>
       <Kv k={r.kind === "outside" ? L("رقم الفاتورة", "Invoice number") : m("returnNumber")}><Ltr>{code6(r.returnNumber)}</Ltr></Kv><Kv k={si("branch")}>{r.branchName ?? ""}</Kv>
@@ -158,11 +165,13 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
       <Section key={i} title={all.length > 1 ? `${L("العميل", "Customer")} ${i + 1}` : L("العميل", "Customer")}>
         <Kv k={si("customerName")}>{c.customerName || "—"}</Kv>
         <Kv k={si("customerPhone")}><Ltr>{c.customerPhone || "—"}</Ltr></Kv>
+        {c.saleNumber != null && <Kv k={L("رقم فاتورة البيع", "Sales invoice no.")}><Ltr>{code6(c.saleNumber)}</Ltr></Kv>}
+        {piecesOf(r, c).map((l) => <PieceKv key={String(l.pieceCode)} l={l} />)}
       </Section>
     ))}
-    <Section title={L("القطع", "Pieces")}>
-      {((r.lines ?? []) as Row[]).map((l) => <Kv key={String(l.pieceCode)} k={String(l.itemName || "")}><Ltr>{l.pieceCode}</Ltr> · <Ltr>{l.karat}</Ltr> · <Ltr>{piastresText(l.refund)}</Ltr> {sourceTag(String(l.source))}</Kv>)}
-    </Section>
+    {leftOver(r).length > 0 && <Section title={L("القطع", "Pieces")}>
+      {leftOver(r).map((l) => <PieceKv key={String(l.pieceCode)} l={l} />)}
+    </Section>}
     <Section title={m("refund")}>
       {((r.payments ?? []) as Row[]).map((p, i) => <Kv key={i} k={p.kind === "cash" ? m("cashRefund") : String(p.label ?? "")}><Ltr>{piastresText(p.amount)}</Ltr></Kv>)}
       <Kv k={m("refundTotal")}><Ltr>{piastresText(r.total)}</Ltr></Kv>
