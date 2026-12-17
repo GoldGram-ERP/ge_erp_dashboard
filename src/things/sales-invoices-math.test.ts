@@ -3,9 +3,9 @@ import { bankPaid, bankRest, bankRowErrors, cashRest, formRowOfRefusal, linePric
 import { pricePerGram } from "./item-math";
 
 describe("sales invoice sums are exact piastres", () => {
-  it("percent discount rounds half up on whole piastres", () => {
-    expect(readDiscount("percent", "15", 12345)).toMatchObject({ value: 1852, tooBig: false, sent: { kind: "percent", value: 15 } }); // 1851.75 -> 1852
-    expect(readDiscount("percent", "10", 5)).toMatchObject({ value: 1 });                                                           // 0.5 -> 1
+  it("percent discount is cut to the piastre, never rounded up (as the backend)", () => {
+    expect(readDiscount("percent", "15", 12345)).toMatchObject({ value: 1851, tooBig: false, sent: { kind: "percent", value: 15 } }); // 1851.75 -> 1851
+    expect(readDiscount("percent", "10", 5)).toMatchObject({ value: 0 });                                                           // 0.5 -> 0
     expect(readDiscount("percent", "10", 4).value).toBe(0);                                                                         // 0.4 -> 0
     expect(readDiscount("percent", "101", 100).invalid).toBe(true);
     expect(readDiscount("percent", "١٠", 1000).value).toBe(100);                                                                    // Arabic digits

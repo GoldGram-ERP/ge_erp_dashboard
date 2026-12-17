@@ -208,6 +208,12 @@
     "en": "A price-protected draft accepts a payment a little above the total, up to the \"customer paid more\" allowance; the Price protection settings now read \"Allowed if the customer paid less\" and \"Allowed if the customer paid more\".",
     "ar": "المسودة اللي عليها حماية سعر بقت تقبل مدفوع أكتر من الإجمالي شوية، لحد «المسموح لو العميل دفع أكتر». وإعدادات حماية السعر بقت مكتوبة «المسموح لو العميل دفع أقل» و«المسموح لو العميل دفع أكتر».",
     "route": "/sales/desk"
+   },
+   {
+    "kind": "better",
+    "en": "Sales totals now keep their exact piastres: no more rounding to the whole pound, and the workmanship shows exactly (2.5 g x 105.00 = 262.50).",
+    "ar": "إجمالي المبيعات بقى بيظهر بالقروش بالظبط من غير تقريب للجنيه، والمصنعية بتظهر زي ما هي (٢٫٥ جم × ١٠٥٫٠٠ = ٢٦٢٫٥٠).",
+    "route": "/sales/invoices"
    }
   ]
  },
