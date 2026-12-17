@@ -16,7 +16,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const makingBase = (lines: any[]) => sum(lines.map((l) => l.makingCharge));
 
 // kind "amount": typed money (piastres). kind "percent": a whole percent 0..100 of the making charge,
-// half up on whole piastres: (2 x base x percent + 100) / 200, in BigInt so no float ever sees it.
+// cut to the piastre like the backend (owner, 2026-12-17: no rounding): base x percent / 100, in BigInt so no float ever sees it.
 // -> { invalid, value (piastres taken off), tooBig, sent: {kind, value}|undefined }
 export function readDiscount(kind: string, typed: unknown, base: number): { invalid: boolean; value: number; tooBig: boolean; sent?: { kind: string; value: number } } {
   const text = String(typed ?? "").trim();
@@ -26,7 +26,7 @@ export function readDiscount(kind: string, typed: unknown, base: number): { inva
     const s = latinNumber(text);
     invalid = !/^\d+$/.test(s) || Number(s) > 100;
     raw = invalid ? 0 : Number(s);
-    value = invalid ? 0 : Number((BigInt(2) * BigInt(Math.floor(base)) * BigInt(raw) + BigInt(100)) / BigInt(200));
+    value = invalid ? 0 : Number((BigInt(Math.floor(base)) * BigInt(raw)) / BigInt(100));
   } else {
     raw = typedPiastres(text);
     invalid = raw === undefined || raw <= 0;

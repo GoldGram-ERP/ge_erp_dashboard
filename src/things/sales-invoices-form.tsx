@@ -173,7 +173,7 @@ export function SalesInvoiceForm({ close, reload, tr, row, fixedType }: CustomFo
 
   // ── the numbers ──
   const base = makingBase(lines);
-  // The server prices all the pieces at once and rounds the total to a whole pound (POST /sales-invoices/price), the way a Save checks the payments:
+  // The server prices all the pieces at once and cuts the total to the piastre, no pound rounding (POST /sales-invoices/price), the way a Save checks the payments:
   // adding up the price each piece was shown alone gave 118,284 where the invoice is 118,286 (owner, 2026-11-09). Reservation invoices use the reservation's totals.
   const pricedKey = lines.map((l) => l.pieceCode).join("|");
   useEffect(() => {
