@@ -17,7 +17,7 @@ export const generateStaticParams = () => routing.locales.map((locale) => ({ loc
 const BEFORE_PAINT = `try{var s=JSON.parse(localStorage.getItem("ge-erp:ui")).state,d=document.documentElement;if(s.collapsed)d.classList.add("sb-collapsed");var z=[0.9,1,1.1,1.25,1.4][s.textStep];if(z&&z!==1)d.style.zoom=z}catch(e){}`;
 
 // Better Stack real user monitoring (src/lib/rum.ts): production builds only.
-const rumTag = rumSnippet(RUM_TOKEN, DASHBOARD_VERSION, process.env.NODE_ENV);
+const rumTag = rumSnippet(RUM_TOKEN, DASHBOARD_VERSION, process.env.NODE_ENV, process.env.NEXT_PUBLIC_APP_ENV || "production");
 
 export default async function LocaleLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;

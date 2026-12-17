@@ -29,9 +29,10 @@ export const RUM_SCRIPT_ORIGIN = "https://betterstack.net";
 export const RUM_DATA_ORIGIN = "https://*.betterstackdata.com";
 
 // The inline tag for the page head, or null: only production builds report, so local runs and tests stay out.
-export function rumSnippet(token: string | undefined, release: string, nodeEnv: string | undefined): string | null {
+// `environment` keeps the preview's visits (NEXT_PUBLIC_APP_ENV=preview, set on its Cloudflare build) out of production's numbers.
+export function rumSnippet(token: string | undefined, release: string, nodeEnv: string | undefined, environment = "production"): string | null {
   if (!token || nodeEnv !== "production") return null;
   if (!/^[A-Za-z0-9]+$/.test(token)) return null;
-  const init = JSON.stringify({ environment: "production", release });
+  const init = JSON.stringify({ environment, release });
   return `!function(b,e,t,r){b[t]=b[t]||function(...a){(b[t].q=b[t].q||[]).push(a)};b[t].l=+new Date;var s=e.createElement("script");s.async=1;s.crossOrigin="anonymous";s.src="${RUM_SCRIPT_ORIGIN}/b.js?t="+r;(e.head||e.getElementsByTagName("head")[0]).appendChild(s)}(window,document,"betterstack","${token}");betterstack("init",${init});`;
 }

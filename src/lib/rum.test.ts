@@ -11,6 +11,12 @@ describe("Better Stack real user monitoring tag", () => {
     expect(tag).toContain('"environment":"production"');
   });
 
+  test("names the preview as its own environment", () => {
+    const tag = rumSnippet("abc123", "1.0.38", "production", "preview");
+    expect(tag).toContain('"environment":"preview"');
+    expect(tag).not.toContain('"environment":"production"');
+  });
+
   test("is left out of development and test runs, and when there is no token", () => {
     expect(rumSnippet("abc123", "1.0.38", "development")).toBeNull();
     expect(rumSnippet("abc123", "1.0.38", "test")).toBeNull();
