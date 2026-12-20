@@ -4,6 +4,8 @@ import { lowStockOf } from "@/lib/items";
 // Money is whole piastres, weight whole milligrams, as the API sends them.
 export type BoardItem = {
   id: string; itemCode: number; itemName: string; nickname: string | null; karat: string; weightMg: number;
+  /** The item's category (owner, 2026-12-20): the board filters by it. */
+  categoryId: string; categoryName: string;
   workmanshipPerGram: number; cashbackPerGram: number;
   goldValue: number | null; workmanship: number | null; cashback: number | null; total: number | null;
   /** What the shop pays the customer for one piece: gold at the buy price + cashback. */
@@ -91,9 +93,14 @@ export function totalsOf(rows: readonly SelectedRow[]): { workmanship: number; c
 export type StockFilter = "all" | "in" | "out";
 
 /** What a brand card is narrowed by (owner, 2026-11-24): a name, a weight from / to in grams as typed, and (2026-11-25) the stock. */
-export type BrandFilter = { q: string; from: string; to: string; stock: StockFilter };
-export const noFilter: BrandFilter = { q: "", from: "", to: "", stock: "all" };
-export const isFiltering = (f: BrandFilter): boolean => f.q.trim() !== "" || f.from.trim() !== "" || f.to.trim() !== "" || f.stock !== "all";
+/** `category` is a category id, "" for every category (owner, 2026-12-20). */
+export type BrandFilter = { q: string; from: string; to: string; stock: StockFilter; category: string };
+export const noFilter: BrandFilter = { q: "", from: "", to: "", stock: "all", category: "" };
+export const isFiltering = (f: BrandFilter): boolean => f.q.trim() !== "" || f.from.trim() !== "" || f.to.trim() !== "" || f.stock !== "all" || f.category !== "";
+
+/** The categories the loaded items hold, each once, by name: the options of the category box. Nothing without items. */
+export const categoriesOf = (items: readonly { categoryId: string; categoryName: string }[]): { id: string; name: string }[] =>
+  [...new Map(items.map((i) => [i.categoryId, i.categoryName] as const)).entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 
 /** The weight range in whole milligrams. A bound that is empty or not a weight (up to 3 decimals) is ignored; `invalid` when both are given and from is more than to. */
 export function weightBounds(f: Pick<BrandFilter, "from" | "to">): { from?: number; to?: number; invalid: boolean } {
@@ -105,10 +112,11 @@ export function weightBounds(f: Pick<BrandFilter, "from" | "to">): { from?: numb
 const plain = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** The items of a card that match its name box (the item's name or nickname, any letter case), its weight range (both ends included, fractions counted in milligrams) and its stock switch (in: sellable now; out: not). */
-export function filterItems<T extends { itemName: string; nickname: string | null; weightMg: number; sellable?: boolean }>(items: readonly T[], f: BrandFilter): T[] {
+export function filterItems<T extends { itemName: string; nickname: string | null; weightMg: number; sellable?: boolean; categoryId?: string }>(items: readonly T[], f: BrandFilter): T[] {
   const q = plain(f.q);
   const { from, to, invalid } = weightBounds(f);
   if (invalid) return [];
   const stockOk = (i: T) => f.stock === "all" || (f.stock === "in") === (i.sellable === true);
-  return items.filter((i) => (q === "" || plain(i.itemName).includes(q) || plain(i.nickname ?? "").includes(q)) && (from === undefined || i.weightMg >= from) && (to === undefined || i.weightMg <= to) && stockOk(i));
+  const categoryOk = (i: T) => f.category === "" || i.categoryId === f.category;
+  return items.filter((i) => categoryOk(i) && (q === "" || plain(i.itemName).includes(q) || plain(i.nickname ?? "").includes(q)) && (from === undefined || i.weightMg >= from) && (to === undefined || i.weightMg <= to) && stockOk(i));
 }

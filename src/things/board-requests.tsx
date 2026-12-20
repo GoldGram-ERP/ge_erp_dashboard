@@ -11,6 +11,7 @@ import { code6 } from "@/lib/code6";
 import { backendFieldErrors, initialViewState } from "@/lib/fields";
 import { dateTimeText, intText, milligramsText } from "@/lib/format";
 import { useMe } from "@/lib/session";
+import { mayCreateDraft } from "./sales-desk-rules";
 import { useT } from "@/lib/t";
 import { useRouter } from "@/i18n/navigation";
 import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
@@ -296,7 +297,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const any = decides || can("canAddNote") || can("canCancel") || can("canPickOutcome") || can("canSubRequest") || can("canFulfil");
   // After acceptance (owner, 2026-12-07), while pieces are left: "Done" for the requester, the accountant and the admins (the backend's canFulfil); the desk draft
   // only for the requester.
-  const draftHref = can("canFulfil") && full.requesterId === me?.id ? draftHrefOf(full) : null;
+  const draftHref = can("canFulfil") && full.requesterId === me?.id && mayCreateDraft(me) ? draftHrefOf(full) : null;
   const footer = form || !any ? undefined : (
     <div className="flex w-full flex-col gap-2">
       {(decides || can("canAddNote")) && <TextArea id="prq-sheet-note" aria-label={decides ? L("ملاحظة (لازم مع الرفض)", "Note (needed to reject)") : L("الملاحظة", "Note")} placeholder={L("اكتب ملاحظة…", "Write a note…")}

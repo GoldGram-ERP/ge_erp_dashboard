@@ -26,7 +26,7 @@ import { accountOptions, payErrorTexts, withoutPayErrors } from "./payment-block
 import { HmPayRows } from "@/components/ui/HmPayRows";
 import { HmTotals } from "@/components/ui/HmTotals";
 import { PieceScanner } from "./piece-scanner";
-import { LINES_MAX, readCarried, linesLockedOf, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, lockNote, plannedAgainst, readCustomer, readLines, type DeskLine } from "./sales-desk-rules";
+import { LINES_MAX, readCarried, linesLockedOf, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, canCompleteDraft, canCompleteBuyDraft, canConfirmReservation, draftButtons, channelError, channelOptions, defaultChannel, deskTypes, lockNote, plannedAgainst, readCustomer, readLines, mayCreateDraft, type DeskLine } from "./sales-desk-rules";
 import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { HmReceiverFields } from "@/components/fields/HmReceiverFields";
 import { checkReceiver, receiverBody, receiverStateOf, type ReceiverErrors } from "@/lib/receiver";
@@ -717,6 +717,16 @@ export default function DeskOneForm({ row, close, reload, tr }: CustomFormProps)
   const errLine = (m: string | undefined | false) => m ? <p role="alert" className="text-meta font-medium text-danger">{m}</p> : null;
   const completeReady = Boolean((canComplete && draft && allScanned && !dirty && !completeBlock(pp.data, L)) || ((canCompleteBuy || canConfirm) && !dirty));
   const discOn = (may || accountantEdits) && !locked;
+
+  // A new draft by address (/sales/desk?new=draft) without the action (owner, 2026-12-20): a notice, never the blank form. An opened draft is never refused here.
+  if (!row?.id && me && !mayCreateDraft(me)) {
+    return (
+      <div className="hallmark one-desk" data-no-create>
+        <Banner tone="warn" icon={<Icons.TriangleAlert aria-hidden />}>{L("مش مسموحلك تعمل مسودة جديدة. اطلب الصلاحية من الأدمن.", "You can't create a new draft. Ask an Admin for the permission.")}</Banner>
+        <div className="mt-3"><Button variant="soft" size="sm" icon={<Icons.ArrowLeft aria-hidden className="rtl:rotate-180" />} onClick={close}>{d("backToList")}</Button></div>
+      </div>
+    );
+  }
 
   return (
     <div className={`hallmark one-desk${locked ? " is-locked" : ""}`} data-op={operation} data-metal={metal}>

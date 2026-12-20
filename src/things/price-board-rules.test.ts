@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
+import { categoriesOf, filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
 
 const item = (id: string, karat: string, weightMg: number, extra: Partial<BoardItem> = {}): BoardItem => ({
-  id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, workmanshipPerGram: 0, cashbackPerGram: 0,
+  id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, categoryId: "c1", categoryName: "Ingots", workmanshipPerGram: 0, cashbackPerGram: 0,
   goldValue: 100, workmanship: 10, cashback: 4, total: 110, buyTotal: 94, stockCount: 1, stockAvailable: true, sellable: true, ...extra,
 });
 
@@ -141,6 +141,7 @@ describe("a brand card's search and weight range", () => {
     expect(isFiltering({ ...noFilter, q: "  " })).toBe(false);
     expect(isFiltering({ ...noFilter, stock: "in" })).toBe(true);
     expect(isFiltering({ ...noFilter, stock: "out" })).toBe(true);
+    expect(isFiltering({ ...noFilter, category: "c1" })).toBe(true);
   });
 });
 
@@ -189,5 +190,31 @@ describe("canDraft", () => {
   });
   it("buying from the customer: no stock asked", () => {
     expect(canDraft("buy", [{ item: stock(false, 0), count: 5 }])).toBe(true);
+  });
+});
+
+describe("the category filter (owner, 2026-12-20)", () => {
+  const items = [item("Bar 1", "24", 1000, { categoryId: "c1", categoryName: "Ingots" }), item("Coin 8", "21", 8000, { categoryId: "c2", categoryName: "Coins" }), item("Bar 5", "24", 5000, { categoryId: "c1", categoryName: "Ingots", sellable: false })];
+  const names = (f: Partial<typeof noFilter>) => filterItems(items, { ...noFilter, ...f }).map((i) => i.itemName);
+  it("no category shows every item; a category shows only its items", () => {
+    expect(noFilter.category).toBe("");
+    expect(names({})).toEqual(["Bar 1", "Coin 8", "Bar 5"]);
+    expect(names({ category: "c1" })).toEqual(["Bar 1", "Bar 5"]);
+    expect(names({ category: "c2" })).toEqual(["Coin 8"]);
+    expect(names({ category: "nope" })).toEqual([]);
+  });
+  it("combines with the name, the weight and the stock", () => {
+    expect(names({ category: "c1", q: "5" })).toEqual(["Bar 5"]);
+    expect(names({ category: "c1", from: "2" })).toEqual(["Bar 5"]);
+    expect(names({ category: "c1", stock: "in" })).toEqual(["Bar 1"]);
+    expect(names({ category: "c2", stock: "out" })).toEqual([]);
+  });
+  it("the reset brings every item back", () => {
+    expect(filterItems(items, { ...noFilter, category: "c2" }).length).toBe(1);
+    expect(filterItems(items, noFilter).length).toBe(3);
+  });
+  it("lists each category of the board once, by name", () => {
+    expect(categoriesOf(items)).toEqual([{ id: "c2", name: "Coins" }, { id: "c1", name: "Ingots" }]);
+    expect(categoriesOf([])).toEqual([]);
   });
 });

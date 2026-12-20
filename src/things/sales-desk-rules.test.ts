@@ -1,6 +1,6 @@
 import {  describe, expect, it } from "vitest";
 import { noCounterSale } from "@/lib/actions";
-import { linesLockedOf, madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, channelError, channelOptions, defaultChannel, deskTypes, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
+import { linesLockedOf, madeLabels, LINES_MAX, isForeignDraft, mayEditForeignDraft, mayDeleteDraft, seesEveryBranchDrafts, canCompleteDraft, mayCreateDraft, channelError, channelOptions, defaultChannel, deskTypes, lineTakesAccount, linesInStock, lockNote, methodsLeftFor, plannedAgainst, readCustomer, readLines, canCompleteBuyDraft, canConfirmReservation, draftButtons, draftTag, discountCell, paymentMethodsOf } from "./sales-desk-rules";
 
 // The engine's own translator answers the key when a message is missing; the rules are the real ones.
 const tr: any = { t: (_ns: string, key: string, v?: Record<string, unknown>) => (v ? `${key}|${JSON.stringify(v)}` : key) };
@@ -383,5 +383,19 @@ describe("a shipping draft", () => {
     expect(canConfirmReservation(admin, { status: "open", invoiceType: "sale" })).toBe(false);
     expect(canCompleteDraft(admin, "open", false, "shipping")).toBe(false);
     expect(canCompleteDraft(admin, "open", false, "sale")).toBe(true);
+  });
+});
+
+describe("who starts a new draft (owner, 2026-12-20)", () => {
+  it("an Admin and a Super admin always; a plain user only with the action, whatever the business role", () => {
+    expect(mayCreateDraft({ userType: "admin" })).toBe(true);
+    expect(mayCreateDraft({ userType: "super_admin", actions: [] })).toBe(true);
+    expect(mayCreateDraft({ userType: "user", actions: ["create-sales-draft"] })).toBe(true);
+    expect(mayCreateDraft({ userType: "user", actions: [] })).toBe(false);
+    expect(mayCreateDraft({ userType: "user", actions: ["complete-sales-draft"], businessRole: "accountant" } as never)).toBe(false);
+  });
+  it("nobody while the person is unknown", () => {
+    expect(mayCreateDraft(undefined)).toBe(false);
+    expect(mayCreateDraft(null)).toBe(false);
   });
 });
