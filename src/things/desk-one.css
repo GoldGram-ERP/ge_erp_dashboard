@@ -5,13 +5,21 @@
 /* two columns: the work, then the slip (prices, total, breakdown, message); one column on a phone with today's price first */
 .one-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.25rem; align-items: start; }
 .one-work { display: grid; gap: 1rem; min-width: 0; }
-.one-slip { position: sticky; top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+/* The slip fills the whole height of its row, so the pin (the price timer) has room to stay on screen while the page scrolls (owner, 2026-12-20). Before, the whole
+   column was the sticky part: as tall as the page itself, it had no room to move and scrolled away. */
+.one-slip { align-self: stretch; align-content: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.one-pin { position: sticky; top: .75rem; z-index: 5; filter: drop-shadow(0 .625rem .875rem rgb(0 0 0 / .12)); }
 @media (max-width: 1100px) { .one-grid { grid-template-columns: minmax(0, 1fr) 300px; } }
 @media (max-width: 860px) {
   .one-desk .one-grid { display: flex; flex-direction: column; gap: 1rem; }
   .one-desk .one-work, .one-desk .one-slip { display: contents; }
   .one-desk .one-work > *, .one-desk .one-slip > * { order: 2; min-width: 0; }
   .one-desk #sec-prices { order: 1; }
+  /* a phone: the timer comes first and stays at the top as a compact strip while the page scrolls */
+  .one-desk .one-pin { order: 0; top: .5rem; }
+  .one-desk .one-pin svg { width: 2.5rem; height: 2.5rem; }
+  .one-desk .one-pin [role=timer] { font-size: 1.5rem; }
+  .one-desk .one-pin #pp-strip { padding-block: .5rem; }
 }
 
 /* pieces as tiles: a Hallmark soft button shaped as a card (one press adds a line) */

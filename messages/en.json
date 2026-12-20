@@ -1211,7 +1211,9 @@
    "latestOpens": "Latest records: open the Category list",
    "searchPlaceholder": "Search by code or name",
    "qrLabel": "QR label",
-   "qrLabelHint": "Pieces of this category print a QR label instead of the barcode label."
+   "qrLabelHint": "Pieces of this category print a QR label instead of the barcode label.",
+   "isCoin": "Coins category",
+   "isCoinHint": "Items of this category are listed first on the price board."
   },
   "brands": {
    "title": "Brands",

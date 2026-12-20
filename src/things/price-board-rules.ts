@@ -1,4 +1,5 @@
 import { typedMilligrams } from "@/lib/format";
+import { sortRows } from "@/lib/sort";
 import { lowStockOf } from "@/lib/items";
 // The Price board's pure rules (owner, 2026-11-22): what the comparison offers as the second item, and the numbers of its table.
 // Money is whole piastres, weight whole milligrams, as the API sends them.
@@ -6,6 +7,8 @@ export type BoardItem = {
   id: string; itemCode: number; itemName: string; nickname: string | null; karat: string; weightMg: number;
   /** The item's category (owner, 2026-12-20): the board filters by it. */
   categoryId: string; categoryName: string;
+  /** The item's category is a coin one (owner, 2026-12-20): the board lists coins first. */
+  isCoin: boolean;
   workmanshipPerGram: number; cashbackPerGram: number;
   goldValue: number | null; workmanship: number | null; cashback: number | null; total: number | null;
   /** What the shop pays the customer for one piece: gold at the buy price + cashback. */
@@ -97,6 +100,14 @@ export type StockFilter = "all" | "in" | "out";
 export type BrandFilter = { q: string; from: string; to: string; stock: StockFilter; category: string };
 export const noFilter: BrandFilter = { q: "", from: "", to: "", stock: "all", category: "" };
 export const isFiltering = (f: BrandFilter): boolean => f.q.trim() !== "" || f.from.trim() !== "" || f.to.trim() !== "" || f.stock !== "all" || f.category !== "";
+
+/** The order of the items inside a brand's card (owner, 2026-12-20): by weight, the lightest first by default, or the heaviest first; the coins always come first (each group
+ *  in that weight order), then every other item. Reversing flips the weight order only, never the coins-first grouping. Equal weights keep their incoming order. */
+export type BoardOrder = "asc" | "desc";
+export function sortBoardItems<T extends { weightMg: number; isCoin?: boolean }>(items: readonly T[], dir: BoardOrder = "asc"): T[] {
+  const sorted = sortRows(items, (i) => i.weightMg, "number", dir);
+  return [...sorted.filter((i) => i.isCoin === true), ...sorted.filter((i) => i.isCoin !== true)];
+}
 
 /** The categories the loaded items hold, each once, by name: the options of the category box. Nothing without items. */
 export const categoriesOf = (items: readonly { categoryId: string; categoryName: string }[]): { id: string; name: string }[] =>
