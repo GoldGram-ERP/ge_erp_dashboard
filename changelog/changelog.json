@@ -226,6 +226,36 @@
     "en": "Price board: a new Category filter next to the brand, to show only ingots, coins, and so on.",
     "ar": "لوحة الأسعار: فلتر جديد بالفئة جنب الماركة، عشان تشوف السبائك أو الجنيهات بس وهكذا.",
     "route": "/sales/price-board"
+   },
+   {
+    "kind": "new",
+    "en": "Price requests: if your request was accepted and nothing was done with it yet, you can now cancel it by hand. The accountants and admins are told, and it shows in Cancelled with the reason \"Cancelled by hand\".",
+    "ar": "طلبات الأسعار: لو طلبك اتقبل ولسه ماتعملش بيه حاجة، تقدر دلوقتي تلغيه بإيدك. المحاسب والأدمن بيتبلغوا، والطلب بيظهر في الملغاة بسبب «اتلغى يدوي».",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "new",
+    "en": "A reservation-confirm request can now end as a \"Customer order\", like a weight-confirm one, and the Customer requests list has a new column that says which kind of request each one came from.",
+    "ar": "طلب تأكيد الحجز بقى ينفع ينتهي بـ«طلب عميل» زي تأكيد الوزن، وفي قايمة طلبات العملاء عمود جديد بيقول الطلب جه من تأكيد وزن ولا تأكيد حجز.",
+    "route": "/sales/customer-orders"
+   },
+   {
+    "kind": "new",
+    "en": "Buy requests: with the price board on Buy, \"Ask for approval\" sends a Confirm cash request. The accountant accepts or rejects it, a rejected one can be tried again (15 minutes), and an accepted one is marked \"Bought from the customer\" or cancelled by hand.",
+    "ar": "طلبات الشراء: لو لوحة الأسعار على «شراء» وداست «اطلب موافقة» بيتبعت طلب «تأكيد كاش». المحاسب بيقبله أو يرفضه، واللي اترفض تقدر تحاول تاني (15 دقيقة)، واللي اتقبل بتسجله «تم الشراء من العميل» أو تلغيه بإيدك.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: items are sorted by weight, lightest first, with coins always first. A new switch shows the heaviest first. Mark a category as Coins on the categories form.",
+    "ar": "لوحة الأسعار: الأصناف مترتبة بالوزن من الأخف، والجنيهات دايمًا الأول. وفي زرار جديد يرتب من الأتقل. وعلّم الفئة «فئة جنيهات» من شاشة الفئات.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Sales desk: the price timer now stays on screen while you scroll, for sales and for the accountant.",
+    "ar": "مكتب المبيعات: عدّاد السعر بقى فاضل ظاهر وإنت بتنزل في الصفحة، للمبيعات وللمحاسب.",
+    "route": "/sales/desk"
    }
   ]
  },

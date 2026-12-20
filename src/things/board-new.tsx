@@ -25,7 +25,7 @@ import { BoardRequests, BoardSend } from "./board-requests";
 import { dateText, timeText } from "@/lib/format";
 import type { BoardPrice } from "./price-board-rules";
 import { brandsOf } from "@/lib/items";
-import { categoriesOf, filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
+import { categoriesOf, sortBoardItems, type BoardOrder, filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
 import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td, Tr } from "@/components/hallmark";
 
 const money = (p: number | null | undefined) => (p === null || p === undefined ? "—" : piastresText(p));
@@ -121,6 +121,8 @@ export default function Page() {
   const setShared = (patch: Partial<BrandFilter>) => setFilter("all", patch);
   const [brandShown, setBrandShown] = useState("all");
   const bounds = weightBounds(shared);
+  // The order of the items in each card (owner, 2026-12-20): lightest first by default; coins always first.
+  const [order, setOrder] = useState<BoardOrder>("asc");
   const brandList = board.data?.brands ?? [];
   // The category box lists the categories the board holds (owner, 2026-12-20); a person without the page of categories needs no other call.
   const categoryList = useMemo(() => categoriesOf(entries), [entries]);
@@ -214,7 +216,7 @@ export default function Page() {
         <Segmented<BoardTab> label={title} value={tab} onChange={setTab}
           options={([["board", L("لوحة الأسعار", "Price board")], ["send", L("إرسال طلب", "Send a request")], ["requests", L("الطلبات", "Requests")]] as [BoardTab, string][]).filter(([id]) => pageTabs.includes(id)).map(([value, label]) => ({ value, label }))} />
       )}
-      {tab === "send" && <BoardSend picked={chosen.map((e) => ({ id: e.id, itemName: e.itemName, brandName: e.brandName, weightMg: e.weightMg, quantity: pickOf(e.id) }))} boardBranchId={branchId}
+      {tab === "send" && <BoardSend side={side} picked={chosen.map((e) => ({ id: e.id, itemName: e.itemName, brandName: e.brandName, weightMg: e.weightMg, quantity: pickOf(e.id) }))} boardBranchId={branchId}
         onStep={pickBump} onRemove={toggle} onPickMore={() => setTab("board")} onSent={() => { setSelected([]); setPicks({}); setTab("requests"); }} />}
       {tab === "requests" && <BoardRequests openId={search.get("open")} onClosed={forgetRequest} />}
 
@@ -238,6 +240,7 @@ export default function Page() {
               ? <Segmented label={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} />
               : <span><Select prefix={L("الماركة", "Brand")} ariaLabel={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} /></span>)}
             {categoryList.length > 1 && <span><Select prefix={L("الفئة", "Category")} ariaLabel={L("الفئة", "Category")} value={shared.category === "" ? "all" : shared.category} onChange={(v) => setShared({ category: v === "all" ? "" : v })} options={[{ value: "all", label: L("كل الفئات", "All categories") }, ...categoryList.map((x) => ({ value: x.id, label: x.name }))]} /></span>}
+            <Segmented<BoardOrder> label={L("الترتيب بالوزن", "Sort by weight")} value={order} onChange={setOrder} options={[{ value: "asc", label: L("الأخف الأول", "Lightest first") }, { value: "desc", label: L("الأتقل الأول", "Heaviest first") }]} />
             {!buying && <Segmented<StockFilter> label={L("المخزون", "Stock")} value={shared.stock} onChange={(v) => setShared({ stock: v })} options={[{ value: "all", label: L("الكل", "All") }, { value: "in", label: L("متاح", "In stock") }, { value: "out", label: L("مش متاح", "Out of stock") }]} />}
             <RangePill label={L("الوزن", "Weight")} unit={L("جم", "g")} fromLabel={L("الوزن من", "Weight from")} toLabel={L("الوزن لحد", "Weight to")}
               from={shared.from} to={shared.to} onFrom={(v) => setShared({ from: v })} onTo={(v) => setShared({ to: v })} invalid={bounds.invalid || undefined} />
@@ -249,7 +252,7 @@ export default function Page() {
           {board.isPending && branchId !== "" && <Skeleton lines={4} />}
           <div className="grid items-start gap-5 reg:grid-cols-2">
             {shownBrands.map((br) => {
-              const items = filterItems(br.items, applied);
+              const items = sortBoardItems(filterItems(br.items, applied), order);
               return (
                 <Group key={br.id} title={br.name} action={<Chip><span dir="ltr">{items.length}/{br.items.length}</span></Chip>}>
                   {items.length === 0 ? <Row><span className="text-tertiary">{L("مفيش أصناف بالفلتر ده", "No items match these filters")}</span></Row> : items.map((it) => (

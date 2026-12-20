@@ -16,6 +16,7 @@ import { Status } from "@/components/ui";
 import { ItemQuantities, ItemQuantity } from "@/components/fields/ItemQuantity";
 import { RowActionButton } from "@/components/engine/RowActionButton";
 import CustomerOrderForm from "./customer-orders-form";
+import { requestKindText } from "./price-requests-rules";
 import { ORDER_NOTE_MAX, namedLines, seesEveryOrder, statusText, statusTone, type OrderStatus } from "./customer-orders-rules";
 import { useAccess } from "./sales-access";
 
@@ -84,6 +85,8 @@ export const buildConfig = (tr: Tr, everyOrder: boolean): ThingConfig => {
         { key: "status", label: L("الحالة", "Status"), sortable: false, render: badge },
         { key: "notesCount", label: L("الملاحظات", "Notes"), type: "int" },
         { key: "priceRequestNumber", label: L("طلب الموافقة", "Approval request"), sortable: false, render: (r) => (r.priceRequestNumber ? <Ltr>{code6(r.priceRequestNumber)}</Ltr> : "—") },
+        // Which request it came from (owner, 2026-12-20): a weight confirmation or a reservation confirmation.
+        { key: "priceRequestKind", label: L("نوع طلب الموافقة", "Approval type"), sortable: false, render: (r) => (r.priceRequestKind ? requestKindText(L, String(r.priceRequestKind)) : "—") },
         { key: "cancel", label: L("إجراء", "Action"), sortable: false, render: (r) => (r.canCancel
           ? <RowActionButton name="cancel-order" danger label={L("إلغاء الطلب", "Cancel request")} confirm={cancelOrderConfirm(L)} run={() => cancelOrder(String(r.id))}
             done={L(`تم إلغاء الطلب ${code6(r.orderNumber)}.`, `Order ${code6(r.orderNumber)} cancelled.`)} reloads={["customer-orders", "price-requests"]} />
@@ -107,6 +110,7 @@ export const buildConfig = (tr: Tr, everyOrder: boolean): ThingConfig => {
               <Kv k={L("الهاتف", "Phone")}><Ltr>{full.customerPhone}</Ltr></Kv>
               <Kv k={L("المسجّل", "Recorded by")}>{full.sellerName}</Kv>
               {full.priceRequestNumber ? <Kv k={L("طلب الموافقة", "Approval request")}><Ltr>{code6(full.priceRequestNumber)}</Ltr></Kv> : null}
+              {full.priceRequestKind ? <Kv k={L("نوع طلب الموافقة", "Approval type")}>{requestKindText(L, String(full.priceRequestKind))}</Kv> : null}
               <Kv k={L("الحالة", "Status")}>{badge(full)}{full.statusByName ? <small className="co-by"> {full.statusByName} · <Ltr>{dateTimeText(full.statusAt)}</Ltr></small> : null}</Kv>
             </Section>
             <Section title={L("اللي ناوي يشتريه", "What they will buy")}>

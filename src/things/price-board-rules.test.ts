@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { categoriesOf, filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
+import { categoriesOf, sortBoardItems, filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
 
 const item = (id: string, karat: string, weightMg: number, extra: Partial<BoardItem> = {}): BoardItem => ({
-  id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, categoryId: "c1", categoryName: "Ingots", workmanshipPerGram: 0, cashbackPerGram: 0,
+  id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, categoryId: "c1", categoryName: "Ingots", isCoin: false, workmanshipPerGram: 0, cashbackPerGram: 0,
   goldValue: 100, workmanship: 10, cashback: 4, total: 110, buyTotal: 94, stockCount: 1, stockAvailable: true, sellable: true, ...extra,
 });
 
@@ -216,5 +216,29 @@ describe("the category filter (owner, 2026-12-20)", () => {
   it("lists each category of the board once, by name", () => {
     expect(categoriesOf(items)).toEqual([{ id: "c2", name: "Coins" }, { id: "c1", name: "Ingots" }]);
     expect(categoriesOf([])).toEqual([]);
+  });
+});
+
+describe("the order of a card (owner, 2026-12-20)", () => {
+  const coin = (id: string, mg: number) => item(id, "21", mg, { isCoin: true });
+  const ingot = (id: string, mg: number) => item(id, "24", mg);
+  const items = [ingot("Ingot 50", 50_000), coin("Coin 8", 8_000), ingot("Ingot 2.5", 2_500), coin("Coin 2", 2_000), ingot("Ingot 5", 5_000), coin("Coin 31", 31_100)];
+  const names = (dir?: "asc" | "desc") => sortBoardItems(items, dir).map((i) => i.itemName);
+  it("lightest first by default, the coins first, then every other item, each group by weight", () => {
+    expect(names()).toEqual(["Coin 2", "Coin 8", "Coin 31", "Ingot 2.5", "Ingot 5", "Ingot 50"]);
+    expect(names("asc")).toEqual(names());
+  });
+  it("reversed: the heaviest first inside each group, the coins still first", () => {
+    expect(names("desc")).toEqual(["Coin 31", "Coin 8", "Coin 2", "Ingot 50", "Ingot 5", "Ingot 2.5"]);
+  });
+  it("a card without coins is just by weight; equal weights keep their incoming order; the input is not changed", () => {
+    const same = [ingot("B", 1_000), ingot("A", 1_000), ingot("C", 500)];
+    expect(sortBoardItems(same).map((i) => i.itemName)).toEqual(["C", "B", "A"]);
+    expect(sortBoardItems(same, "desc").map((i) => i.itemName)).toEqual(["B", "A", "C"]);
+    expect(same.map((i) => i.itemName)).toEqual(["B", "A", "C"]);
+    expect(sortBoardItems([])).toEqual([]);
+  });
+  it("a fractional weight sorts exactly (milligrams)", () => {
+    expect(sortBoardItems([ingot("b", 2_501), ingot("a", 2_500)]).map((i) => i.itemName)).toEqual(["a", "b"]);
   });
 });

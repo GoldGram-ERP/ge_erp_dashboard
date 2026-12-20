@@ -20,7 +20,7 @@ export function notificationText(L: L, n: Pick<NotificationRow, "kind" | "values
     const who = String(v.requesterName ?? ""), branch = String(v.branchName ?? "");
     // The type names the request; an old one without it reads as a sale.
     const kind = String(v.kind ?? "sale");
-    if (kind === "confirm_weight" || kind === "confirm_reservation") {
+    if (kind === "confirm_weight" || kind === "confirm_reservation" || kind === "confirm_cash") {
       const type = requestKindText(L, kind);
       return L(`طلب ${type} جديد رقم ${num} من ${who}${branch ? ` (${branch})` : ""}`, `New ${type.toLowerCase()} request ${num} from ${who}${branch ? ` (${branch})` : ""}`);
     }
@@ -70,7 +70,7 @@ function updatedText(L: L, num: string, v: Record<string, unknown>): string {
     case "sub-accepted": return L(`تمت الموافقة على الطلب الفرعي في ${ar}${byAr}`, `New attempt accepted on ${en}${byEn}`);
     case "sub-preliminary": return L(`تأكيد مبدئي على المحاولة الجديدة في ${ar}${byAr}`, `New attempt confirmed preliminarily on ${en}${byEn}`);
     case "sub-rejected": return L(`تم رفض الطلب الفرعي في ${ar}${byAr}`, `New attempt rejected on ${en}${byEn}`);
-    case "cancelled": return L(`تم إلغاء ${ar}${byAr}`, `Cancelled: ${en}${byEn}`);
+    case "cancelled": return L(`تم إلغاء ${ar} يدويًا${byAr}`, `Cancelled by hand: ${en}${byEn}`);
     case "expired": return L(`تم إلغاء ${ar} تلقائيًا لانتهاء المهلة`, `Cancelled by itself, the time ran out: ${en}`);
     case "order-cancelled": return L(`تم إلغاء طلب العميل المرتبط ب${ar}${byAr}`, `Customer order cancelled for ${en}${byEn}`);
     case "order-edited": return L(`تم تعديل طلب العميل، ورجع ${ar} لقيد الانتظار${byAr}`, `The customer order was edited${byEn}: pending again, ${en}`);

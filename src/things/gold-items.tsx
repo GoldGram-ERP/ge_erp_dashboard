@@ -98,6 +98,7 @@ export const makeConfigWith = (x: Ctx) => (tr: Tr): ThingConfig => {
     codeField("category"),
     { name: "categoryName", label: m("categories.categoryName"), type: "text", required: true, maxLength: 100 },
     { name: "qrLabel", label: m("categories.qrLabel"), type: "checkbox", help: m("categories.qrLabelHint") },
+    { name: "isCoin", label: m("categories.isCoin"), type: "checkbox", help: m("categories.isCoinHint") },
   ];
   // A brand is only a name (issue #187); its code is given by the system and shown in the list.
   const brandFields = (): FieldConfig[] => [
@@ -116,7 +117,7 @@ export const makeConfigWith = (x: Ctx) => (tr: Tr): ThingConfig => {
   const body = (r: Row) => {
     const kind = kindOf(r);
     return <Section title={m(`${K[kind].ns}.details`)}>
-      {kind === "category" && <><Kv k={m("categories.categoryCode")}><Ltr>{code6(r.categoryCode)}</Ltr></Kv><Kv k={m("categories.categoryName")}>{r.categoryName}</Kv><Kv k={m("categories.qrLabel")}>{yesNo(r.qrLabel)}</Kv></>}
+      {kind === "category" && <><Kv k={m("categories.categoryCode")}><Ltr>{code6(r.categoryCode)}</Ltr></Kv><Kv k={m("categories.categoryName")}>{r.categoryName}</Kv><Kv k={m("categories.qrLabel")}>{yesNo(r.qrLabel)}</Kv><Kv k={m("categories.isCoin")}>{yesNo(r.isCoin)}</Kv></>}
       {kind === "brand" && <><Kv k={m("brands.brandCode")}><Ltr>{code6(r.brandCode)}</Ltr></Kv><Kv k={m("brands.brandName")}>{r.brandName}</Kv></>}
       {kind === "name" && <><Kv k={m("itemNames.itemNameCode")}><Ltr>{code6(r.itemNameCode)}</Ltr></Kv><Kv k={m("itemNames.itemName")}>{r.itemName}</Kv><Kv k={m("itemNames.categoryId")}>{r.categoryName}</Kv></>}
       {kind === "item" && <>
@@ -130,7 +131,7 @@ export const makeConfigWith = (x: Ctx) => (tr: Tr): ThingConfig => {
   };
 
   const deleteText = (kind: Kind, r: Row) => ({ title: m(`${K[kind].ns}.deleteTitle`, { code: code6(r[K[kind].codeKey]) }), text: m(`${K[kind].ns}.deleteBody`) });
-  const catPayload = (v: Row) => ({ categoryName: v.categoryName, qrLabel: v.qrLabel });
+  const catPayload = (v: Row) => ({ categoryName: v.categoryName, qrLabel: v.qrLabel, isCoin: v.isCoin });
   const brandPayload = (v: Row) => ({ brandName: v.brandName });
   const editSheet = (kind: "category" | "brand" | "name", fields: () => FieldConfig[]) => {
     const k = K[kind];
@@ -147,6 +148,7 @@ export const makeConfigWith = (x: Ctx) => (tr: Tr): ThingConfig => {
         codeCol(m("categories.categoryCode"), "categoryCode"),
         { key: "categoryName", label: m("categories.categoryName") },
         { key: "qrLabel", label: m("categories.qrLabel"), render: (r) => yesNo(r.qrLabel) },
+        { key: "isCoin", label: m("categories.isCoin"), render: (r) => yesNo(r.isCoin) },
         { key: "createdAt", label: L("تاريخ الإضافة", "Created"), type: "date" },
         statusCol(),
       ]),
