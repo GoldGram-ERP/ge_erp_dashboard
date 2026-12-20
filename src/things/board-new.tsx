@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import type { Option } from "@/lib/engine-types";
 import { milligramsShort, milligramsText, piastresShort, piastresText } from "@/lib/format";
 import { useMe } from "@/lib/session";
+import { mayCreateDraft } from "./sales-desk-rules";
 import { useT } from "@/lib/t";
 import { allPages } from "./sales-form-parts";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -24,7 +25,7 @@ import { BoardRequests, BoardSend } from "./board-requests";
 import { dateText, timeText } from "@/lib/format";
 import type { BoardPrice } from "./price-board-rules";
 import { brandsOf } from "@/lib/items";
-import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
+import { categoriesOf, filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
 import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td, Tr } from "@/components/hallmark";
 
 const money = (p: number | null | undefined) => (p === null || p === undefined ? "—" : piastresText(p));
@@ -112,6 +113,8 @@ export default function Page() {
   };
   // Selling needs stock for every picked item; buying needs none (owner, 2026-12-03).
   const draftable = canDraft(side, chosen.map((e) => ({ item: e, count: pickOf(e.id) })));
+  // «اعمل مسودة بالسعر ده» only for who may create a draft (owner, 2026-12-20); «اطلب موافقة» stays for everyone.
+  const mayCreate = mayCreateDraft(me);
   const shared = filters.all ?? noFilter;   // one filter bar narrows every brand (the copied per-brand state, under one key)
   // Stock does not matter when buying (owner, 2026-12-01): its filter is hidden and ignored; the choice comes back on a sale.
   const applied: BrandFilter = buying ? { ...shared, stock: "all" } : shared;
@@ -119,6 +122,8 @@ export default function Page() {
   const [brandShown, setBrandShown] = useState("all");
   const bounds = weightBounds(shared);
   const brandList = board.data?.brands ?? [];
+  // The category box lists the categories the board holds (owner, 2026-12-20); a person without the page of categories needs no other call.
+  const categoryList = useMemo(() => categoriesOf(entries), [entries]);
   const shownBrands = brandList.filter((x) => brandShown === "all" || x.id === brandShown);
   const refreshed = board.dataUpdatedAt ? timeText(new Date(board.dataUpdatedAt).toISOString(), locale) : "";
   const branchOptions: Option[] = (branches.data ?? []).map((x) => [String(x.id), String(x.branchName)] as Option);
@@ -232,6 +237,7 @@ export default function Page() {
             {brandCount > 1 && (brandCount <= 3
               ? <Segmented label={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} />
               : <span><Select prefix={L("الماركة", "Brand")} ariaLabel={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} /></span>)}
+            {categoryList.length > 1 && <span><Select prefix={L("الفئة", "Category")} ariaLabel={L("الفئة", "Category")} value={shared.category === "" ? "all" : shared.category} onChange={(v) => setShared({ category: v === "all" ? "" : v })} options={[{ value: "all", label: L("كل الفئات", "All categories") }, ...categoryList.map((x) => ({ value: x.id, label: x.name }))]} /></span>}
             {!buying && <Segmented<StockFilter> label={L("المخزون", "Stock")} value={shared.stock} onChange={(v) => setShared({ stock: v })} options={[{ value: "all", label: L("الكل", "All") }, { value: "in", label: L("متاح", "In stock") }, { value: "out", label: L("مش متاح", "Out of stock") }]} />}
             <RangePill label={L("الوزن", "Weight")} unit={L("جم", "g")} fromLabel={L("الوزن من", "Weight from")} toLabel={L("الوزن لحد", "Weight to")}
               from={shared.from} to={shared.to} onFrom={(v) => setShared({ from: v })} onTo={(v) => setShared({ to: v })} invalid={bounds.invalid || undefined} />
@@ -342,8 +348,8 @@ export default function Page() {
         ? <span className="flex flex-col"><span className="meta">{L("الإجمالي", "Total")}</span><b className="text-title font-bold" dir="ltr">{totals.incomplete ? "—" : money(totals.total)}</b></span>
         : <span className="flex flex-col"><span className="meta">{buying ? L("دهب ٢١ · شراء", "Gold 21 · buy") : L("دهب ٢١ · بيع", "Gold 21 · sell")}</span><b className="text-title font-bold" dir="ltr">{money(buying ? price?.buy21 : price?.sell21)}</b></span>}>
         {chosen.length > 0 && pageTabs.includes("send") && <Button variant="soft" id="ask-approval" onClick={() => setTab("send")}>{L("اطلب موافقة", "Ask for approval")}</Button>}
-        {draftable ? <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
-          : <span className="meta max-w-56" role="status" id="draft-why">{L("فيه صنف مش متاح بالعدد ده: شيله أو قلّل العدد عشان تعمل مسودة.", "A picked item is out of stock for that count: remove it or lower the count to make a draft.")}</span>}
+        {mayCreate && (draftable ? <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
+          : <span className="meta max-w-56" role="status" id="draft-why">{L("فيه صنف مش متاح بالعدد ده: شيله أو قلّل العدد عشان تعمل مسودة.", "A picked item is out of stock for that count: remove it or lower the count to make a draft.")}</span>)}
       </ActionBar>
       </>}
       <ToastHost />{/* the saved messages of the request tabs and a new notification's «Open» */}

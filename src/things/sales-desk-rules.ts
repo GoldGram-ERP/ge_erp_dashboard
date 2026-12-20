@@ -98,6 +98,10 @@ export function lockNote(d: LockDraft, tr: Tr): { state: "editable" | "locked" |
   return d.locked ? { state: "locked", text: t("reason", { day: d.createdDay }) } : { state: "editable", text: t("editable") };
 }
 
+/** Who starts a NEW draft (owner, 2026-12-20): an Admin and a Super admin, or a plain user holding the action `create-sales-draft`, whatever the business role.
+ *  Nobody while the person is unknown. Seeing, editing and completing existing drafts are other rules. The backend refuses the rest (403 notAllowed). */
+export const mayCreateDraft = (me: { userType?: string; actions?: string[] } | null | undefined): boolean => hasAction(me, "create-sales-draft");
+
 type Completer = { userType?: string; actions?: string[]; businessRole?: string | null } | undefined;
 const mayComplete = (me: Completer): boolean => hasAction(me, "complete-sales-draft") || (me?.userType === "user" && isDeskWideRole(me.businessRole));
 

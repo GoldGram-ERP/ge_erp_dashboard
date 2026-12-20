@@ -17,7 +17,7 @@ import { useConfirmReservation } from "@/components/fields/ConfirmReservation";
 import { code6 } from "@/lib/code6";
 import { useMe } from "@/lib/session";
 import type { Tr } from "@/lib/t";
-import { canConfirmReservation, discountCell, draftTag, paymentMethodsOf, type DraftTag } from "./sales-desk-rules";
+import { canConfirmReservation, discountCell, draftTag, mayCreateDraft, paymentMethodsOf, type DraftTag } from "./sales-desk-rules";
 
 // every draft row shows its type (owner, 2026-11-26); the tones the list already used for buy, reservation and shipping
 const TAG_TONE = { buy: "amber", sale: "neutral", handover: "neutral", shipping: "lapis", reservation: "gold" } as const satisfies Record<DraftTag, string>;
@@ -109,7 +109,9 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
     : r.locked ? <Chip tone="amber">{L("مقفولة", "Locked")}</Chip>
     : r.priceStage === "accountant" ? <Chip tone="lapis">{L("عند المحاسب", "With the accountant")}</Chip>
     : <Chip tone="lapis">{L("مفتوحة", "Open")}</Chip>);
-  const newDraft = hasCreate("draft") && <Button variant="primary" id="new-draft" icon={<Icons.Plus aria-hidden />} onClick={() => onCreate("draft")}>{L("مسودة جديدة", "New draft")}</Button>;
+  // «مسودة جديدة» only for who may create a draft (owner, 2026-12-20); the others see the drafts only.
+  const mayCreate = mayCreateDraft(me);
+  const newDraft = hasCreate("draft") && mayCreate && <Button variant="primary" id="new-draft" icon={<Icons.Plus aria-hidden />} onClick={() => onCreate("draft")}>{L("مسودة جديدة", "New draft")}</Button>;
 
   return (
     <div className="hallmark mx-auto flex w-full max-w-[72rem] flex-col gap-3 pb-6 pt-1">
@@ -159,7 +161,7 @@ export default function DeskOneList({ cfgId, view, vs, set, sortToUrl, chips, un
           <EmptyState icon={<Icons.SearchX aria-hidden />} title={L("مفيش مسودات بالفلتر ده", "No drafts match this filter")} body={L("جرّب كلمة تانية أو امسح الفلتر.", "Try another word or clear the filter.")}
             action={<Button variant="soft" id="clear" icon={<Icons.X aria-hidden />} onClick={clear}>{L("امسح الفلتر", "Clear the filter")}</Button>} />
         ) : (
-          <EmptyState icon={<Icons.FileText aria-hidden />} title={L("لسه مفيش مسودات", "No drafts yet")} body={L("اعمل أول واحدة: اختار القطع واكتب العميل، وهتتحفظ برقم.", "Make the first one: pick the pieces, add the customer, and it saves with a number.")} action={newDraft} />
+          <EmptyState icon={<Icons.FileText aria-hidden />} title={L("لسه مفيش مسودات", "No drafts yet")} body={mayCreate ? L("اعمل أول واحدة: اختار القطع واكتب العميل، وهتتحفظ برقم.", "Make the first one: pick the pieces, add the customer, and it saves with a number.") : L("المسودات اللي بتتعمل هتظهر هنا.", "Drafts that are made will show here.")} action={newDraft} />
         )
       ) : (
         <Table id="drafts" head={[

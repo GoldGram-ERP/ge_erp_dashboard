@@ -213,6 +213,7 @@
    "actionLabel": {
     "give-cash-discount": "Give a cash discount",
     "use-treasuries": "Use treasuries",
+    "create-sales-draft": "Create a sales draft",
     "complete-sales-draft": "Complete a sales draft",
     "confirm-taslem": "Confirm Taslem",
     "delete-records": "Delete records",
@@ -222,6 +223,7 @@
    "actionHint": {
     "give-cash-discount": "Types a cash discount on a sales invoice and a reservation, out of the making charge only, never the gold price.",
     "use-treasuries": "Sends, accepts and refuses transfers, and adds and deletes cash and gold movements, of their branch's two treasuries.",
+    "create-sales-draft": "Can start a new sales draft from the Sales desk and the price board. Without it, they only see drafts.",
     "complete-sales-draft": "Presses Complete on an open sell draft to make the invoice.",
     "confirm-taslem": "Presses Taslem on a saved invoice; the system records who and when.",
     "delete-records": "May delete any record in the system and sees the Delete buttons.",

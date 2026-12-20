@@ -214,6 +214,18 @@
     "en": "Sales totals now keep their exact piastres: no more rounding to the whole pound, and the workmanship shows exactly (2.5 g x 105.00 = 262.50).",
     "ar": "إجمالي المبيعات بقى بيظهر بالقروش بالظبط من غير تقريب للجنيه، والمصنعية بتظهر زي ما هي (٢٫٥ جم × ١٠٥٫٠٠ = ٢٦٢٫٥٠).",
     "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "A new permission, \"Create a sales draft\", on the Users page. Without it, a user with the Sales desk page only sees drafts and cannot start one, from the desk, the price board or a price request.",
+    "ar": "صلاحية جديدة «يعمل مسودة» في صفحة المستخدمين. من غيرها المستخدم اللي معاه مكتب المبيعات يشوف المسودات بس ومايقدرش يعمل مسودة جديدة، لا من المكتب ولا من لوحة الأسعار ولا من طلب سعر.",
+    "route": "/setup/users"
+   },
+   {
+    "kind": "new",
+    "en": "Price board: a new Category filter next to the brand, to show only ingots, coins, and so on.",
+    "ar": "لوحة الأسعار: فلتر جديد بالفئة جنب الماركة، عشان تشوف السبائك أو الجنيهات بس وهكذا.",
+    "route": "/sales/price-board"
    }
   ]
  },
