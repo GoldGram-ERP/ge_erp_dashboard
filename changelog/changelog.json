@@ -256,6 +256,24 @@
     "en": "Sales desk: the price timer now stays on screen while you scroll, for sales and for the accountant.",
     "ar": "مكتب المبيعات: عدّاد السعر بقى فاضل ظاهر وإنت بتنزل في الصفحة، للمبيعات وللمحاسب.",
     "route": "/sales/desk"
+   },
+   {
+    "kind": "new",
+    "en": "Buy requests now show the buy price of each item (and the total), for the seller and for the accountant, so they can discuss it. The price is the one when the request was sent.",
+    "ar": "طلبات الشراء بقت بتظهر سعر الشراء لكل صنف (والإجمالي) للبائع وللمحاسب، عشان يتناقشوا فيه. السعر هو اللي كان وقت إرسال الطلب.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: you can now compare up to 3 items. The third item is optional: with two chosen it compares those two, with a third it compares all three.",
+    "ar": "لوحة الأسعار: تقدر دلوقتي تقارن لحد ٣ أصناف. الصنف التالت اختياري: لو اخترت اتنين بيقارن الاتنين، ولو اخترت التالت بيقارن التلاتة.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Gold prices: the form is arranged in Gold and Silver, the buy price is now read only, and you type the difference instead: buy price = sell price - difference.",
+    "ar": "أسعار الدهب: الشاشة بقت مترتبة دهب وفضة، وسعر الشراء بقى للقراءة بس، وبتكتب الفرق بدله: سعر الشراء = سعر البيع - الفرق.",
+    "route": "/setup/gold-prices"
    }
   ]
  },
