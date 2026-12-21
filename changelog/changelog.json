@@ -214,6 +214,72 @@
     "en": "Sales totals now keep their exact piastres: no more rounding to the whole pound, and the workmanship shows exactly (2.5 g x 105.00 = 262.50).",
     "ar": "إجمالي المبيعات بقى بيظهر بالقروش بالظبط من غير تقريب للجنيه، والمصنعية بتظهر زي ما هي (٢٫٥ جم × ١٠٥٫٠٠ = ٢٦٢٫٥٠).",
     "route": "/sales/invoices"
+   },
+   {
+    "kind": "new",
+    "en": "A new permission, \"Create a sales draft\", on the Users page. Without it, a user with the Sales desk page only sees drafts and cannot start one, from the desk, the price board or a price request.",
+    "ar": "صلاحية جديدة «يعمل مسودة» في صفحة المستخدمين. من غيرها المستخدم اللي معاه مكتب المبيعات يشوف المسودات بس ومايقدرش يعمل مسودة جديدة، لا من المكتب ولا من لوحة الأسعار ولا من طلب سعر.",
+    "route": "/setup/users"
+   },
+   {
+    "kind": "new",
+    "en": "Price board: a new Category filter next to the brand, to show only ingots, coins, and so on.",
+    "ar": "لوحة الأسعار: فلتر جديد بالفئة جنب الماركة، عشان تشوف السبائك أو الجنيهات بس وهكذا.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "new",
+    "en": "Price requests: if your request was accepted and nothing was done with it yet, you can now cancel it by hand. The accountants and admins are told, and it shows in Cancelled with the reason \"Cancelled by hand\".",
+    "ar": "طلبات الأسعار: لو طلبك اتقبل ولسه ماتعملش بيه حاجة، تقدر دلوقتي تلغيه بإيدك. المحاسب والأدمن بيتبلغوا، والطلب بيظهر في الملغاة بسبب «اتلغى يدوي».",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "new",
+    "en": "A reservation-confirm request can now end as a \"Customer order\", like a weight-confirm one, and the Customer requests list has a new column that says which kind of request each one came from.",
+    "ar": "طلب تأكيد الحجز بقى ينفع ينتهي بـ«طلب عميل» زي تأكيد الوزن، وفي قايمة طلبات العملاء عمود جديد بيقول الطلب جه من تأكيد وزن ولا تأكيد حجز.",
+    "route": "/sales/customer-orders"
+   },
+   {
+    "kind": "new",
+    "en": "Buy requests: with the price board on Buy, \"Ask for approval\" sends a Confirm cash request. The accountant accepts or rejects it, a rejected one can be tried again (15 minutes), and an accepted one is marked \"Bought from the customer\" or cancelled by hand.",
+    "ar": "طلبات الشراء: لو لوحة الأسعار على «شراء» وداست «اطلب موافقة» بيتبعت طلب «تأكيد كاش». المحاسب بيقبله أو يرفضه، واللي اترفض تقدر تحاول تاني (15 دقيقة)، واللي اتقبل بتسجله «تم الشراء من العميل» أو تلغيه بإيدك.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: items are sorted by weight, lightest first, with coins always first. A new switch shows the heaviest first. Mark a category as Coins on the categories form.",
+    "ar": "لوحة الأسعار: الأصناف مترتبة بالوزن من الأخف، والجنيهات دايمًا الأول. وفي زرار جديد يرتب من الأتقل. وعلّم الفئة «فئة جنيهات» من شاشة الفئات.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Sales desk: the price timer now stays on screen while you scroll, for sales and for the accountant.",
+    "ar": "مكتب المبيعات: عدّاد السعر بقى فاضل ظاهر وإنت بتنزل في الصفحة، للمبيعات وللمحاسب.",
+    "route": "/sales/desk"
+   },
+   {
+    "kind": "new",
+    "en": "Buy requests now show the buy price of each item (and the total), for the seller and for the accountant, so they can discuss it. The price is the one when the request was sent.",
+    "ar": "طلبات الشراء بقت بتظهر سعر الشراء لكل صنف (والإجمالي) للبائع وللمحاسب، عشان يتناقشوا فيه. السعر هو اللي كان وقت إرسال الطلب.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Price board: you can now compare up to 3 items. The third item is optional: with two chosen it compares those two, with a third it compares all three.",
+    "ar": "لوحة الأسعار: تقدر دلوقتي تقارن لحد ٣ أصناف. الصنف التالت اختياري: لو اخترت اتنين بيقارن الاتنين، ولو اخترت التالت بيقارن التلاتة.",
+    "route": "/sales/price-board"
+   },
+   {
+    "kind": "better",
+    "en": "Gold prices: the form is arranged in Gold and Silver, the buy price is now read only, and you type the difference instead: buy price = sell price - difference.",
+    "ar": "أسعار الدهب: الشاشة بقت مترتبة دهب وفضة، وسعر الشراء بقى للقراءة بس، وبتكتب الفرق بدله: سعر الشراء = سعر البيع - الفرق.",
+    "route": "/setup/gold-prices"
+   },
+   {
+    "kind": "fixed",
+    "en": "Forms: sections no longer leave a big empty gap between them, and the first two fields of a form now sit on the same line.",
+    "ar": "الفورمات: مبقاش فيه فراغ كبير بين الأقسام، وأول حقلين في الفورم بقوا على نفس الخط.",
+    "route": "/setup/gold-prices"
    }
   ]
  },

@@ -38,6 +38,8 @@ describe("notificationText", () => {
     const of = (action: string, extra: Record<string, unknown> = {}) => ({ kind: "price-request.updated", values: { number: 7, requesterName: "Mona", actorName: "Ali", action, ...extra } });
     expect(notificationText(en, of("preliminary"))).toBe("Preliminary confirmation of request 000007 from Mona by Ali");
     expect(notificationText(en, of("outcome", { outcome: "customer_order" }))).toBe("“Customer order” chosen on request 000007 from Mona by Ali");
+    expect(notificationText(en, of("cancelled"))).toBe("Cancelled by hand: request 000007 from Mona by Ali");
+    expect(notificationText(ar, of("cancelled"))).toBe("تم إلغاء الطلب رقم 000007 من Mona يدويًا (بواسطة Ali)");
     expect(notificationText(en, of("expired", { actorName: "" }))).toBe("Cancelled by itself, the time ran out: request 000007 from Mona");
     expect(notificationText(ar, of("order-cancelled"))).toBe("تم إلغاء طلب العميل المرتبط بالطلب رقم 000007 من Mona (بواسطة Ali)");
     const actions = ["preliminary", "accepted", "rejected", "outcome", "sub-request", "sub-accepted", "sub-preliminary", "sub-rejected", "cancelled", "expired", "order-cancelled", "order-edited", "note"];

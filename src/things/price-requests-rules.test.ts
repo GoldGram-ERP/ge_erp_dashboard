@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, pickableFor, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, draftHrefOf, draftTypeOfRequest, effectiveKind, expiresText, isRequestDecider, outOfStockIds, outcomeText, readFulfilForm, readOutcomeForm, remainingOf,
+  ALL_REQUEST_KINDS, SELL_REQUEST_KINDS, OUTCOMES, PICKABLE_OUTCOMES, pickableFor, REQUEST_KINDS, REQUEST_QUANTITY_MAX, REQUEST_STATUSES, blankRequestLine, boardTabs, cancelReasonText, customerOrderHref, draftHrefOf, draftTypeOfRequest, effectiveKind, expiresText, isRequestDecider, outOfStockIds, outcomeText, readFulfilForm, readOutcomeForm, remainingOf,
   readRequestForm, readRequestLines, requestKindText, requestStatusText, requestStatusTone, subStatusOf, tabFromAddress, latestAttemptText,
 } from "./price-requests-rules";
 
@@ -55,9 +55,10 @@ describe("the status", () => {
     expect(subStatusOf("rejected", "cancelled")).toBe("rejected");
   });
   it("why a request was cancelled", () => {
-    // by hand: with the sender's name when known; by itself: the 15 minutes; with its customer order
-    expect(cancelReasonText(L, "requester")).toBe("Cancelled by the sender");
-    expect(cancelReasonText(L, "requester", "Sara")).toBe("Cancelled by Sara");
+    // by hand (owner, 2026-12-20: «اتلغى يدوي»): with the sender's name when known; by itself: the 15 minutes; with its customer order
+    expect(cancelReasonText(L, "requester")).toBe("Cancelled by hand");
+    expect(cancelReasonText(L, "requester", "Sara")).toBe("Cancelled by hand by Sara");
+    expect(cancelReasonText((ar) => ar, "requester")).toBe("اتلغى يدوي");
     expect(cancelReasonText(L, "expired")).toBe("Cancelled by itself: 15 minutes with no action");
     expect(cancelReasonText(L, "expired", "nobody")).toBe("Cancelled by itself: 15 minutes with no action");
     expect(cancelReasonText(L, "order_cancelled")).toBe("Cancelled with its customer order");
@@ -68,9 +69,11 @@ describe("the status", () => {
 });
 
 describe("the request type", () => {
-  it("a new request confirms a weight or a reservation; the earlier types are still worded", () => {
-    expect(REQUEST_KINDS).toEqual(["confirm_weight", "confirm_reservation"]);
-    expect(ALL_REQUEST_KINDS.map((k) => requestKindText(L, k))).toEqual(["Confirm weight", "Confirm reservation", "Sale", "Reservation", "Handover", "Delivery"]);
+  it("a new request confirms a weight or a reservation, or the cash of a buy; the earlier types are still worded", () => {
+    expect(REQUEST_KINDS).toEqual(["confirm_weight", "confirm_reservation", "confirm_cash"]);
+    expect(SELL_REQUEST_KINDS).toEqual(["confirm_weight", "confirm_reservation"]);
+    expect(ALL_REQUEST_KINDS.map((k) => requestKindText(L, k))).toEqual(["Confirm weight", "Confirm reservation", "Confirm cash", "Sale", "Reservation", "Handover", "Delivery"]);
+    expect(requestKindText((_ar, en) => en, "confirm_cash")).toBe("Confirm cash");
     expect(requestKindText(L, "")).toBe("Sale");
   });
   it("the form needs one of the new types, and sends it", () => {
@@ -83,9 +86,10 @@ describe("the request type", () => {
 describe("the outcome", () => {
   const tr: any = { L, t: (_ns: string, key: string) => key };
   const blank = { outcome: "", customerName: "", customerPhone: "", note: "" };
-  it("a weight request picks three (sale, handover, customer order), a reservation request two; an old delivery keeps its words (owner, 2026-12-14)", () => {
+  it("a weight request picks three (sale, handover, customer order), a reservation request three too (owner, 2026-12-20), a buy none; an old delivery keeps its words", () => {
     expect(pickableFor("confirm_weight").map((o) => outcomeText(L, o))).toEqual(["Sale", "Handover", "Customer order"]);
-    expect(pickableFor("confirm_reservation").map((o) => outcomeText(L, o))).toEqual(["Reservation", "Reservation with delivery"]);
+    expect(pickableFor("confirm_reservation").map((o) => outcomeText(L, o))).toEqual(["Reservation", "Reservation with delivery", "Customer order"]);
+    expect(pickableFor("confirm_cash")).toEqual([]);
     expect(PICKABLE_OUTCOMES).toHaveLength(5);
     expect(OUTCOMES.map((o) => outcomeText(L, o))).toContain("Delivery");
     expect(OUTCOMES.map((o) => outcomeText(L, o))).toContain("Reservation");
@@ -166,6 +170,13 @@ describe("the draft an accepted request opens (owner, 2026-12-07)", () => {
     expect(draftTypeOfRequest("confirm_weight", "handover")).toBe("handover");
     expect(draftTypeOfRequest("confirm_weight", "delivery")).toBe("shipping");
   });
+  it("an accepted buy (confirm cash) opens a Buy draft: a plain sale type, op=buy (owner, 2026-12-20)", () => {
+    expect(draftTypeOfRequest("confirm_cash", null)).toBe("sale");
+    const url = new URL(draftHrefOf({ branchId: "b1", kind: "confirm_cash", acceptedLines: [{ itemId: item, quantity: 2 }] })!, "https://erp.test");
+    expect(url.searchParams.get("op")).toBe("buy");
+    expect(url.searchParams.get("type")).toBe("sale");
+    expect(url.searchParams.get("items")).toBe(`${item}:2`);
+  });
   it("a customer order, no outcome, an old type or a retired outcome opens no draft", () => {
     expect(draftTypeOfRequest("confirm_weight", "customer_order")).toBeNull();
     expect(draftTypeOfRequest("confirm_weight", null)).toBeNull();
@@ -219,5 +230,18 @@ describe('"Done, invoice made for this request" (owner, 2026-12-07)', () => {
     const none = readFulfilForm(L, lines, { mode: "some", counts: {} });
     expect(none.payload).toBeUndefined();
     expect(Object.keys(none.errors)).toEqual(["lines"]);
+  });
+});
+
+describe("a buy request (owner, 2026-12-20)", () => {
+  it("is always «تأكيد كاش», whatever was chosen and whatever the stock says; a sale still follows the stock", () => {
+    expect(effectiveKind("", false, true)).toBe("confirm_cash");
+    expect(effectiveKind("confirm_weight", true, true)).toBe("confirm_cash");
+    expect(effectiveKind("confirm_weight", true)).toBe("confirm_reservation");
+    expect(effectiveKind("confirm_weight", false)).toBe("confirm_weight");
+  });
+  it("the form sends it as a request type of its own", () => {
+    const lines = [{ itemId: item, quantity: "2" }];
+    expect(readRequestForm(L, "confirm_cash", lines).payload).toEqual({ kind: "confirm_cash", lines: [{ itemId: item, quantity: 2 }] });
   });
 });

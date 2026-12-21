@@ -20,3 +20,17 @@ export function prefillFromLatest(latest: Record<string, unknown> | null | undef
   }
   return out;
 }
+
+/** The buy price from the sell price and the difference (owner, 2026-12-21): sell less difference, in whole piastres. Undefined when either is missing, or the difference is
+ *  below zero or not under the sell price (the buy price would be zero or less). A difference of zero is allowed: the buy price is then the sell price. */
+export function buyFromDifference(sell: number | undefined, difference: number | undefined): number | undefined {
+  if (sell === undefined || difference === undefined || difference < 0 || difference >= sell) return undefined;
+  return sell - difference;
+}
+
+/** The difference of a saved set (sell less buy) as typed text, for a new set to start with; empty when either price is missing or the buy price is above the sell price. */
+export function differenceText(sell: unknown, buy: unknown): string {
+  if (sell === null || sell === undefined || buy === null || buy === undefined || sell === "" || buy === "") return "";
+  const s = Number(sell), b = Number(buy);
+  return Number.isFinite(s) && Number.isFinite(b) && b <= s ? piastresInput(s - b) : "";
+}

@@ -213,6 +213,7 @@
    "actionLabel": {
     "give-cash-discount": "Give a cash discount",
     "use-treasuries": "Use treasuries",
+    "create-sales-draft": "Create a sales draft",
     "complete-sales-draft": "Complete a sales draft",
     "confirm-taslem": "Confirm Taslem",
     "delete-records": "Delete records",
@@ -222,6 +223,7 @@
    "actionHint": {
     "give-cash-discount": "Types a cash discount on a sales invoice and a reservation, out of the making charge only, never the gold price.",
     "use-treasuries": "Sends, accepts and refuses transfers, and adds and deletes cash and gold movements, of their branch's two treasuries.",
+    "create-sales-draft": "Can start a new sales draft from the Sales desk and the price board. Without it, they only see drafts.",
     "complete-sales-draft": "Presses Complete on an open sell draft to make the invoice.",
     "confirm-taslem": "Presses Taslem on a saved invoice; the system records who and when.",
     "delete-records": "May delete any record in the system and sees the Delete buttons.",
@@ -1209,7 +1211,9 @@
    "latestOpens": "Latest records: open the Category list",
    "searchPlaceholder": "Search by code or name",
    "qrLabel": "QR label",
-   "qrLabelHint": "Pieces of this category print a QR label instead of the barcode label."
+   "qrLabelHint": "Pieces of this category print a QR label instead of the barcode label.",
+   "isCoin": "Coins category",
+   "isCoinHint": "Items of this category are listed first on the price board."
   },
   "brands": {
    "title": "Brands",
@@ -3016,6 +3020,13 @@
    "buyPrice": "Buy price",
    "silverSellPrice": "Silver sell price",
    "silverBuyPrice": "Silver buy price",
+   "goldSection": "Gold (21 karat)",
+   "silverSection": "Silver",
+   "difference": "Difference between sell and buy",
+   "silverDifference": "Silver difference between sell and buy",
+   "differenceHint": "Type the difference; the buy price is worked out: sell price - difference.",
+   "differenceInvalid": "Type a difference from zero to below the sell price, with at most two decimals.",
+   "buyAutoHint": "Worked out: sell price - difference",
    "createdByName": "User",
    "createdAt": "Time",
    "autoHint": "Generated automatically",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
+import { categoriesOf, sortBoardItems, differencesFromBest, winnerOf, filterItems, isFiltering, noFilter, weightBounds, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, times, toggleId, totalsOf, winner, stockStateOf, canDraft, type BoardBrand, type BoardItem } from "./price-board-rules";
 
 const item = (id: string, karat: string, weightMg: number, extra: Partial<BoardItem> = {}): BoardItem => ({
-  id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, workmanshipPerGram: 0, cashbackPerGram: 0,
+  id, itemCode: 1, itemName: id, nickname: null, karat, weightMg, categoryId: "c1", categoryName: "Ingots", isCoin: false, workmanshipPerGram: 0, cashbackPerGram: 0,
   goldValue: 100, workmanship: 10, cashback: 4, total: 110, buyTotal: 94, stockCount: 1, stockAvailable: true, sellable: true, ...extra,
 });
 
@@ -141,6 +141,7 @@ describe("a brand card's search and weight range", () => {
     expect(isFiltering({ ...noFilter, q: "  " })).toBe(false);
     expect(isFiltering({ ...noFilter, stock: "in" })).toBe(true);
     expect(isFiltering({ ...noFilter, stock: "out" })).toBe(true);
+    expect(isFiltering({ ...noFilter, category: "c1" })).toBe(true);
   });
 });
 
@@ -189,5 +190,105 @@ describe("canDraft", () => {
   });
   it("buying from the customer: no stock asked", () => {
     expect(canDraft("buy", [{ item: stock(false, 0), count: 5 }])).toBe(true);
+  });
+});
+
+describe("the category filter (owner, 2026-12-20)", () => {
+  const items = [item("Bar 1", "24", 1000, { categoryId: "c1", categoryName: "Ingots" }), item("Coin 8", "21", 8000, { categoryId: "c2", categoryName: "Coins" }), item("Bar 5", "24", 5000, { categoryId: "c1", categoryName: "Ingots", sellable: false })];
+  const names = (f: Partial<typeof noFilter>) => filterItems(items, { ...noFilter, ...f }).map((i) => i.itemName);
+  it("no category shows every item; a category shows only its items", () => {
+    expect(noFilter.category).toBe("");
+    expect(names({})).toEqual(["Bar 1", "Coin 8", "Bar 5"]);
+    expect(names({ category: "c1" })).toEqual(["Bar 1", "Bar 5"]);
+    expect(names({ category: "c2" })).toEqual(["Coin 8"]);
+    expect(names({ category: "nope" })).toEqual([]);
+  });
+  it("combines with the name, the weight and the stock", () => {
+    expect(names({ category: "c1", q: "5" })).toEqual(["Bar 5"]);
+    expect(names({ category: "c1", from: "2" })).toEqual(["Bar 5"]);
+    expect(names({ category: "c1", stock: "in" })).toEqual(["Bar 1"]);
+    expect(names({ category: "c2", stock: "out" })).toEqual([]);
+  });
+  it("the reset brings every item back", () => {
+    expect(filterItems(items, { ...noFilter, category: "c2" }).length).toBe(1);
+    expect(filterItems(items, noFilter).length).toBe(3);
+  });
+  it("lists each category of the board once, by name", () => {
+    expect(categoriesOf(items)).toEqual([{ id: "c2", name: "Coins" }, { id: "c1", name: "Ingots" }]);
+    expect(categoriesOf([])).toEqual([]);
+  });
+});
+
+describe("the order of a card (owner, 2026-12-20)", () => {
+  const coin = (id: string, mg: number) => item(id, "21", mg, { isCoin: true });
+  const ingot = (id: string, mg: number) => item(id, "24", mg);
+  const items = [ingot("Ingot 50", 50_000), coin("Coin 8", 8_000), ingot("Ingot 2.5", 2_500), coin("Coin 2", 2_000), ingot("Ingot 5", 5_000), coin("Coin 31", 31_100)];
+  const names = (dir?: "asc" | "desc") => sortBoardItems(items, dir).map((i) => i.itemName);
+  it("lightest first by default, the coins first, then every other item, each group by weight", () => {
+    expect(names()).toEqual(["Coin 2", "Coin 8", "Coin 31", "Ingot 2.5", "Ingot 5", "Ingot 50"]);
+    expect(names("asc")).toEqual(names());
+  });
+  it("reversed: the heaviest first inside each group, the coins still first", () => {
+    expect(names("desc")).toEqual(["Coin 31", "Coin 8", "Coin 2", "Ingot 50", "Ingot 5", "Ingot 2.5"]);
+  });
+  it("a card without coins is just by weight; equal weights keep their incoming order; the input is not changed", () => {
+    const same = [ingot("B", 1_000), ingot("A", 1_000), ingot("C", 500)];
+    expect(sortBoardItems(same).map((i) => i.itemName)).toEqual(["C", "B", "A"]);
+    expect(sortBoardItems(same, "desc").map((i) => i.itemName)).toEqual(["B", "A", "C"]);
+    expect(same.map((i) => i.itemName)).toEqual(["B", "A", "C"]);
+    expect(sortBoardItems([])).toEqual([]);
+  });
+  it("a fractional weight sorts exactly (milligrams)", () => {
+    expect(sortBoardItems([ingot("b", 2_501), ingot("a", 2_500)]).map((i) => i.itemName)).toEqual(["a", "b"]);
+  });
+});
+
+describe("the third item of the comparison (owner, 2026-12-21)", () => {
+  it("is of a brand different from the first AND the second, with the same karat and weight", () => {
+    // first a (Gold Era), second b (BTC): the third can only be e (SAM)
+    expect(compareCandidates(all, first("a"), first("b")).map((e) => e.id)).toEqual(["e"]);
+    expect(compareCandidates(all, first("a"), first("e")).map((e) => e.id)).toEqual(["b"]);
+    expect(compareCandidates(all, first("b"), first("a")).map((e) => e.id)).toEqual(["e"]);
+  });
+  it("offers nothing when no third brand matches, nor before the first is chosen", () => {
+    expect(compareCandidates(all, first("a2"), first("d"))).toEqual([]);   // a2 and d are the only 8 g ones
+    expect(compareCandidates(all, undefined, first("b"))).toEqual([]);
+  });
+  it("with no second item given it is the second item's list, as before", () => {
+    expect(compareCandidates(all, first("a"), undefined).map((e) => e.id)).toEqual(["b", "e"]);
+    expect(compareCandidates(all, first("a")).map((e) => e.id)).toEqual(["b", "e"]);
+  });
+});
+
+describe("the winner of two or three items", () => {
+  it("is the index of the single best value; null on a tie for the best", () => {
+    expect(winnerOf([100, 90, 120], "lower")).toBe(1);
+    expect(winnerOf([100, 90, 120], "higher")).toBe(2);
+    expect(winnerOf([90, 90, 120], "lower")).toBeNull();
+    expect(winnerOf([100, 100, 100], "lower")).toBeNull();
+  });
+  it("ignores an item with no number, and says nothing when fewer than two have one", () => {
+    expect(winnerOf([null, 90, 120], "lower")).toBe(1);
+    expect(winnerOf([100, null, null], "lower")).toBeNull();
+    expect(winnerOf([null, null, null], "lower")).toBeNull();
+  });
+  it("for two items it says what `winner` says", () => {
+    for (const [x, y] of [[100, 90], [90, 100], [90, 90], [null, 90], [90, null], [null, null]] as [number | null, number | null][]) {
+      for (const better of ["lower", "higher"] as const) {
+        const w = winner(x, y, better);
+        expect(winnerOf([x, y], better), `${x} ${y} ${better}`).toBe(w === "a" ? 0 : w === "b" ? 1 : null);
+      }
+    }
+  });
+});
+
+describe("each item's difference against the best", () => {
+  it("is zero for the best, positive for a dearer item (lower is better), negative for less cashback (higher is better)", () => {
+    expect(differencesFromBest([100, 90, 120], "lower")).toEqual([10, 0, 30]);
+    expect(differencesFromBest([10, 25, 20], "higher")).toEqual([-15, 0, -5]);
+  });
+  it("is null for an item with no number, and for all when fewer than two have one", () => {
+    expect(differencesFromBest([100, null, 90], "lower")).toEqual([10, null, 0]);
+    expect(differencesFromBest([100, null, null], "lower")).toEqual([null, null, null]);
   });
 });

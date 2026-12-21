@@ -9,16 +9,17 @@ import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { Row as Rec } from "@/lib/engine-types";
 import { code6 } from "@/lib/code6";
 import { backendFieldErrors, initialViewState } from "@/lib/fields";
-import { dateTimeText, intText, milligramsText } from "@/lib/format";
+import { dateTimeText, intText, milligramsText, piastresText } from "@/lib/format";
 import { useMe } from "@/lib/session";
+import { mayCreateDraft } from "./sales-desk-rules";
 import { useT } from "@/lib/t";
 import { useRouter } from "@/i18n/navigation";
 import { Ltr, toast, useConfirm, useViewRows } from "@/components/engine";
 import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
-import { REQUEST_KINDS, REQUEST_NOTE_MAX, cancelReasonText, customerOrderHref, draftHrefOf, effectiveKind, expiresText, isRequestDecider, latestAttemptText, outOfStockIds, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone, subStatusOf } from "./price-requests-rules";
-import { entriesOf, type Board } from "./price-board-rules";
+import { REQUEST_KINDS, SELL_REQUEST_KINDS, REQUEST_NOTE_MAX, cancelReasonText, customerOrderHref, draftHrefOf, effectiveKind, expiresText, isRequestDecider, latestAttemptText, outOfStockIds, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone, subStatusOf } from "./price-requests-rules";
+import { entriesOf, times, type Board } from "./price-board-rules";
 import { ItemQuantities } from "@/components/fields/ItemQuantity";
 import { RequestLine } from "@/components/fields/RequestLine";
 import { buildRequestsConfig } from "./price-requests";
@@ -26,17 +27,19 @@ import PriceRequestFulfilForm from "./price-request-fulfil-form";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
 
-type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number };
+type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number; buyTotal?: number | null };
 const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian", info: "lapis" } as const)[requestStatusTone(status)];
 
 /** «إرسال طلب»: the board's picked items and counts, the type, the branch (an Admin), a first note; sent to the accountant. */
-export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore, onSent }: {
-  picked: Picked[]; boardBranchId: string; onStep: (id: string, by: number) => void; onRemove: (id: string) => void; onPickMore: () => void; onSent: () => void;
+export function BoardSend({ picked, boardBranchId, side = "sell", onStep, onRemove, onPickMore, onSent }: {
+  picked: Picked[]; boardBranchId: string; side?: "sell" | "buy"; onStep: (id: string, by: number) => void; onRemove: (id: string) => void; onPickMore: () => void; onSent: () => void;
 }) {
   const tr = useT();
   const { L } = tr;
   const { data: me } = useMe();
   const isUser = me?.userType === "user";
+  // The board on «شراء» (owner, 2026-12-20): a BUY request, only «تأكيد كاش»; the stock does not matter, so nothing is read or forced.
+  const buying = side === "buy";
   const branches = useLookup(isUser ? undefined : { path: "/branches", value: "id", label: "branchName", query: { pageSize: undefined } }).options ?? [];
   const [branchId, setBranchId] = useState("");
   const branch = branchId || boardBranchId;
@@ -48,16 +51,18 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
   const saveKey = useRef(newSaveKey());
   // The stock of the form's branch (owner, 2026-12-07): the price board's own read, so whoever sees the board sees it, and the board's cache when the branch is the same.
   // Any picked item out of stock makes it a reservation confirmation, shown read only instead of the choice.
-  const board = useQuery<Board>({ queryKey: ["price-board", branch], enabled: Boolean(branch), staleTime: 10_000, queryFn: () => api("/price-board", { query: { branchId: branch } }) });
+  const board = useQuery<Board>({ queryKey: ["price-board", branch], enabled: Boolean(branch) && !buying, staleTime: 10_000, queryFn: () => api("/price-board", { query: { branchId: branch } }) });
   const sellable = useMemo(() => (board.data ? new Map(entriesOf(board.data.brands).map((e) => [e.id, e.sellable])) : undefined), [board.data]);
   const outIds = outOfStockIds(picked.map((p) => p.id), sellable);
-  const forced = outIds.length > 0;
+  const forced = !buying && outIds.length > 0;
+  // The buy total of the picked items (owner, 2026-12-21); a dash when any item has no buy price today.
+  const buyAll = picked.length > 0 && picked.every((p) => p.buyTotal !== null && p.buyTotal !== undefined) ? picked.reduce((sum, p) => sum + (times(p.buyTotal as number, p.quantity) ?? 0), 0) : null;
   const touch = () => { saveKey.current = newSaveKey(); setGeneral(""); };
   useEffect(touch, [picked.map((p) => `${p.id}:${p.quantity}`).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit() {
     if (saving) return;
-    const r = readRequestForm(L, effectiveKind(kind, forced), picked.map((p) => ({ itemId: p.id, quantity: String(p.quantity) })));
+    const r = readRequestForm(L, effectiveKind(kind, forced, buying), picked.map((p) => ({ itemId: p.id, quantity: String(p.quantity) })));
     const e = { ...r.errors };
     if (!isUser && !branch) e.branchId = L("اختار الفرع.", "Pick the branch.");
     setErrs(e);
@@ -89,9 +94,21 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
   return (
     <div className="flex flex-col gap-4">
       {general && <Banner tone="error" live>{general}</Banner>}
+      {buying && (
+        <Banner tone="warn" icon={<Icons.Info aria-hidden />}>
+          <b>{L("ده طلب شراء.", "This is a BUY request.")}</b> {L("العميل هيبيع القطع للمحل. الطلب هيتبعت «تأكيد كاش» والمحاسب هيقبله أو يرفضه، ولو اترفض تقدر تبعت محاولة جديدة.", "The customer sells the pieces to the shop. The request is sent as «Confirm cash»; the accountant accepts or rejects it, and after a rejection you can send a new attempt.")}
+        </Banner>
+      )}
       <Banner>{L("علّم على الأصناف من لوحة الأسعار واختار العدد، والطلب هيوصل للمحاسب على طول. هيجيلك إشعار لما يتقبل أو يترفض.", "Tick the items on the price board and set the counts; the accountant is told at once. You are notified when it is accepted or rejected.")}</Banner>
       <div className="grid gap-3 reg:grid-cols-2">
-        {forced ? (
+        {buying ? (
+          <Field label={L("نوع الطلب", "Request type")} htmlFor="prq-kind-buy">
+            <div id="prq-kind-buy" className="flex flex-col gap-1.5" data-buy>
+              <span className="flex flex-wrap items-center gap-1.5"><Chip tone="amber">{L("شراء", "Buy")}</Chip><Chip tone="lapis">{requestKindText(L, "confirm_cash")}</Chip></span>
+              <span className="meta">{L("نوع الطلب الوحيد للشراء، ومتحدد لوحده.", "The only type for a buy; it is already selected.")}</span>
+            </div>
+          </Field>
+        ) : forced ? (
           <Field label={L("نوع الطلب", "Request type")} htmlFor="prq-kind-fixed">
             <div id="prq-kind-fixed" className="flex flex-col gap-1.5" data-forced>
               <span><Chip tone="lapis">{requestKindText(L, "confirm_reservation")}</Chip></span>
@@ -101,7 +118,7 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
         ) : (
           <Field label={L("نوع الطلب", "Request type")} required htmlFor="prq-kind" error={errs.kind || undefined}>
             <Picker id="prq-kind" ariaLabel={L("نوع الطلب", "Request type")} placeholder={L("اختار", "Choose")} value={kind || null} invalid={Boolean(errs.kind)}
-              onChange={(v) => { touch(); setErrs((x) => ({ ...x, kind: "" })); setKind(v); }} options={REQUEST_KINDS.map((k) => ({ value: k, label: requestKindText(L, k) }))} />
+              onChange={(v) => { touch(); setErrs((x) => ({ ...x, kind: "" })); setKind(v); }} options={SELL_REQUEST_KINDS.map((k) => ({ value: k, label: requestKindText(L, k) }))} />
           </Field>
         )}
         {!isUser && (
@@ -122,7 +139,11 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
               <div className="flex items-center gap-2" data-line={i}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{p.itemName}</span>
-                  <span className="meta">{p.brandName} · <span dir="ltr">{milligramsText(p.weightMg)} g</span>{outIds.includes(p.id) && <> · <Chip tone="carnelian">{L("مفيش مخزون", "Out of stock")}</Chip></>}</span>
+                  <span className="meta">{p.brandName} · <span dir="ltr">{milligramsText(p.weightMg)} g</span>{!buying && outIds.includes(p.id) && <> · <Chip tone="carnelian">{L("مفيش مخزون", "Out of stock")}</Chip></>}
+                    {/* a buy request (owner, 2026-12-21): the buy price of one piece, and of the count when it is more than one */}
+                    {buying && (p.buyTotal !== null && p.buyTotal !== undefined
+                      ? <> · <span data-buy-price>{L("سعر الشراء", "Buy price")}: <bdi dir="ltr">{piastresText(p.buyTotal)}</bdi>{p.quantity > 1 && <> × {p.quantity} = <bdi dir="ltr">{piastresText(times(p.buyTotal, p.quantity) ?? 0)}</bdi></>}</span></>
+                      : <> · <span className="text-tertiary" data-no-buy-price>{L("مفيش سعر شراء", "No buy price")}</span></>)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-fill p-[3px]">
                   <Button iconOnly size="sm" variant="plain" icon={<Icons.Minus aria-hidden />} label={L("قطعة أقل", "One less")} disabled={p.quantity <= 1} onClick={() => onStep(p.id, -1)} />
@@ -141,7 +162,9 @@ export function BoardSend({ picked, boardBranchId, onStep, onRemove, onPickMore,
         <TextArea id="prq-note" value={note} maxLength={REQUEST_NOTE_MAX} onChange={(ev) => { touch(); setNote(ev.target.value); }} />
       </Field>
 
-      <ActionBar label={L("إرسال الطلب", "Send the request")} summary={<span className="flex flex-col"><span className="meta">{L("الأصناف", "Items")}</span><b className="text-title font-bold" dir="ltr">{intText(picked.length)}</b></span>}>
+      <ActionBar label={L("إرسال الطلب", "Send the request")} summary={buying
+        ? <span className="flex flex-col"><span className="meta">{L("إجمالي سعر الشراء", "Buy total")}</span><b className="text-title font-bold" dir="ltr" data-buy-total>{buyAll === null ? "—" : piastresText(buyAll)}</b></span>
+        : <span className="flex flex-col"><span className="meta">{L("الأصناف", "Items")}</span><b className="text-title font-bold" dir="ltr">{intText(picked.length)}</b></span>}>
         <Button variant="primary" id="prq-send" pending={saving} disabled={picked.length === 0} onClick={() => void submit()}>{saving ? L("بيتبعت…", "Sending…") : L("ابعت الطلب", "Send the request")}</Button>
       </ActionBar>
     </div>
@@ -250,7 +273,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const rec = useQuery<Rec>({ queryKey: key, queryFn: () => api(`/price-requests/${row.id}`) });
   const full: Rec = { ...row, ...(rec.data ?? {}) };
   const [text, setText] = useState("");
-  type Act = "preliminary" | "accepted" | "rejected" | "subAccepted" | "subRejected" | "cancel" | "note" | "reservationDone";
+  type Act = "preliminary" | "accepted" | "rejected" | "subAccepted" | "subRejected" | "cancel" | "note" | "reservationDone" | "cashDone";
   const [busy, setBusy] = useState<"" | Act>("");
   const [form, setForm] = useState<"" | "outcome" | "sub" | "fulfil">("");   // main's outcome / new-attempt forms, and "Done" (owner, 2026-12-07), hosted in this sheet
   const [fail, setFail] = useState("");
@@ -258,7 +281,8 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const notes: Rec[] = Array.isArray(full.notes) ? full.notes : [];
   // After an accepted attempt the request is about the attempt's items.
   const lines: Rec[] = Array.isArray(full.acceptedLines ?? full.lines) ? (full.acceptedLines ?? full.lines) : [];
-  const weight = true;   // an accepted attempt of either kind is a preliminary confirmation (owner, 2026-12-14): the sender still picks the outcome
+  const cash = full.kind === "confirm_cash";   // a BUY request (owner, 2026-12-20): the accountant accepts it at once, no outcome; the sender marks it «bought»
+  const weight = !cash;   // an accepted attempt of a weight or reservation request is a preliminary confirmation (owner, 2026-12-14): the sender still picks the outcome
   const reservation = full.kind === "confirm_reservation";
   const subs: Rec[] = Array.isArray(full.subRequests) ? full.subRequests : [];
   const waiting = subs.find((s) => s.status === "pending");
@@ -277,13 +301,13 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
     try {
       const answer = what === "note" ? await api<Rec>(`/price-requests/${row.id}/notes`, { method: "POST", body: note, saveKey: saveKey.current })
         : what === "cancel" ? await api<Rec>(`/price-requests/${row.id}/cancel`, { method: "PUT", saveKey: saveKey.current })
-        : what === "reservationDone" ? await api<Rec>(`/price-requests/${row.id}/fulfilment`, { method: "PUT", body: { all: true }, saveKey: saveKey.current })
+        : what === "reservationDone" || what === "cashDone" ? await api<Rec>(`/price-requests/${row.id}/fulfilment`, { method: "PUT", body: { all: true }, saveKey: saveKey.current })
         : what === "subAccepted" || what === "subRejected" ? await api<Rec>(`/price-requests/${row.id}/sub-requests/${waiting?.id}/decision`, { method: "PUT", body: { status: what === "subAccepted" ? "accepted" : "rejected", ...note }, saveKey: saveKey.current })
         : await api<Rec>(`/price-requests/${row.id}/decision`, { method: "PUT", body: { status: what, ...note }, saveKey: saveKey.current });
       saveKey.current = newSaveKey();
       if (answer && typeof answer === "object" && "id" in answer) qc.setQueryData(key, answer);
       reload();
-      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: weight ? L("المحاولة اتأكدت مبدئيًا.", "New attempt confirmed preliminarily.") : L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), reservationDone: L("اتسجل: اتعملت فاتورة الحجز.", "Saved: the reservation invoice was made."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
+      toast({ preliminary: L("اتأكد مبدئيًا.", "Preliminarily confirmed."), accepted: L("الطلب اتقبل.", "Request accepted."), rejected: L("الطلب اترفض.", "Request rejected."), subAccepted: weight ? L("المحاولة اتأكدت مبدئيًا.", "New attempt confirmed preliminarily.") : L("المحاولة اتقبلت.", "New attempt accepted."), subRejected: L("المحاولة اترفضت.", "New attempt rejected."), cancel: L("الطلب اتلغى.", "Request cancelled."), reservationDone: L("اتسجل: اتعملت فاتورة الحجز.", "Saved: the reservation invoice was made."), cashDone: L("اتسجل: اتم الشراء من العميل.", "Saved: bought from the customer."), note: L("الملاحظة اتضافت.", "Note added.") }[what]);
       setText("");
     } catch (error) {
       setFail(error instanceof ApiFailure ? errorText(error.error) : L("حصلت مشكلة، حاول تاني.", "Something went wrong. Try again."));
@@ -296,14 +320,14 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
   const any = decides || can("canAddNote") || can("canCancel") || can("canPickOutcome") || can("canSubRequest") || can("canFulfil");
   // After acceptance (owner, 2026-12-07), while pieces are left: "Done" for the requester, the accountant and the admins (the backend's canFulfil); the desk draft
   // only for the requester.
-  const draftHref = can("canFulfil") && full.requesterId === me?.id ? draftHrefOf(full) : null;
+  const draftHref = can("canFulfil") && full.requesterId === me?.id && mayCreateDraft(me) ? draftHrefOf(full) : null;
   const footer = form || !any ? undefined : (
     <div className="flex w-full flex-col gap-2">
       {(decides || can("canAddNote")) && <TextArea id="prq-sheet-note" aria-label={decides ? L("ملاحظة (لازم مع الرفض)", "Note (needed to reject)") : L("الملاحظة", "Note")} placeholder={L("اكتب ملاحظة…", "Write a note…")}
         value={text} maxLength={REQUEST_NOTE_MAX} onChange={(e) => { saveKey.current = newSaveKey(); setFail(""); setText(e.target.value); }} />}
       <div className="flex flex-wrap justify-end gap-2">
         {can("canAddNote") && <Button variant="soft" id="prq-add-note" pending={busy === "note"} onClick={() => void act("note")}>{L("ضيف ملاحظة", "Add a note")}</Button>}
-        {can("canCancel") && <Button variant="soft" id="prq-cancel" pending={busy === "cancel"} onClick={() => { void (async () => { if (await confirm({ title: L("إلغاء الطلب", "Cancel the request"), text: L("تلغي الطلب؟ مش هينفع يتفتح تاني.", "Cancel the request? It cannot be opened again."), danger: true, ok: L("إلغاء الطلب", "Cancel the request") })) void act("cancel"); })(); }}>{L("إلغاء الطلب", "Cancel the request")}</Button>}
+        {can("canCancel") && <Button variant="soft" id="prq-cancel" pending={busy === "cancel"} onClick={() => { void (async () => { if (await confirm({ title: L("إلغاء الطلب", "Cancel the request"), text: full.status === "accepted" ? L("الطلب ده اتقبل ولسه ماتعملش بيه حاجة. لو لغيته المحاسب والأدمن هيتبلغوا، ومش هينفع يتفتح تاني. تلغيه؟", "This request was accepted and nothing was done with it. If you cancel it the accountants and admins are told, and it cannot be opened again. Cancel it?") : L("تلغي الطلب؟ مش هينفع يتفتح تاني.", "Cancel the request? It cannot be opened again."), danger: true, ok: L("إلغاء الطلب", "Cancel the request") })) void act("cancel"); })(); }}>{L("إلغاء الطلب", "Cancel the request")}</Button>}
         {can("canSubRequest") && <Button variant="soft" id="prq-sub" onClick={() => setForm("sub")}>{L("محاولة جديدة", "New attempt")}</Button>}
         {can("canReject") && <Button variant="danger" id="prq-reject" pending={busy === "rejected"} onClick={() => void act("rejected")}>{L("رفض", "Reject")}</Button>}
         {can("canDecideSub") && <Button variant="danger" id="prq-sub-reject" pending={busy === "subRejected"} onClick={() => void act("subRejected")}>{L("رفض المحاولة", "Reject the attempt")}</Button>}
@@ -311,9 +335,11 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         {can("canAccept") && <Button variant="primary" id="prq-accept" pending={busy === "accepted"} onClick={() => void act("accepted")}>{L("قبول", "Accept")}</Button>}
         {can("canDecideSub") && <Button variant="primary" id="prq-sub-accept" pending={busy === "subAccepted"} onClick={() => void act("subAccepted")}>{weight ? L("تأكيد مبدئي للمحاولة", "Confirm the attempt preliminarily") : L("قبول المحاولة", "Accept the attempt")}</Button>}
         {can("canPickOutcome") && <Button variant="primary" id="prq-outcome" onClick={() => setForm("outcome")}>{L("اختار نتيجة الطلب", "Choose the outcome")}</Button>}
-        {can("canFulfil") && !reservation && <Button variant="soft" id="prq-fulfil" icon={<Icons.CheckCheck aria-hidden />} onClick={() => setForm("fulfil")}>{L("تم عمل الفاتورة للطلب", "Done: invoice made for this request")}</Button>}
+        {can("canFulfil") && !reservation && !cash && <Button variant="soft" id="prq-fulfil" icon={<Icons.CheckCheck aria-hidden />} onClick={() => setForm("fulfil")}>{L("تم عمل الفاتورة للطلب", "Done: invoice made for this request")}</Button>}
         {/* a reservation request (owner, 2026-12-14): one click marks the whole request as having its reservation invoice made */}
         {can("canFulfil") && reservation && <Button variant="soft" id="prq-reservation-done" icon={<Icons.CheckCheck aria-hidden />} pending={busy === "reservationDone"} onClick={() => { void (async () => { if (await confirm({ title: L("تم عمل فاتورة الحجز", "Reservation invoice made"), text: L("تسجّل إن فاتورة الحجز اتعملت للطلب ده؟", "Mark that the reservation invoice was made for this request?"), ok: L("تسجيل", "Mark it") })) void act("reservationDone"); })(); }}>{L("تم عمل فاتورة الحجز", "Done: reservation invoice made")}</Button>}
+        {/* a buy request (owner, 2026-12-20): one click marks the whole request as bought from the customer */}
+        {can("canFulfil") && cash && <Button variant="soft" id="prq-cash-done" icon={<Icons.CheckCheck aria-hidden />} pending={busy === "cashDone"} onClick={() => { void (async () => { if (await confirm({ title: L("تم الشراء من العميل", "Bought from the customer"), text: L("تسجّل إن الشراء من العميل تم للطلب ده؟", "Mark that the purchase from the customer was done for this request?"), ok: L("تسجيل", "Mark it") })) void act("cashDone"); })(); }}>{L("تم الشراء من العميل", "Done: bought from the customer")}</Button>}
         {draftHref && <Button variant="primary" id="prq-draft" icon={<Icons.FilePlus aria-hidden />} onClick={() => router.push(draftHref)}>{L("اعمل مسودة", "Create a draft")}</Button>}
       </div>
     </div>
@@ -345,14 +371,15 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
           </Row> : null}
         </Group>
         <Group title={L("الأصناف", "Items")}>
-          {lines.map((l, i) => <Row key={i}><RequestLine line={l} reservation={reservation} /></Row>)}
+          {lines.map((l, i) => <Row key={i}><RequestLine line={l} reservation={reservation} cash={cash} /></Row>)}
+          {cash && lines.length > 0 && <Row label={L("إجمالي سعر الشراء", "Buy total")}><b dir="ltr" data-buy-total-all>{lines.every((l) => l.buyTotal !== null && l.buyTotal !== undefined) ? piastresText(lines.reduce((sum, l) => sum + Number(l.buyTotal), 0)) : "—"}</b></Row>}
         </Group>
         {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
           {[...subs].reverse().map((s) => (
             <Row key={String(s.id)}>
               <span className="flex justify-between gap-2"><b>{L(`محاولة ${s.round}`, `Attempt ${s.round}`)}</b><Chip tone={toneOf(subStatusOf(String(s.status), String(full.status)))}>{requestStatusText(L, subStatusOf(String(s.status), String(full.status)))}</Chip></span>
               <div className="hm-grp my-1.5">
-                {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} reservation={reservation} /></div>)}
+                {((Array.isArray(s.lines) ? s.lines : []) as Rec[]).map((l, i) => <div key={i} className="px-3 py-2"><RequestLine line={l} reservation={reservation} cash={cash} /></div>)}
               </div>
               {s.note ? <p className="mt-0.5 whitespace-pre-wrap">{String(s.note)}</p> : null}
               {s.decisionNote ? <p className="mt-0.5 whitespace-pre-wrap">{s.decidedByName}: {String(s.decisionNote)}</p> : null}

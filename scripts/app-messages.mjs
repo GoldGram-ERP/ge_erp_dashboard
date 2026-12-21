@@ -454,6 +454,8 @@ Object.assign(APP, {
   "administration.users.actionHint.give-cash-discount": ["يكتب خصم نقدي على فاتورة البيع والحجز، من المصنعية بس، مش من سعر الدهب.", "Types a cash discount on a sales invoice and a reservation, out of the making charge only, never the gold price."],
   "administration.users.actionLabel.use-treasuries": ["يتعامل مع الخزن", "Use treasuries"],
   "administration.users.actionHint.use-treasuries": ["يبعت ويقبل ويرفض التحويلات، ويضيف ويمسح حركات النقدية والدهب، في خزنتين فرعه.", "Sends, accepts and refuses transfers, and adds and deletes cash and gold movements, of their branch's two treasuries."],
+  "administration.users.actionLabel.create-sales-draft": ["يعمل مسودة", "Create a sales draft"],
+  "administration.users.actionHint.create-sales-draft": ["يعمل مسودة بيع جديدة من مكتب المبيعات ولوحة الأسعار. من غيرها يشوف المسودات بس.", "Can start a new sales draft from the Sales desk and the price board. Without it, they only see drafts."],
   "administration.users.actionLabel.complete-sales-draft": ["يكمّل مسودة البيع", "Complete a sales draft"],
   "administration.users.actionHint.complete-sales-draft": ["يدوس إتمام الفاتورة على مسودة بيع مفتوحة فتبقى فاتورة.", "Presses Complete on an open sell draft to make the invoice."],
   "administration.users.actionLabel.delete-records": ["يحذف السجلات", "Delete records"],

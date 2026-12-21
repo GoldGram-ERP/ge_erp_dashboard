@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import type { Option } from "@/lib/engine-types";
 import { milligramsShort, milligramsText, piastresShort, piastresText } from "@/lib/format";
 import { useMe } from "@/lib/session";
+import { mayCreateDraft } from "./sales-desk-rules";
 import { useT } from "@/lib/t";
 import { allPages } from "./sales-form-parts";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -24,7 +25,7 @@ import { BoardRequests, BoardSend } from "./board-requests";
 import { dateText, timeText } from "@/lib/format";
 import type { BoardPrice } from "./price-board-rules";
 import { brandsOf } from "@/lib/items";
-import { filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
+import { categoriesOf, sortBoardItems, differencesFromBest, winnerOf, type BoardOrder, filterItems, isFiltering, noFilter, weightBounds, type BrandFilter, type StockFilter, clampCount, compareCandidates, differenceOf, entriesOf, netOf, rowOf, stockStateOf, toggleId, totalsOf, winner, canDraft, type Board, type BoardItem, type BoardSide, type Entry } from "./price-board-rules";
 import { ActionBar, Banner, Button, Checkbox, Chip, Combobox, EmptyState, Field, Group, Icons, Input, PillInput, RangePill, Row, Segmented, Select, Skeleton, Table, Td, Tr } from "@/components/hallmark";
 
 const money = (p: number | null | undefined) => (p === null || p === undefined ? "—" : piastresText(p));
@@ -71,16 +72,21 @@ export default function Page() {
   const totals = totalsOf(pickedRows);
   const [aId, setAId] = useState("");
   const [bId, setBId] = useState("");
+  const [cId, setCId] = useState("");   // the optional third item (owner, 2026-12-21)
   const a = entries.find((e) => e.id === aId);
   const candidates = useMemo(() => compareCandidates(entries, a), [entries, a]);
   const b = candidates.find((e) => e.id === bId);
+  const candidatesC = useMemo(() => (a && b ? compareCandidates(entries, a, b) : []), [entries, a, b]);
+  const c = candidatesC.find((e) => e.id === cId);
 
   const optionOf = (e: Entry): Option => [e.id, `${e.itemName} · ${e.karat} · ${grams(e.weightMg)}`, false, { sub: e.brandName, search: `${e.itemName} ${e.nickname ?? ""} ${e.brandName} ${e.karat}`, tone: e.sellable ? "good" : "bad", group: e.brandId }];
   // Each select can be narrowed to one brand (the brand filter on top of the list).
   const [brandA, setBrandA] = useState("");
   const [brandB, setBrandB] = useState("");
+  const [brandC, setBrandC] = useState("");
   const optionsA = useMemo(() => entries.map(optionOf), [entries]);
   const optionsB = useMemo(() => candidates.map(optionOf), [candidates]);
+  const optionsC = useMemo(() => candidatesC.map(optionOf), [candidatesC]);
 
   // Stock says in stock or not; at 1 to 3 pieces it says how many are left, in amber (owner, 2026-12-01).
   const stockChip = (e: BoardItem) => {
@@ -112,18 +118,25 @@ export default function Page() {
   };
   // Selling needs stock for every picked item; buying needs none (owner, 2026-12-03).
   const draftable = canDraft(side, chosen.map((e) => ({ item: e, count: pickOf(e.id) })));
+  // «اعمل مسودة بالسعر ده» only for who may create a draft (owner, 2026-12-20); «اطلب موافقة» stays for everyone.
+  const mayCreate = mayCreateDraft(me);
   const shared = filters.all ?? noFilter;   // one filter bar narrows every brand (the copied per-brand state, under one key)
   // Stock does not matter when buying (owner, 2026-12-01): its filter is hidden and ignored; the choice comes back on a sale.
   const applied: BrandFilter = buying ? { ...shared, stock: "all" } : shared;
   const setShared = (patch: Partial<BrandFilter>) => setFilter("all", patch);
   const [brandShown, setBrandShown] = useState("all");
   const bounds = weightBounds(shared);
+  // The order of the items in each card (owner, 2026-12-20): lightest first by default; coins always first.
+  const [order, setOrder] = useState<BoardOrder>("asc");
   const brandList = board.data?.brands ?? [];
+  // The category box lists the categories the board holds (owner, 2026-12-20); a person without the page of categories needs no other call.
+  const categoryList = useMemo(() => categoriesOf(entries), [entries]);
   const shownBrands = brandList.filter((x) => brandShown === "all" || x.id === brandShown);
   const refreshed = board.dataUpdatedAt ? timeText(new Date(board.dataUpdatedAt).toISOString(), locale) : "";
   const branchOptions: Option[] = (branches.data ?? []).map((x) => [String(x.id), String(x.branchName)] as Option);
   const shownA = optionsA.filter((o) => !brandA || o[3]?.group === brandA);
   const shownB = optionsB.filter((o) => !brandB || o[3]?.group === brandB);
+  const shownC = optionsC.filter((o) => !brandC || o[3]?.group === brandC);
   const netA = a ? netOf(a) : null;
   const netB = b ? netOf(b) : null;
 
@@ -157,6 +170,11 @@ export default function Page() {
   const tab: BoardTab = tabFromAddress(wantedTab);
   const lean = winner(netA, netB, "lower");
   const gap = differenceOf(netA, netB);
+  // Three items: the cheapest net, and by how much against the next one.
+  const netC = c ? netOf(c) : null;
+  const nets3 = [netA, netB, netC];
+  const lean3 = winnerOf(nets3, "lower");
+  const gap3 = (() => { const sorted = nets3.flatMap((n) => (n === null ? [] : [n])).sort((x, y) => x - y); return sorted.length >= 2 ? sorted[1] - sorted[0] : null; })();
 
   // ───── The Hallmark render. Everything below only shows what the copied logic above and the rules computed. ─────
   const asCombo = (o: Option) => ({ value: String(o[0]), label: o[1], hint: o[3]?.sub });
@@ -192,6 +210,24 @@ export default function Page() {
       </Tr>
     );
   };
+  // One row of the three-item table: each item's number, the «أحسن» chip on the single best, and its difference against the best (owner, 2026-12-21).
+  const compareLine3 = (label: string, values: (number | null)[], better: "lower" | "higher") => {
+    const w = winnerOf(values, better);
+    const gaps = differencesFromBest(values, better);
+    return (
+      <Tr key={label}>
+        <Td className="text-tertiary">{label}</Td>
+        {values.map((v, i) => (
+          <Td key={i}>
+            <span className="inline-flex flex-col gap-0.5">
+              <span className="inline-flex items-center gap-1.5"><span dir="ltr" className="font-semibold">{money(v)}</span>{w === i && <Chip tone="malachite">{L("أحسن", "Better")}</Chip>}</span>
+              {gaps[i] !== null && gaps[i] !== 0 && <span className="meta text-secondary" dir="ltr">{gaps[i]! > 0 ? "+" : ""}{money(gaps[i])}</span>}
+            </span>
+          </Td>
+        ))}
+      </Tr>
+    );
+  };
   const brandCount = brandList.length;
 
   return (
@@ -209,7 +245,7 @@ export default function Page() {
         <Segmented<BoardTab> label={title} value={tab} onChange={setTab}
           options={([["board", L("لوحة الأسعار", "Price board")], ["send", L("إرسال طلب", "Send a request")], ["requests", L("الطلبات", "Requests")]] as [BoardTab, string][]).filter(([id]) => pageTabs.includes(id)).map(([value, label]) => ({ value, label }))} />
       )}
-      {tab === "send" && <BoardSend picked={chosen.map((e) => ({ id: e.id, itemName: e.itemName, brandName: e.brandName, weightMg: e.weightMg, quantity: pickOf(e.id) }))} boardBranchId={branchId}
+      {tab === "send" && <BoardSend side={side} picked={chosen.map((e) => ({ id: e.id, itemName: e.itemName, brandName: e.brandName, weightMg: e.weightMg, quantity: pickOf(e.id), buyTotal: e.buyTotal }))} boardBranchId={branchId}
         onStep={pickBump} onRemove={toggle} onPickMore={() => setTab("board")} onSent={() => { setSelected([]); setPicks({}); setTab("requests"); }} />}
       {tab === "requests" && <BoardRequests openId={search.get("open")} onClosed={forgetRequest} />}
 
@@ -232,6 +268,8 @@ export default function Page() {
             {brandCount > 1 && (brandCount <= 3
               ? <Segmented label={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} />
               : <span><Select prefix={L("الماركة", "Brand")} ariaLabel={L("الماركة", "Brand")} value={brandShown} onChange={setBrandShown} options={[{ value: "all", label: L("كل الماركات", "All brands") }, ...brandList.map((x) => ({ value: x.id, label: x.name }))]} /></span>)}
+            {categoryList.length > 1 && <span><Select prefix={L("الفئة", "Category")} ariaLabel={L("الفئة", "Category")} value={shared.category === "" ? "all" : shared.category} onChange={(v) => setShared({ category: v === "all" ? "" : v })} options={[{ value: "all", label: L("كل الفئات", "All categories") }, ...categoryList.map((x) => ({ value: x.id, label: x.name }))]} /></span>}
+            <Segmented<BoardOrder> label={L("الترتيب بالوزن", "Sort by weight")} value={order} onChange={setOrder} options={[{ value: "asc", label: L("الأخف الأول", "Lightest first") }, { value: "desc", label: L("الأتقل الأول", "Heaviest first") }]} />
             {!buying && <Segmented<StockFilter> label={L("المخزون", "Stock")} value={shared.stock} onChange={(v) => setShared({ stock: v })} options={[{ value: "all", label: L("الكل", "All") }, { value: "in", label: L("متاح", "In stock") }, { value: "out", label: L("مش متاح", "Out of stock") }]} />}
             <RangePill label={L("الوزن", "Weight")} unit={L("جم", "g")} fromLabel={L("الوزن من", "Weight from")} toLabel={L("الوزن لحد", "Weight to")}
               from={shared.from} to={shared.to} onFrom={(v) => setShared({ from: v })} onTo={(v) => setShared({ to: v })} invalid={bounds.invalid || undefined} />
@@ -243,7 +281,7 @@ export default function Page() {
           {board.isPending && branchId !== "" && <Skeleton lines={4} />}
           <div className="grid items-start gap-5 reg:grid-cols-2">
             {shownBrands.map((br) => {
-              const items = filterItems(br.items, applied);
+              const items = sortBoardItems(filterItems(br.items, applied), order);
               return (
                 <Group key={br.id} title={br.name} action={<Chip><span dir="ltr">{items.length}/{br.items.length}</span></Chip>}>
                   {items.length === 0 ? <Row><span className="text-tertiary">{L("مفيش أصناف بالفلتر ده", "No items match these filters")}</span></Row> : items.map((it) => (
@@ -274,18 +312,37 @@ export default function Page() {
             })}
           </div>
 
-          <Group title={L("قارن صنفين · نفس العيار ونفس الوزن، من ماركتين مختلفين", "Compare two items · same karat and weight, two brands")}>
-            <div className="grid gap-3 p-3 reg:grid-cols-2">
+          <Group title={L("قارن لحد ٣ أصناف · نفس العيار ونفس الوزن، من ماركات مختلفة", "Compare up to 3 items · same karat and weight, different brands")}>
+            <div className="grid gap-3 p-3 grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
               <Field label={L("الصنف الأول", "First item")} htmlFor="bn-a">
                 {brandsOf(entries).length > 1 && <Select prefix={L("الماركة", "Brand")} ariaLabel={L("ماركة الصنف الأول", "First item's brand")} value={brandA} onChange={setBrandA} options={brandOptions(entries)} />}
-                <Combobox id="bn-a" value={aId || null} onChange={(v) => { setAId(v ?? ""); setBId(""); }} options={shownA.map(asCombo)} placeholder={L("اختار صنف", "Pick an item")} />
+                <Combobox id="bn-a" value={aId || null} onChange={(v) => { setAId(v ?? ""); setBId(""); setCId(""); }} options={shownA.map(asCombo)} placeholder={L("اختار صنف", "Pick an item")} />
               </Field>
               <Field label={L("الصنف التاني", "Second item")} htmlFor="bn-b" hint={!a ? L("اختار الأول الأول", "Pick the first one first") : candidates.length ? undefined : L("مفيش صنف زيه في ماركة تانية", "No match in another brand")}>
                 {brandsOf(candidates).length > 1 && <Select prefix={L("الماركة", "Brand")} ariaLabel={L("ماركة الصنف التاني", "Second item's brand")} value={brandB} onChange={setBrandB} options={brandOptions(candidates)} />}
-                {a && candidates.length > 0 && <Combobox id="bn-b" value={bId || null} onChange={(v) => setBId(v ?? "")} options={shownB.map(asCombo)} placeholder={L("اختار صنف", "Pick an item")} />}
+                {a && candidates.length > 0 && <Combobox id="bn-b" value={bId || null} onChange={(v) => { setBId(v ?? ""); setCId(""); }} options={shownB.map(asCombo)} placeholder={L("اختار صنف", "Pick an item")} />}
+              </Field>
+              {/* the third item is optional: with two chosen the comparison is of those two; a third of a third brand adds a column */}
+              <Field label={L("الصنف التالت (اختياري)", "Third item (optional)")} htmlFor="bn-c" hint={!b ? L("اختار التاني الأول", "Pick the second one first") : candidatesC.length ? undefined : L("مفيش صنف زيه في ماركة تالتة", "No match in a third brand")}>
+                {brandsOf(candidatesC).length > 1 && <Select prefix={L("الماركة", "Brand")} ariaLabel={L("ماركة الصنف التالت", "Third item's brand")} value={brandC} onChange={setBrandC} options={brandOptions(candidatesC)} />}
+                {b && candidatesC.length > 0 && <Combobox id="bn-c" value={cId || null} onChange={(v) => setCId(v ?? "")} options={shownC.map(asCombo)} placeholder={L("اختار صنف (اختياري)", "Pick an item (optional)")} />}
               </Field>
             </div>
-            {a && b && (
+            {a && b && c && (
+              <div className="flex flex-col gap-3 p-3" id="bn-compare3">
+                <Banner tone="ok" live>
+                  {lean3 === null ? L("أرخص اتنين نفس الصافي بعد الكاش باك", "The cheapest two net the same after cashback")
+                    : <>{L(`${[a, b, c][lean3].brandName} أرخص في الصافي بـ`, `${[a, b, c][lean3].brandName} nets cheapest by`)} <b dir="ltr">{money(gap3)}</b> {L("عن اللي بعده", "against the next one")}</>}
+                </Banner>
+                <Table head={[L("البند", "Line"), `${a.brandName} · ${a.itemName}`, `${b.brandName} · ${b.itemName}`, `${c.brandName} · ${c.itemName}`]}>
+                  {compareLine3(L("السعر", "Price"), [a.total, b.total, c.total], "lower")}
+                  {compareLine3(L("المصنعية", "Workmanship"), [a.workmanship, b.workmanship, c.workmanship], "lower")}
+                  {compareLine3(L("الكاش باك", "Cashback"), [a.cashback, b.cashback, c.cashback], "higher")}
+                  {compareLine3(L("الصافي", "Net"), nets3, "lower")}
+                </Table>
+              </div>
+            )}
+            {a && b && !c && (
               <div className="flex flex-col gap-3 p-3">
                 <Banner tone="ok" live>
                   {lean === null ? L("الاتنين نفس الصافي بعد الكاش باك", "Both net the same after cashback")
@@ -342,8 +399,8 @@ export default function Page() {
         ? <span className="flex flex-col"><span className="meta">{L("الإجمالي", "Total")}</span><b className="text-title font-bold" dir="ltr">{totals.incomplete ? "—" : money(totals.total)}</b></span>
         : <span className="flex flex-col"><span className="meta">{buying ? L("دهب ٢١ · شراء", "Gold 21 · buy") : L("دهب ٢١ · بيع", "Gold 21 · sell")}</span><b className="text-title font-bold" dir="ltr">{money(buying ? price?.buy21 : price?.sell21)}</b></span>}>
         {chosen.length > 0 && pageTabs.includes("send") && <Button variant="soft" id="ask-approval" onClick={() => setTab("send")}>{L("اطلب موافقة", "Ask for approval")}</Button>}
-        {draftable ? <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
-          : <span className="meta max-w-56" role="status" id="draft-why">{L("فيه صنف مش متاح بالعدد ده: شيله أو قلّل العدد عشان تعمل مسودة.", "A picked item is out of stock for that count: remove it or lower the count to make a draft.")}</span>}
+        {mayCreate && (draftable ? <Button variant="primary" onClick={() => openDraft()} disabled={!price}>{L("اعمل مسودة بالسعر ده", "Create draft at this price")}</Button>
+          : <span className="meta max-w-56" role="status" id="draft-why">{L("فيه صنف مش متاح بالعدد ده: شيله أو قلّل العدد عشان تعمل مسودة.", "A picked item is out of stock for that count: remove it or lower the count to make a draft.")}</span>)}
       </ActionBar>
       </>}
       <ToastHost />{/* the saved messages of the request tabs and a new notification's «Open» */}

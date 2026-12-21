@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prefillFromLatest, stepAmount } from "./price-step";
+import { buyFromDifference, differenceText, prefillFromLatest, stepAmount } from "./price-step";
 
 describe("stepAmount (exact piastres, no float)", () => {
   it.each([
@@ -29,5 +29,38 @@ describe("prefillFromLatest", () => {
   it("no last set means nothing to fill", () => {
     expect(prefillFromLatest(null, {}, names)).toEqual({});
     expect(prefillFromLatest({ sellPrice: null }, {}, names)).toEqual({});
+  });
+});
+
+describe("the buy price from the sell price and the difference (owner, 2026-12-21)", () => {
+  it("is the sell price less the difference, in piastres", () => {
+    expect(buyFromDifference(100_000, 5_000)).toBe(95_000);   // 1000.00 - 50.00 = 950.00
+    expect(buyFromDifference(578_000, 5_000)).toBe(573_000);
+    expect(buyFromDifference(8_100, 400)).toBe(7_700);        // silver: 81.00 - 4.00
+  });
+  it("a difference of zero keeps the sell price", () => {
+    expect(buyFromDifference(100_000, 0)).toBe(100_000);
+  });
+  it("nothing while either is missing, below zero, or not under the sell price (the buy price must stay above zero)", () => {
+    expect(buyFromDifference(undefined, 5_000)).toBeUndefined();
+    expect(buyFromDifference(100_000, undefined)).toBeUndefined();
+    expect(buyFromDifference(100_000, -1)).toBeUndefined();
+    expect(buyFromDifference(100_000, 100_000)).toBeUndefined();
+    expect(buyFromDifference(100_000, 100_001)).toBeUndefined();
+    expect(buyFromDifference(100_000, 99_999)).toBe(1);
+  });
+});
+
+describe("the difference a new set starts with", () => {
+  it("is the last set's sell price less its buy price, as typed text", () => {
+    expect(differenceText(578_000, 573_000)).toBe("50.00");
+    expect(differenceText(405_000, 400_050)).toBe("49.50");
+    expect(differenceText(5_000, 5_000)).toBe("0.00");
+  });
+  it("is empty when a price is missing or the buy price is above the sell price", () => {
+    expect(differenceText(578_000, null)).toBe("");
+    expect(differenceText(undefined, 573_000)).toBe("");
+    expect(differenceText(573_000, 578_000)).toBe("");
+    expect(differenceText("", "")).toBe("");
   });
 });

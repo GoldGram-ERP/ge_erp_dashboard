@@ -77,3 +77,23 @@ describe("noCashPay", () => {
       expect(noCashPay(me), JSON.stringify(me)).toBe(false);
   });
 });
+
+describe("create-sales-draft (owner, 2026-12-20)", () => {
+  it("is in the list the Users form offers a plain user, and is off until given", () => {
+    expect(ACTIONS).toContain("create-sales-draft");
+    expect(hasAction({ userType: "user", actions: ["complete-sales-draft"] }, "create-sales-draft")).toBe(false);
+    expect(hasAction({ userType: "user", actions: ["create-sales-draft"] }, "create-sales-draft")).toBe(true);
+  });
+  it("an Admin and a Super admin always may", () => {
+    expect(hasAction({ userType: "admin" }, "create-sales-draft")).toBe(true);
+    expect(hasAction({ userType: "super_admin", actions: [] }, "create-sales-draft")).toBe(true);
+  });
+  it("every action the form offers has a label and a hint in both languages", () => {
+    for (const key of ACTIONS) {
+      for (const lang of [ar, en] as any[]) {
+        expect(lang.administration.users.actionLabel[key], key).toBeTruthy();
+        expect(lang.administration.users.actionHint[key], key).toBeTruthy();
+      }
+    }
+  });
+});

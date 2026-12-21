@@ -15,14 +15,17 @@ type Person = { userType?: string; businessRole?: string | null; screens?: strin
 /** The deciders: an Admin, the Super admin and a plain user with the business role accountant. They see every request and decide. */
 export const isRequestDecider = (me: Person): boolean => me?.userType === "admin" || me?.userType === "super_admin" || (me?.userType === "user" && me.businessRole === "accountant");
 
-/** What a new request asks (backend NEW_REQUEST_KINDS). */
-export const REQUEST_KINDS = ["confirm_weight", "confirm_reservation"] as const;
+/** What a new request asks (backend NEW_REQUEST_KINDS): a weight or a reservation to sell, or (owner, 2026-12-20) the cash of a BUY from a customer (تأكيد كاش). */
+export const REQUEST_KINDS = ["confirm_weight", "confirm_reservation", "confirm_cash"] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
+/** The types a SELL request offers; a buy request is only «تأكيد كاش». */
+export const SELL_REQUEST_KINDS = ["confirm_weight", "confirm_reservation"] as const;
 /** Every type a listed request may have: the new ones, then the ones of the requests made before (read only). */
 export const ALL_REQUEST_KINDS = [...REQUEST_KINDS, "sale", "reservation", "handover", "delivery"] as const;
 export const requestKindText = (L: L, kind: string): string =>
   kind === "confirm_weight" ? L("تأكيد وزن", "Confirm weight")
     : kind === "confirm_reservation" ? L("تأكيد حجز", "Confirm reservation")
+      : kind === "confirm_cash" ? L("تأكيد كاش", "Confirm cash")
       : kind === "reservation" ? L("حجز", "Reservation")
         : kind === "handover" ? L("تسليم", "Handover")
           : kind === "delivery" ? L("توصيل", "Delivery")
@@ -46,11 +49,12 @@ export const OUTCOMES = ["sale", "reservation", "reservation_delivery", "handove
 export type Outcome = (typeof OUTCOMES)[number];
 export const outcomeText = (L: L, outcome: string): string => (outcome === "customer_order" ? L("طلب عميل", "Customer order") : outcome === "reservation_delivery" ? L("حجز - توصيل", "Reservation with delivery") : requestKindText(L, outcome));
 /** What may be picked now (owner, 2026-12-14; the backend's pickableFor): a confirm weight picks a sale, a handover (تسليم) or a customer order; a confirm reservation picks a
- *  reservation (حجز) or a reservation with delivery (حجز - توصيل). A request saved with a delivery outcome before keeps its words. */
+ *  reservation (حجز), a reservation with delivery (حجز - توصيل) or, since 2026-12-20, a customer order too; a confirm cash (a buy) picks nothing: the accountant accepts it.
+ *  A request saved with a delivery outcome before keeps its words. */
 export const WEIGHT_OUTCOMES = ["sale", "handover", "customer_order"] as const satisfies readonly Outcome[];
-export const RESERVATION_OUTCOMES = ["reservation", "reservation_delivery"] as const satisfies readonly Outcome[];
-export const PICKABLE_OUTCOMES = [...WEIGHT_OUTCOMES, ...RESERVATION_OUTCOMES] as const satisfies readonly Outcome[];
-export const pickableFor = (kind: unknown): readonly Outcome[] => (kind === "confirm_reservation" ? RESERVATION_OUTCOMES : WEIGHT_OUTCOMES);
+export const RESERVATION_OUTCOMES = ["reservation", "reservation_delivery", "customer_order"] as const satisfies readonly Outcome[];
+export const PICKABLE_OUTCOMES = ["sale", "handover", "customer_order", "reservation", "reservation_delivery"] as const satisfies readonly Outcome[];
+export const pickableFor = (kind: unknown): readonly Outcome[] => (kind === "confirm_reservation" ? RESERVATION_OUTCOMES : kind === "confirm_cash" ? [] : WEIGHT_OUTCOMES);
 export const isOutcome = (v: string): v is Outcome => (PICKABLE_OUTCOMES as readonly string[]).includes(v);
 
 /** The page of the customer order a request became, for a person with the Customer orders screen; otherwise none (the number alone is shown). */
@@ -60,11 +64,11 @@ export const customerOrderHref = (me: Person, orderId: unknown): string | null =
 /** After the first decision a request with no real action by anyone for this long is cancelled by itself (owner, 2026-12-07; the backend's INACTIVITY_WINDOW_MS). */
 export const INACTIVITY_MINUTES = 15;
 
-/** Why a request was cancelled (owner, 2026-12-07): by itself for the time, by its sender by hand (with their name), or with its customer order. */
+/** Why a request was cancelled (owner, 2026-12-07): by itself for the time, by its sender by hand (owner, 2026-12-20: «اتلغى يدوي», with their name), or with its customer order. */
 export const cancelReasonText = (L: L, reason: string, by?: string | null): string =>
   reason === "expired" ? L(`اتلغى تلقائي: ${INACTIVITY_MINUTES} دقيقة من غير أي حركة`, `Cancelled by itself: ${INACTIVITY_MINUTES} minutes with no action`)
     : reason === "order_cancelled" ? L("اتلغى مع طلب العميل", "Cancelled with its customer order")
-      : by ? L(`اتلغى بواسطة ${by}`, `Cancelled by ${by}`) : L("اتلغى بواسطة صاحب الطلب", "Cancelled by the sender");
+      : by ? L(`اتلغى يدوي بواسطة ${by}`, `Cancelled by hand by ${by}`) : L("اتلغى يدوي", "Cancelled by hand");
 
 /** The warning on a preliminary or refused request: when it is cancelled by itself if nothing happens (the backend's expiresAt). */
 export const expiresText = (L: L, time: string): string => L(`هيتلغي تلقائي الساعة ${time} لو مفيش أي حركة`, `Cancelled by itself at ${time} if nothing happens`);
@@ -118,8 +122,9 @@ export function readRequestLines(L: L, lines: readonly RequestLineForm[]): { err
  *  Not heard yet (undefined): none, so nothing is forced before the board answers; the backend still refuses a confirm weight with an item out of stock. */
 export const outOfStockIds = (ids: readonly string[], sellable: ReadonlyMap<string, boolean> | undefined): string[] => (sellable === undefined ? [] : ids.filter((id) => sellable.get(id) !== true));
 
-/** The type a send form really sends (owner, 2026-12-07): with any picked item out of stock it can only be a reservation confirmation, whatever was chosen before. */
-export const effectiveKind = (kind: string, anyOutOfStock: boolean): string => (anyOutOfStock ? "confirm_reservation" : kind);
+/** The type a send form really sends (owner, 2026-12-07): with any picked item out of stock it can only be a reservation confirmation, whatever was chosen before.
+ *  A BUY request (the board on «شراء», owner 2026-12-20) is always «تأكيد كاش» and stock does not matter. */
+export const effectiveKind = (kind: string, anyOutOfStock: boolean, buying = false): string => (buying ? "confirm_cash" : anyOutOfStock ? "confirm_reservation" : kind);
 
 /** The send form -> the errors by field (`kind` and the lines'), or the payload. The type is required. */
 export function readRequestForm(L: L, kind: string, lines: readonly RequestLineForm[]): { errors: Record<string, string>; payload?: { kind: RequestKind; lines: RequestLinePayload[] } } {
@@ -156,6 +161,8 @@ export function readOutcomeForm(tr: Tr, form: OutcomeForm): { errors: Record<str
  *  sender picked (sale, handover, delivery = shipping). A customer order, or no outcome, opens no draft: null. */
 export type DraftType = "sale" | "handover" | "shipping" | "reservation";
 export const draftTypeOfRequest = (kind: string, outcome: string | null | undefined): DraftType | null => {
+  // An accepted buy (confirm cash, owner 2026-12-20) opens a Buy draft: a plain sale type on the desk, bought with op=buy.
+  if (kind === "confirm_cash") return "sale";
   // The outcome the sender picked (owner, 2026-12-14): حجز opens a reservation draft, حجز - توصيل a shipping draft; an older accepted one with none is a reservation.
   if (kind === "confirm_reservation") return outcome === "reservation_delivery" ? "shipping" : "reservation";
   if (kind !== "confirm_weight") return null;
@@ -173,7 +180,7 @@ export function draftHrefOf(request: { branchId?: unknown; kind?: unknown; outco
   const lines = (Array.isArray(request.acceptedLines) ? request.acceptedLines : Array.isArray(request.lines) ? request.lines : []) as AcceptedLine[];
   const items = lines.flatMap((l) => (remainingOf(l) > 0 ? [`${l.itemId}:${remainingOf(l)}`] : []));
   if (!type || items.length === 0) return null;
-  const q = new URLSearchParams({ new: "draft", op: "sell", ...(request.branchId ? { branch: String(request.branchId) } : {}), type, items: items.join(",") });
+  const q = new URLSearchParams({ new: "draft", op: request.kind === "confirm_cash" ? "buy" : "sell", ...(request.branchId ? { branch: String(request.branchId) } : {}), type, items: items.join(",") });
   return `/sales/desk?${q.toString()}`;
 }
 
