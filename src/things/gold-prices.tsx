@@ -8,12 +8,15 @@
 // A saved set is never edited or deleted. The list takes only fromDate, toDate and page (fixed size).
 import { api, ApiFailure } from "@/lib/api";
 import type { Column, MakeConfig, ThingConfig } from "@/lib/engine-types";
-import { piastresText, today, typedPiastres } from "@/lib/format";
-import { prefillFromLatest } from "@/lib/price-step";
+import { piastresInput, piastresText, today, typedPiastres } from "@/lib/format";
+import { buyFromDifference, differenceText, prefillFromLatest } from "@/lib/price-step";
 import { ThingPage, Ltr } from "@/components/engine";
 
 import { code6 as code6 } from "@/lib/code6";
-const PRICE_FIELDS = ["sellPrice", "buyPrice", "silverSellPrice", "silverBuyPrice"];
+// The buy price is no longer typed (owner, 2026-12-21): the person types the sell price and the difference, and the buy price is the sell price less the difference.
+const PRICE_FIELDS = ["sellPrice", "silverSellPrice"];
+const PRICE_PAIRS = [{ sell: "sellPrice", difference: "buyDifference", buy: "buyPrice" }, { sell: "silverSellPrice", difference: "silverBuyDifference", buy: "silverBuyPrice" }] as const;
+const WATCHED_FIELDS = PRICE_PAIRS.flatMap((p) => [p.sell, p.difference]);
 const KARAT = "21";   // pricedKarat: the typed prices are the 21K ones
 const price = (r: unknown) => (r === null || r === undefined ? "—" : piastresText(r));
 
@@ -35,6 +38,13 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
     name, label: m(name), type: "money" as const, required: true, step: 5,
     validate: (v: unknown) => (typeof v === "number" && v > 0 ? null : m("priceInvalid")),   // above zero, like the backend's rule
   });
+  // The difference between the sell and the buy price: from zero up to below the sell price, so the buy price stays above zero (the backend's rule).
+  const differenceField = (name: string, label: string, sell: string, section: string) => ({
+    name, label, type: "money" as const, required: true, step: 5, section, help: m("differenceHint"),
+    validate: (v: unknown, all: Record<string, unknown>) => (typeof v === "number" && v >= 0 && (typeof all[sell] !== "number" || v < all[sell]) ? null : m("differenceInvalid")),
+  });
+  // The buy price: read only, worked out from the sell price and the difference.
+  const buyField = (name: string, section: string) => ({ name, label: m(name), type: "money" as const, disabled: true, help: m("buyAutoHint"), section });
 
   return {
     id: "gold-prices",
@@ -80,13 +90,21 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
           let now: Record<string, unknown> = {};
           const stop = watch((raw, changed) => {
             now = raw;
-            if (changed && changed !== "sellPrice") return;   // setValue below must not re-trigger itself
+            if (changed && !(WATCHED_FIELDS as readonly string[]).includes(changed)) return;   // setValue below must not re-trigger itself
             const p = typedPiastres(String(raw.sellPrice ?? "").trim());
             setValue("sellPrice24", p === undefined ? "" : piastresText(Math.floor((p * 48 + 21) / 42)));
+            // The buy price follows the sell price and the difference, for gold and for silver (owner, 2026-12-21); empty while either is missing or the difference is too big.
+            for (const pair of PRICE_PAIRS) {
+              const buy = buyFromDifference(typedPiastres(String(raw[pair.sell] ?? "").trim()), typedPiastres(String(raw[pair.difference] ?? "").trim()));
+              setValue(pair.buy, buy === undefined ? "" : piastresInput(buy));
+            }
           });
           const ctl = new AbortController();
           api("/gold-prices/today", { signal: ctl.signal }).then((last) => {
-            for (const [k, v] of Object.entries(prefillFromLatest(last as Record<string, unknown>, now, PRICE_FIELDS))) setValue(k, v);
+            const set = last as Record<string, unknown>;
+            for (const [k, v] of Object.entries(prefillFromLatest(set, now, PRICE_FIELDS))) setValue(k, v);
+            // ...and the difference of the last set (its sell price less its buy price), so the person changes only what moved.
+            for (const pair of PRICE_PAIRS) { const text = differenceText(set[pair.sell], set[pair.buy]); if (text !== "" && String(now[pair.difference] ?? "").trim() === "") setValue(pair.difference, text); }
           }).catch(() => {});   // none saved yet (404) or unreachable: the fields stay empty, as before
           return () => { ctl.abort(); stop(); };
         },
@@ -94,11 +112,14 @@ export const makeConfig: MakeConfig = (tr): ThingConfig => {
           { name: "documentNumber", label: m("documentNumber"), type: "code", documentType: "gold_price", hint: m("autoHint"), section: m("details") },
           { name: "date", label: m("date"), type: "date", required: true, section: m("details") },
           { name: "karat", label: m("karat"), type: "text", disabled: true, help: m("karatHint", { karat: KARAT }), section: m("details") },
-          { ...priceField("sellPrice"), section: m("prices") },
-          { ...priceField("buyPrice"), section: m("prices") },
-          { ...priceField("silverSellPrice"), section: m("prices") },
-          { ...priceField("silverBuyPrice"), section: m("prices") },
-          { name: "sellPrice24", label: m("sellPrice24"), type: "text", disabled: true, section: m("prices") },
+          // Gold, then silver (owner, 2026-12-21): each is the sell price, the difference, and the buy price that follows them.
+          { ...priceField("sellPrice"), section: m("goldSection") },
+          differenceField("buyDifference", m("difference"), "sellPrice", m("goldSection")),
+          buyField("buyPrice", m("goldSection")),
+          { name: "sellPrice24", label: m("sellPrice24"), type: "text", disabled: true, section: m("goldSection") },
+          { ...priceField("silverSellPrice"), section: m("silverSection") },
+          differenceField("silverBuyDifference", m("silverDifference"), "silverSellPrice", m("silverSection")),
+          buyField("silverBuyPrice", m("silverSection")),
         ],
       },
     },

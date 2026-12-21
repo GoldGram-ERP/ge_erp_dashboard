@@ -41,9 +41,10 @@ export const canDraft = (side: BoardSide, picked: readonly { item: Pick<BoardIte
 /** Every item of the board, each with its brand. */
 export const entriesOf = (brands: readonly BoardBrand[]): Entry[] => brands.flatMap((b) => b.items.map((i) => ({ ...i, brandId: b.id, brandName: b.name })));
 
-/** The second item of the comparison: of another brand, with the same karat and the same weight as the first. No first item: none. */
-export const compareCandidates = (all: readonly Entry[], first: Entry | undefined): Entry[] =>
-  first ? all.filter((e) => e.brandId !== first.brandId && e.karat === first.karat && e.weightMg === first.weightMg) : [];
+/** The second item of the comparison: of another brand, with the same karat and the same weight as the first. No first item: none.
+ *  The third item (owner, 2026-12-21) is asked the same way with the second given too: `compareCandidates(all, a, b)` is of a brand different from both. */
+export const compareCandidates = (all: readonly Entry[], first: Entry | undefined, ...others: (Entry | undefined)[]): Entry[] =>
+  first ? all.filter((e) => e.brandId !== first.brandId && e.karat === first.karat && e.weightMg === first.weightMg && others.every((o) => !o || o.brandId !== e.brandId)) : [];
 
 /** What the customer really pays: the total less the cashback. Null when there is no price. */
 export const netOf = (e: Pick<BoardItem, "total" | "cashback">): number | null => (e.total === null || e.cashback === null ? null : e.total - e.cashback);
@@ -55,6 +56,25 @@ export const differenceOf = (a: number | null, b: number | null): number | null 
 export function winner(a: number | null, b: number | null, better: "lower" | "higher"): "a" | "b" | null {
   if (a === null || b === null || a === b) return null;
   return (better === "lower" ? a < b : a > b) ? "a" : "b";
+}
+
+/** Which of two or three items wins a row (owner, 2026-12-21): the index of the single best value among the ones that have a number, or null for a tie for the best or
+ *  when fewer than two items have a number. For two items it says what `winner` says. */
+export function winnerOf(values: readonly (number | null)[], better: "lower" | "higher"): number | null {
+  const priced = values.flatMap((v, i) => (v === null ? [] : [{ v, i }]));
+  if (priced.length < 2) return null;
+  const best = better === "lower" ? Math.min(...priced.map((p) => p.v)) : Math.max(...priced.map((p) => p.v));
+  const at = priced.filter((p) => p.v === best);
+  return at.length === 1 ? at[0].i : null;
+}
+
+/** Each item's difference against the best of the row (zero for the best): positive when it is dearer, negative when it has less cashback. Null for an item with no
+ *  number, and for every item when fewer than two have one. */
+export function differencesFromBest(values: readonly (number | null)[], better: "lower" | "higher"): (number | null)[] {
+  const priced = values.flatMap((v) => (v === null ? [] : [v]));
+  if (priced.length < 2) return values.map(() => null);
+  const best = better === "lower" ? Math.min(...priced) : Math.max(...priced);
+  return values.map((v) => (v === null ? null : v - best));
 }
 
 /** The pieces of one item on the board: 1 to 99. */

@@ -9,7 +9,7 @@ import { api, ApiFailure, newSaveKey } from "@/lib/api";
 import type { Row as Rec } from "@/lib/engine-types";
 import { code6 } from "@/lib/code6";
 import { backendFieldErrors, initialViewState } from "@/lib/fields";
-import { dateTimeText, intText, milligramsText } from "@/lib/format";
+import { dateTimeText, intText, milligramsText, piastresText } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import { mayCreateDraft } from "./sales-desk-rules";
 import { useT } from "@/lib/t";
@@ -19,7 +19,7 @@ import { DatePicker } from "@/components/fields/DatePicker";
 import { useLookup } from "@/components/fields/useLookup";
 import { ActionBar, Banner, Button, Chip, EmptyState, Field, Group, Icons, Input, Picker, Row, SearchPill, Segmented, Sheet, TapRow, TextArea } from "@/components/hallmark";
 import { REQUEST_KINDS, SELL_REQUEST_KINDS, REQUEST_NOTE_MAX, cancelReasonText, customerOrderHref, draftHrefOf, effectiveKind, expiresText, isRequestDecider, latestAttemptText, outOfStockIds, outcomeText, readRequestForm, requestKindText, requestStatusText, requestStatusTone, subStatusOf } from "./price-requests-rules";
-import { entriesOf, type Board } from "./price-board-rules";
+import { entriesOf, times, type Board } from "./price-board-rules";
 import { ItemQuantities } from "@/components/fields/ItemQuantity";
 import { RequestLine } from "@/components/fields/RequestLine";
 import { buildRequestsConfig } from "./price-requests";
@@ -27,7 +27,7 @@ import PriceRequestFulfilForm from "./price-request-fulfil-form";
 import PriceRequestOutcomeForm from "./price-request-outcome-form";
 import PriceSubRequestForm from "./price-sub-request-form";
 
-type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number };
+type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number; buyTotal?: number | null };
 const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian", info: "lapis" } as const)[requestStatusTone(status)];
 
 /** «إرسال طلب»: the board's picked items and counts, the type, the branch (an Admin), a first note; sent to the accountant. */
@@ -55,6 +55,8 @@ export function BoardSend({ picked, boardBranchId, side = "sell", onStep, onRemo
   const sellable = useMemo(() => (board.data ? new Map(entriesOf(board.data.brands).map((e) => [e.id, e.sellable])) : undefined), [board.data]);
   const outIds = outOfStockIds(picked.map((p) => p.id), sellable);
   const forced = !buying && outIds.length > 0;
+  // The buy total of the picked items (owner, 2026-12-21); a dash when any item has no buy price today.
+  const buyAll = picked.length > 0 && picked.every((p) => p.buyTotal !== null && p.buyTotal !== undefined) ? picked.reduce((sum, p) => sum + (times(p.buyTotal as number, p.quantity) ?? 0), 0) : null;
   const touch = () => { saveKey.current = newSaveKey(); setGeneral(""); };
   useEffect(touch, [picked.map((p) => `${p.id}:${p.quantity}`).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -137,7 +139,11 @@ export function BoardSend({ picked, boardBranchId, side = "sell", onStep, onRemo
               <div className="flex items-center gap-2" data-line={i}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{p.itemName}</span>
-                  <span className="meta">{p.brandName} · <span dir="ltr">{milligramsText(p.weightMg)} g</span>{!buying && outIds.includes(p.id) && <> · <Chip tone="carnelian">{L("مفيش مخزون", "Out of stock")}</Chip></>}</span>
+                  <span className="meta">{p.brandName} · <span dir="ltr">{milligramsText(p.weightMg)} g</span>{!buying && outIds.includes(p.id) && <> · <Chip tone="carnelian">{L("مفيش مخزون", "Out of stock")}</Chip></>}
+                    {/* a buy request (owner, 2026-12-21): the buy price of one piece, and of the count when it is more than one */}
+                    {buying && (p.buyTotal !== null && p.buyTotal !== undefined
+                      ? <> · <span data-buy-price>{L("سعر الشراء", "Buy price")}: <bdi dir="ltr">{piastresText(p.buyTotal)}</bdi>{p.quantity > 1 && <> × {p.quantity} = <bdi dir="ltr">{piastresText(times(p.buyTotal, p.quantity) ?? 0)}</bdi></>}</span></>
+                      : <> · <span className="text-tertiary" data-no-buy-price>{L("مفيش سعر شراء", "No buy price")}</span></>)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-fill p-[3px]">
                   <Button iconOnly size="sm" variant="plain" icon={<Icons.Minus aria-hidden />} label={L("قطعة أقل", "One less")} disabled={p.quantity <= 1} onClick={() => onStep(p.id, -1)} />
@@ -156,7 +162,9 @@ export function BoardSend({ picked, boardBranchId, side = "sell", onStep, onRemo
         <TextArea id="prq-note" value={note} maxLength={REQUEST_NOTE_MAX} onChange={(ev) => { touch(); setNote(ev.target.value); }} />
       </Field>
 
-      <ActionBar label={L("إرسال الطلب", "Send the request")} summary={<span className="flex flex-col"><span className="meta">{L("الأصناف", "Items")}</span><b className="text-title font-bold" dir="ltr">{intText(picked.length)}</b></span>}>
+      <ActionBar label={L("إرسال الطلب", "Send the request")} summary={buying
+        ? <span className="flex flex-col"><span className="meta">{L("إجمالي سعر الشراء", "Buy total")}</span><b className="text-title font-bold" dir="ltr" data-buy-total>{buyAll === null ? "—" : piastresText(buyAll)}</b></span>
+        : <span className="flex flex-col"><span className="meta">{L("الأصناف", "Items")}</span><b className="text-title font-bold" dir="ltr">{intText(picked.length)}</b></span>}>
         <Button variant="primary" id="prq-send" pending={saving} disabled={picked.length === 0} onClick={() => void submit()}>{saving ? L("بيتبعت…", "Sending…") : L("ابعت الطلب", "Send the request")}</Button>
       </ActionBar>
     </div>
@@ -364,6 +372,7 @@ function RequestSheet({ row, onClose }: { row: Rec; onClose: () => void }) {
         </Group>
         <Group title={L("الأصناف", "Items")}>
           {lines.map((l, i) => <Row key={i}><RequestLine line={l} reservation={reservation} cash={cash} /></Row>)}
+          {cash && lines.length > 0 && <Row label={L("إجمالي سعر الشراء", "Buy total")}><b dir="ltr" data-buy-total-all>{lines.every((l) => l.buyTotal !== null && l.buyTotal !== undefined) ? piastresText(lines.reduce((sum, l) => sum + Number(l.buyTotal), 0)) : "—"}</b></Row>}
         </Group>
         {subs.length > 0 && <Group title={<>{L("المحاولات الجديدة", "New attempts")} <Ltr>({subs.length})</Ltr></>}>
           {[...subs].reverse().map((s) => (
