@@ -274,6 +274,12 @@
     "en": "Gold prices: the form is arranged in Gold and Silver, the buy price is now read only, and you type the difference instead: buy price = sell price - difference.",
     "ar": "أسعار الدهب: الشاشة بقت مترتبة دهب وفضة، وسعر الشراء بقى للقراءة بس، وبتكتب الفرق بدله: سعر الشراء = سعر البيع - الفرق.",
     "route": "/setup/gold-prices"
+   },
+   {
+    "kind": "fixed",
+    "en": "Forms: sections no longer leave a big empty gap between them, and the first two fields of a form now sit on the same line.",
+    "ar": "الفورمات: مبقاش فيه فراغ كبير بين الأقسام، وأول حقلين في الفورم بقوا على نفس الخط.",
+    "route": "/setup/gold-prices"
    }
   ]
  },
