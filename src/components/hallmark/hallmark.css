@@ -62,6 +62,7 @@
   --faience-b: #dcefec; --faience: #1f5a55;
   --amber-b: #f6ebd3; --amber: #8f6212;
   --amethyst-b: #eee4f1; --amethyst: #5e2e6e;
+  --rose-gold-b: #f8e5e9; --rose-gold: #94405c;
   --malachite-b: #e1f0e6; --malachite: #2f7d4f;
   --carnelian-b: #f6e0dc; --carnelian: #b6483a;
   --basalt-b: #e9e5dc; --basalt: #4a453b;
@@ -115,6 +116,7 @@
   --faience-b: rgba(64, 160, 160, 0.22); --faience: #a4dcd6;
   --amber-b: rgba(226, 150, 40, 0.2); --amber: #f3c27a;
   --amethyst-b: rgba(170, 110, 190, 0.24); --amethyst: #ddb8ea;
+  --rose-gold-b: rgba(214, 110, 140, 0.22); --rose-gold: #f2bccb;
   --malachite-b: rgba(80, 170, 110, 0.2); --malachite: #9fd9b0;
   --carnelian-b: rgba(220, 90, 60, 0.2); --carnelian: #f2a895;
   --basalt-b: rgba(255, 240, 200, 0.1); --basalt: #cfc6b2;
@@ -156,6 +158,8 @@
   --color-amber-b: var(--amber-b);
   --color-amethyst: var(--amethyst);
   --color-amethyst-b: var(--amethyst-b);
+  --color-rose-gold: var(--rose-gold);
+  --color-rose-gold-b: var(--rose-gold-b);
   --color-malachite: var(--malachite);
   --color-malachite-b: var(--malachite-b);
   --color-carnelian: var(--carnelian);

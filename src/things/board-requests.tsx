@@ -29,6 +29,8 @@ import PriceSubRequestForm from "./price-sub-request-form";
 
 type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number; buyTotal?: number | null };
 const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian", info: "lapis" } as const)[requestStatusTone(status)];
+// The type label before the request number: one colour per type.
+const kindTone = (kind: string) => (kind === "confirm_weight" ? "rose" : kind === "confirm_reservation" ? "lapis" : "amber");
 
 /** «إرسال طلب»: the board's picked items and counts, the type, the branch (an Admin), a first note; sent to the accountant. */
 export function BoardSend({ picked, boardBranchId, side = "sell", onStep, onRemove, onPickMore, onSent }: {
@@ -226,7 +228,11 @@ export function BoardRequests({ openId, onClosed }: { openId?: string | null; on
           {rows.map((r) => (
             <div role="listitem" key={String(r.id)}>
               <TapRow onClick={() => setOpen(r)} data-k={String(r.id)} aria-label={`${L("طلب", "Request")} ${code6(r.requestNumber)}`} className="flex items-center gap-3">
-                <Chip><Ltr>{code6(r.requestNumber)}</Ltr></Chip>
+                {/* A fixed width from tablet up keeps the request numbers in one column; on a phone the label sits above the number. */}
+                <span className="flex shrink-0 flex-col items-start gap-1 reg:flex-row reg:items-center reg:gap-3">
+                  <span className="reg:w-36" data-kind={String(r.kind ?? "")}><Chip tone={kindTone(String(r.kind ?? ""))}>{requestKindText(L, String(r.kind ?? ""))}</Chip></span>
+                  <Chip><Ltr>{code6(r.requestNumber)}</Ltr></Chip>
+                </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{requestKindText(L, String(r.kind ?? ""))} · {r.requesterName}{decider && r.branchName ? ` · ${r.branchName}` : ""}</span>
                   <span className="meta truncate"><ItemQuantities lines={((r.acceptedLines ?? r.lines ?? []) as Rec[]).map((l) => ({ name: String(l.itemName), quantity: Number(l.quantity) }))} /></span>
