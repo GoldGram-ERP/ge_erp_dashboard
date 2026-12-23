@@ -4,13 +4,13 @@
 import * as React from 'react';
 import { cn } from '@/lib/cn';
 
-export type Tone = 'lapis' | 'faience' | 'amber' | 'amethyst' | 'rose' | 'malachite' | 'carnelian' | 'basalt' | 'neutral' | 'ink' | 'gold';
+export type Tone = 'lapis' | 'faience' | 'amber' | 'amethyst' | 'orchid' | 'malachite' | 'carnelian' | 'basalt' | 'neutral' | 'ink' | 'gold';
 const tones: Record<Tone, string> = {
   lapis: 'bg-lapis-b text-lapis',
   faience: 'bg-faience-b text-faience',
   amber: 'bg-amber-b text-amber',
   amethyst: 'bg-amethyst-b text-amethyst',
-  rose: 'bg-rose-gold-b text-rose-gold',
+  orchid: 'bg-orchid-b text-orchid',
   malachite: 'bg-malachite-b text-malachite',
   carnelian: 'bg-carnelian-b text-carnelian',
   basalt: 'bg-basalt-b text-basalt',
