@@ -30,7 +30,7 @@ import PriceSubRequestForm from "./price-sub-request-form";
 type Picked = { id: string; itemName: string; brandName: string; weightMg: number; quantity: number; buyTotal?: number | null };
 const toneOf = (status: string) => ({ good: "malachite", warn: "amber", off: "carnelian", info: "lapis" } as const)[requestStatusTone(status)];
 // The type label before the request number: one colour per type.
-const kindTone = (kind: string) => (kind === "confirm_weight" ? "rose" : kind === "confirm_reservation" ? "lapis" : "amber");
+const kindTone = (kind: string) => (kind === "confirm_weight" ? "orchid" : kind === "confirm_reservation" ? "lapis" : "amber");
 
 /** «إرسال طلب»: the board's picked items and counts, the type, the branch (an Admin), a first note; sent to the accountant. */
 export function BoardSend({ picked, boardBranchId, side = "sell", onStep, onRemove, onPickMore, onSent }: {
