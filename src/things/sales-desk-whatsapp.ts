@@ -52,7 +52,7 @@ export type DeskMessageInput = {
   delivery?: { name: string; amount: number };
 };
 
-const SELL_TYPES: Record<string, string> = { delivery: "تسليم", handover: "تسليم", shipping: "توصيل - حجز", reservation: "حجز" };
+const SELL_TYPES: Record<string, string> = { delivery: "بيع - (تسليم)", handover: "بيع - (تسليم)", shipping: "توصيل - حجز", reservation: "حجز" };
 
 /** The reference calculator's WhatsApp text, in Arabic whatever the screen language. Pure formatting: no arithmetic on prices. */
 export function buildDeskMessage(d: DeskMessageInput): string {

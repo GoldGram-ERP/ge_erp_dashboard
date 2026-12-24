@@ -163,7 +163,7 @@ describe("the WhatsApp message with another receiver, and the held price of a re
     expect(text).toContain("رقم العميل: 01012345678\nاسم المستلم: سارة\nالرقم القومي للمستلم: 29901011234567\nتفاصيل القطع: بيع");
   });
   it("names the draft's type in the pieces line (owner, 2026-12-08)", () => {
-    for (const [type, name] of [["sale", "بيع"], ["handover", "تسليم"], ["delivery", "تسليم"], ["shipping", "توصيل - حجز"], ["reservation", "حجز"]]) {
+    for (const [type, name] of [["sale", "بيع"], ["handover", "بيع - (تسليم)"], ["delivery", "بيع - (تسليم)"], ["shipping", "توصيل - حجز"], ["reservation", "حجز"]]) {
       expect(buildDeskMessage(messageInput(form, quote, null, { ...base, type }))).toContain(`تفاصيل القطع: ${name}`);
     }
     expect(buildDeskMessage(messageInput({ ...form, operation: "buy" }, quote, null, { ...base, type: "sale" }))).toContain("تفاصيل القطع: شراء");
